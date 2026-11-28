@@ -68,10 +68,14 @@ kbd { font: inherit; font-size: 12px; font-weight: 800; background: var(--chip);
 /* the game, full screen */
 #play { position: fixed; inset: 0; z-index: 50; background: #1E1A36; overscroll-behavior: none; touch-action: none; user-select: none; -webkit-user-select: none; }
 #cv { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
+/* the maze's vignette and the red flash when you are hit: layers over the canvas, so the GPU lays them on (painted into the
+   canvas, the vignette alone was a full-screen gradient every frame) */
+#vig, #flash { position: absolute; inset: 0; pointer-events: none; }
+#flash { opacity: 0; }
 #hud { position: absolute; left: 0; right: 0; top: 0; display: flex; gap: 6px; align-items: center; flex-wrap: wrap; pointer-events: none;
   padding: calc(var(--sat, env(safe-area-inset-top, 0px)) + 8px) calc(max(10px, var(--sar, env(safe-area-inset-right, 0px))) + 100px * var(--ui)) 8px calc(max(10px, var(--sal, env(safe-area-inset-left, 0px))) + 50px * var(--ui)); }
-.hc { display: inline-flex; align-items: center; gap: 5px; background: rgba(24, 18, 48, .58); color: #fff; font-weight: 800; font-size: calc(13px * var(--ui)); border-radius: 999px; padding: calc(6px * var(--ui)) calc(11px * var(--ui)); font-variant-numeric: tabular-nums; white-space: nowrap;
-  box-shadow: 0 2px 8px rgba(10, 6, 30, .18), inset 0 1px 0 rgba(255, 255, 255, .14); -webkit-backdrop-filter: blur(6px); backdrop-filter: blur(6px); }
+.hc { display: inline-flex; align-items: center; gap: 5px; background: rgba(24, 18, 48, .66); color: #fff; font-weight: 800; font-size: calc(13px * var(--ui)); border-radius: 999px; padding: calc(6px * var(--ui)) calc(11px * var(--ui)); font-variant-numeric: tabular-nums; white-space: nowrap;
+  box-shadow: 0 2px 8px rgba(10, 6, 30, .18), inset 0 1px 0 rgba(255, 255, 255, .14); }
 #hud .hr1 { flex-basis: 100%; display: flex; justify-content: center; min-height: calc(30px * var(--ui)); align-items: center; }
 #hud .hr2 { flex: 0 0 calc(100% + 150px * var(--ui) - 4px); display: flex; justify-content: center; gap: 6px; flex-wrap: wrap; margin: 2px calc(-100px * var(--ui) + 2px) 0 calc(-50px * var(--ui) + 2px); }   /* out under the corner buttons: the whole width */
 .hc i { width: 10px; height: 10px; border-radius: 50%; display: inline-block; }
@@ -95,13 +99,13 @@ kbd { font: inherit; font-size: 12px; font-weight: 800; background: var(--chip);
 .flip { --sab: var(--sat, env(safe-area-inset-top, 0px)); }   /* turned round: its foot is the top of the screen */   /* face to face: the corner buttons sit on the line between the two halves */
 /* ◀ ▶ as two big buttons: one touch area, so a thumb can slide from one to the other */
 .bz { position: absolute; pointer-events: auto; touch-action: none; display: flex; gap: calc(var(--s, 84px) * .18); align-items: center; justify-content: center; }
-.bzb { width: var(--s, 84px); height: var(--s, 84px); border-radius: 50%; border: 2px solid rgba(255, 255, 255, .78); background: rgba(30, 20, 60, .34); color: #fff; font: 900 calc(var(--s, 84px) * .34) var(--font); display: grid; place-items: center; backdrop-filter: blur(4px); -webkit-backdrop-filter: blur(4px); pointer-events: none; transition: transform .08s, background .08s; }
+.bzb { width: var(--s, 84px); height: var(--s, 84px); border-radius: 50%; border: 2px solid rgba(255, 255, 255, .78); background: rgba(30, 20, 60, .44); color: #fff; font: 900 calc(var(--s, 84px) * .34) var(--font); display: grid; place-items: center; pointer-events: none; transition: transform .08s, background .08s; }
 .bz.cs .bzb { border-color: rgba(127, 178, 236, .95); } .bz.yy .bzb { border-color: rgba(255, 143, 179, .95); }
 .bz[data-dir="l"] .bzb.l, .bz[data-dir="r"] .bzb.r { background: rgba(255, 226, 122, .7); color: #2C2540; transform: scale(.93); }
 /* 方向键: a cross that stays put; where the thumb is on it is the way you walk */
 .dz { position: absolute; pointer-events: auto; touch-action: none; }
 .dzc { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); display: grid; grid-template-columns: repeat(3, var(--s, 56px)); grid-template-rows: repeat(3, var(--s, 56px)); gap: 3px; pointer-events: none; }
-.dzb { border-radius: 14px; border: 2px solid rgba(255, 255, 255, .78); background: rgba(30, 20, 60, .34); color: #fff; font: 900 calc(var(--s, 56px) * .36) var(--font); display: grid; place-items: center; backdrop-filter: blur(4px); -webkit-backdrop-filter: blur(4px); transition: transform .08s, background .08s; }
+.dzb { border-radius: 14px; border: 2px solid rgba(255, 255, 255, .78); background: rgba(30, 20, 60, .44); color: #fff; font: 900 calc(var(--s, 56px) * .36) var(--font); display: grid; place-items: center; transition: transform .08s, background .08s; }
 .dzb.u { grid-area: 1 / 2; } .dzb.l { grid-area: 2 / 1; } .dzb.r { grid-area: 2 / 3; } .dzb.d { grid-area: 3 / 2; }
 .dzm { grid-area: 2 / 2; border-radius: 50%; margin: 22%; background: rgba(255, 255, 255, .25); }
 .dz.cs .dzb { border-color: rgba(127, 178, 236, .95); } .dz.yy .dzb { border-color: rgba(255, 143, 179, .95); }
@@ -135,7 +139,7 @@ kbd { font: inherit; font-size: 12px; font-weight: 800; background: var(--chip);
 .jz .tag { top: 6px; }
 .cl.l .tag { left: 2px; } .cl.r .tag { right: 2px; }
 .pb { pointer-events: auto; width: var(--s, 62px); height: var(--s, 62px); border-radius: 50%; border: 2px solid rgba(255, 255, 255, .75); background: radial-gradient(circle at 50% 30%, rgba(80, 66, 130, .42), rgba(30, 20, 60, .38));
-  color: #fff; font: 900 20px/1 var(--font); display: grid; place-items: center; touch-action: none; -webkit-tap-highlight-color: transparent; backdrop-filter: blur(4px); padding: 0;
+  color: #fff; font: 900 20px/1 var(--font); display: grid; place-items: center; touch-action: none; -webkit-tap-highlight-color: transparent; padding: 0;
   box-shadow: 0 4px 12px rgba(10, 6, 30, .22), inset 0 2px 0 rgba(255, 255, 255, .22); transition: transform .08s; }
 .pb.on { background: rgba(30, 20, 60, .6); transform: scale(.93); }
 /* 💥 is the button you press most: a warm round sweet you can't miss, the firework big on it */
@@ -148,8 +152,9 @@ kbd { font: inherit; font-size: 12px; font-weight: 800; background: var(--chip);
 .col { display: flex; flex-direction: column; gap: 8px; align-items: center; }
 /* the thumb stick: touch anywhere in its zone and it appears under the thumb */
 .jz { position: absolute; pointer-events: auto; touch-action: none; }
+.pbz { position: absolute; pointer-events: auto; touch-action: none; -webkit-tap-highlight-color: transparent; }   /* 💥's whole corner: nothing to see */
 .jb { position: absolute; width: 112px; height: 112px; margin: -56px 0 0 -56px; border-radius: 50%; background: radial-gradient(circle, rgba(30, 20, 60, .1) 0%, rgba(30, 20, 60, .26) 70%, rgba(255, 255, 255, .16) 100%); border: 3px solid rgba(255, 255, 255, .6); pointer-events: none; transition: opacity .2s;
-  box-shadow: 0 4px 14px rgba(10, 6, 30, .18), inset 0 2px 6px rgba(10, 6, 30, .2); -webkit-backdrop-filter: blur(3px); backdrop-filter: blur(3px); }
+  box-shadow: 0 4px 14px rgba(10, 6, 30, .18), inset 0 2px 6px rgba(10, 6, 30, .2); }
 .jz.cs .jb { border-color: rgba(127, 178, 236, .95); } .jz.yy .jb { border-color: rgba(255, 143, 179, .95); }
 .jz.cs .jk { border: 3px solid rgba(127, 178, 236, .95); } .jz.yy .jk { border: 3px solid rgba(255, 143, 179, .95); }
 .jk { position: absolute; left: 50%; top: 50%; width: 50px; height: 50px; margin: -25px 0 0 -25px; border-radius: 50%; background: radial-gradient(circle at 38% 30%, #FFFFFF 0%, #F3EEFF 45%, #D9CFF2 100%); box-shadow: 0 3px 10px rgba(0, 0, 0, .25), inset 0 -3px 6px rgba(110, 90, 170, .25); }
@@ -184,7 +189,7 @@ kbd { font: inherit; font-size: 12px; font-weight: 800; background: var(--chip);
 .ppd { font-size: 13px !important; line-height: 1.5 !important; }
 .pb.sk { font-size: 24px; }
 .sz { position: absolute; pointer-events: auto; touch-action: none; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 8px; }
-.szb { width: min(82%, 230px); height: 46px; border-radius: 999px; background: rgba(30, 20, 60, .32); border: 2px solid rgba(255, 255, 255, .75); position: relative; backdrop-filter: blur(4px); }
+.szb { width: min(82%, 230px); height: 46px; border-radius: 999px; background: rgba(30, 20, 60, .42); border: 2px solid rgba(255, 255, 255, .75); position: relative; }
 .sz.cs .szb { border-color: rgba(127, 178, 236, .95); } .sz.yy .szb { border-color: rgba(255, 143, 179, .95); }
 .szk { position: absolute; left: 50%; top: 50%; width: 56px; height: 56px; margin: -28px 0 0 -28px; border-radius: 50%; background: rgba(255, 255, 255, .92); box-shadow: 0 3px 10px rgba(0, 0, 0, .25); transition: transform .08s; }
 .sz.on .szk { transition: none; }
@@ -285,6 +290,7 @@ html.in-app .wrap { padding-top: 56px; }
 
 <div id="play" hidden>
   <canvas id="cv"></canvas>
+  <div id="vig" hidden></div><div id="flash" hidden></div>
   <div id="hud"></div>
   <div id="pad"></div>
   <div id="gkeys" hidden></div>
@@ -634,6 +640,166 @@ function partsSvg(k, face, id) {
 }
 const gradDef = (k) => `<defs><radialGradient id="g" cx="38%" cy="26%" r="85%"><stop offset="0" stop-color="#fff"/><stop offset=".55" stop-color="${CH[k].body}"/><stop offset="1" stop-color="${CH[k].shade}"/></radialGradient></defs>`;
 const charSvg = (k, face, feet) => `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 112">${gradDef(k)}${feet ? `<ellipse cx="36" cy="100" rx="11" ry="6" fill="url(#g)" stroke="${CH[k].edge}" stroke-width="2.6"/><ellipse cx="64" cy="100" rx="11" ry="6" fill="url(#g)" stroke="${CH[k].edge}" stroke-width="2.6"/>` : ''}${partsSvg(k, face, 'g')}</svg>`;
+/* ══════════════ the two of you in the maze, in 3D (2026-11-29) ══════════════
+   「make it more 3D and real, not the character like 2D when move around」: in the maze CS and YY were one flat,
+   front-facing picture, mirrored left and right. Now each is a handful of rounded solids — body, feet, arms, ears — in
+   its own space (x to its right, y up from the ground, z out of its front), turned to face the way it walks (yaw: the
+   face coming down the screen, the back going up, a profile going across, and every angle in between while it turns),
+   seen from a little above (HERO_PITCH), and lit by the maze's sun, up on the right: a soft highlight there, a glint, the
+   far side in shade, light bounced up from the ground along the bottom. The eyes, the mouth, the blush and YY's heart are
+   painted ON the body: they slide round it as it turns and go behind it. Walking, the feet step and lift, the arms swing
+   against them, the body bobs and leans in, and the ears follow a beat late.
+   A pose is drawn into a small canvas of its own (heroDraw) and put down like any picture. */
+const HERO_PITCH = 0.34, HPC = Math.cos(HERO_PITCH), HPS = Math.sin(HERO_PITCH);
+const HERO = {   // [lit, base, shade]
+  cs: { body: ['#FFFFFF', '#F8F1E6', '#BFAE95'], foot: ['#FFFFFF', '#EFE6D8', '#B5A386'], ear: ['#F2F7FF', '#CCDBF2', '#7F98C2'], arm: ['#FFFFFF', '#F4ECDF', '#BFAE95'],
+    edge: 'rgba(150,128,104,.5)', earEdge: 'rgba(96,124,168,.55)', scarf: ['#CBE3FD', '#80B3EC', '#3C6CAE'], scarfEdge: 'rgba(48,88,150,.6)', bounce: 'rgba(190,225,180,.35)' },
+  yy: { body: ['#FFF4F8', '#FFCDDC', '#D47E9F'], foot: ['#FFF0F5', '#FFC2D5', '#CF7896'], ear: ['#FFEEF4', '#FFB8CD', '#D27399'], arm: ['#FFF3F7', '#FFC6D8', '#D47E9F'],
+    edge: 'rgba(190,96,132,.5)', earEdge: 'rgba(190,96,132,.55)', bow: ['#FFD8E6', '#FF8DB2', '#C64A7E'], bowEdge: 'rgba(170,50,100,.6)', bounce: 'rgba(255,225,235,.35)' },
+};
+const HERO_U = { w: 150, h: 140, ox: 75, oy: 128 };   // a pose's canvas in model units, and where the ground point sits in it
+const HERO_CV = {};
+const wrapA = (a) => Math.atan2(Math.sin(a), Math.cos(a));
+const turnTo = (a, b, k) => a + wrapA(b - a) * Math.min(1, k);
+// one rounded solid, already projected: an ellipse lit from the upper right
+function heroSolid(g, cx, cy, rx, ry, rot, col, edge, lw, glint) {
+  const R = Math.max(rx, ry), hx = cx + rx * 0.34, hy = cy - ry * 0.4;
+  const gr = g.createRadialGradient(hx, hy, R * 0.04, cx + rx * 0.1, cy - ry * 0.1, R * 1.16);
+  gr.addColorStop(0, col[0]); gr.addColorStop(0.34, col[1]); gr.addColorStop(0.72, col[1]); gr.addColorStop(1, col[2]);
+  g.fillStyle = gr; g.beginPath(); g.ellipse(cx, cy, rx, ry, rot, 0, TAU); g.fill();
+  if (edge) { g.strokeStyle = edge; g.lineWidth = lw; g.stroke(); }
+  if (glint) { g.fillStyle = 'rgba(255,255,255,.75)'; g.beginPath(); g.ellipse(cx + rx * 0.36, cy - ry * 0.52, Math.max(0.6, rx * 0.17), Math.max(0.4, ry * 0.1), -0.55, 0, TAU); g.fill(); }
+}
+// o: { s (px per model unit), yaw, a (stride angle), wa (0 standing … 1 walking), t, face, blink }
+function heroDraw(k, o) {
+  const C = HERO[k], s = o.s, sc = s * DPR, U = HERO_U;
+  let cv = HERO_CV[k];
+  if (!cv) cv = HERO_CV[k] = document.createElement('canvas');
+  const pw = Math.ceil(U.w * sc), ph = Math.ceil(U.h * sc);
+  if (cv.width !== pw || cv.height !== ph) { cv.width = pw; cv.height = ph; }
+  const g = cv.getContext('2d');
+  g.setTransform(1, 0, 0, 1, 0, 0); g.clearRect(0, 0, pw, ph);
+  g.setTransform(sc, 0, 0, sc, U.ox * sc, U.oy * sc);   // model units, the ground point at 0,0, screen y down
+  g.lineJoin = 'round'; g.lineCap = 'round';
+  const lw = 1.1 / s, cY = Math.cos(o.yaw), sY = Math.sin(o.yaw), wa = o.wa, a = o.a;
+  const st = Math.sin(a) * wa, bob = Math.abs(Math.cos(a)) * 2.4 * wa, lean = 0.09 * wa;
+  const breathe = 1 + (wa < 0.2 ? 0.014 * Math.sin(o.t * 2.6 + (k === 'yy' ? 1.3 : 0)) : 0);
+  const BY = 52 + bob, BRX = 43, BRY = 46 * breathe, BRZ = 40;
+  const zl = (y) => lean * (y - 6);   // leaning into the walk: the higher, the further forward
+  const P = (x, y, z) => { z += zl(y); const X = x * cY + z * sY, Z = -x * sY + z * cY; return [X, -y * HPC + Z * HPS, Z]; };
+  const EL = (rx, ry, rz) => { const rxs = Math.hypot(rx * cY, rz * sY), rdp = Math.hypot(rx * sY, rz * cY); return [rxs, Math.hypot(ry * HPC, rdp * HPS)]; };
+  const solid = (x, y, z, rx, ry, rz, roll, col, edge, glint, tilt = 0) => {   // roll: leaning sideways (seen from the front); tilt: swung back (seen from the side)
+    const [X, Y, Z] = P(x, y, z), [r1, r2] = EL(rx, ry, rz), rot = roll * cY + tilt * sY;
+    return { Z, draw: (shade) => {
+      if (shade) { g.fillStyle = 'rgba(70,40,70,.2)'; g.beginPath(); g.ellipse(X - 2.2, Y + 2.6, r1 * 1.08, r2 * 1.04, rot, 0, TAU); g.fill(); }   // its shadow on the body
+      heroSolid(g, X, Y, r1, r2, rot, col, edge, lw, glint);
+    } };
+  };
+  // the parts
+  const lop = k === 'cs', earSw = Math.sin(a * 2 - 0.9) * 0.14 * wa, earBack = 5 * wa;
+  const ears = lop
+    ? [solid(-41, 63 + bob * 0.6, -4 - earBack, 11, 24, 9, 0.21 + earSw, C.ear, C.earEdge, false, 0.28 + 0.3 * wa + earSw), solid(41, 63 + bob * 0.6, -4 - earBack, 11, 24, 9, -0.21 - earSw, C.ear, C.earEdge, false, 0.28 + 0.3 * wa + earSw)]
+    : [solid(-33, 74 + bob * 0.8, -5 - earBack * 0.6, 11, 14.5, 8, -0.46 - earSw * 0.5, C.ear, C.earEdge, true), solid(33, 74 + bob * 0.8, -5 - earBack * 0.6, 11, 14.5, 8, 0.46 + earSw * 0.5, C.ear, C.earEdge, true)];
+  const arms = [solid(-41, 34 + bob + Math.max(0, -st) * 2, -9 * st, 7.5, 10.5, 7.5, 0.42, C.arm, C.edge, false, 0.55 * st), solid(41, 34 + bob + Math.max(0, st) * 2, 9 * st, 7.5, 10.5, 7.5, -0.42, C.arm, C.edge, false, -0.55 * st)];
+  const feet = [solid(-14, 6 + Math.max(0, Math.cos(a)) * 5 * wa, 3 + 12 * st, 11.5, 6.5, 13, 0, C.foot, C.edge, false), solid(14, 6 + Math.max(0, -Math.cos(a)) * 5 * wa, 3 - 12 * st, 11.5, 6.5, 13, 0, C.foot, C.edge, false)];
+  const back = [...ears.filter((e) => e.Z <= 10), ...arms.filter((e) => e.Z <= -8)].sort((p, q) => p.Z - q.Z);
+  const front = [...ears.filter((e) => e.Z > 10), ...arms.filter((e) => e.Z > -8)].sort((p, q) => p.Z - q.Z);
+  for (const e of back) e.draw();
+  for (const e of feet.sort((p, q) => p.Z - q.Z)) e.draw();
+  // the body, then light bounced up from the ground along its lower edge
+  const [bx, by] = P(0, BY, 0), [brx, bry] = EL(BRX, BRY, BRZ);
+  heroSolid(g, bx, by, brx, bry, 0, C.body, C.edge, lw, true);
+  g.strokeStyle = C.bounce; g.lineWidth = 3.2 / s; g.beginPath(); g.ellipse(bx, by, brx - 2.2 / s, bry - 2.2 / s, 0, 0.35, Math.PI - 0.35); g.stroke();
+  // painted on the body: where on it (azimuth round from its front, elevation up from its middle) and how it faces you
+  const onBody = (az, el, fn) => {
+    const ce = Math.cos(el), lx = BRX * ce * Math.sin(az), ly = BY + BRY * Math.sin(el), lz = BRZ * ce * Math.cos(az);
+    const nx = ce * Math.sin(az) / BRX, ny = Math.sin(el) / BRY, nz = ce * Math.cos(az) / BRZ, nl = Math.hypot(nx, ny, nz);
+    const nZ = (-nx * sY + nz * cY) / nl, f = ny / nl * HPS + nZ * HPC;
+    if (f < 0.06) return;
+    const [X, Y] = P(lx, ly, lz), hx = Math.cos(o.yaw + az);
+    g.save(); g.globalAlpha = clamp((f - 0.06) / 0.22, 0, 1); g.translate(X, Y); g.scale(Math.max(0.16, Math.abs(hx)), 0.96); fn(); g.restore();
+  };
+  const ink = '#2E2433', face = o.face;
+  for (const sd of [-1, 1]) onBody(sd * 0.62, -0.14, () => { g.fillStyle = 'rgba(255,135,165,.42)'; g.beginPath(); g.ellipse(0, 0, 7.5, 4.4, 0, 0, TAU); g.fill(); });
+  for (const sd of [-1, 1]) onBody(sd * 0.39, 0.09, () => {
+    g.strokeStyle = ink; g.fillStyle = ink; g.lineWidth = 2.5;
+    if (face === 'down') { g.beginPath(); g.moveTo(-3.6, -3.6); g.lineTo(3.6, 3.6); g.moveTo(3.6, -3.6); g.lineTo(-3.6, 3.6); g.stroke(); }
+    else if (face === 'hurt') { g.beginPath(); g.moveTo(3.4 * sd, -3.6); g.lineTo(-3.2 * sd, 0); g.lineTo(3.4 * sd, 3.6); g.stroke(); }   // > <
+    else if (face === 'happy') { g.beginPath(); g.moveTo(-4, 1.6); g.quadraticCurveTo(0, -4.6, 4, 1.6); g.stroke(); }
+    else if (o.blink) { g.beginPath(); g.moveTo(-4, 0); g.quadraticCurveTo(0, 1.8, 4, 0); g.stroke(); }
+    else {
+      const eg = g.createRadialGradient(-0.8, 1.2, 0.3, 0, 0, 5); eg.addColorStop(0, '#5A4660'); eg.addColorStop(1, ink);
+      g.fillStyle = eg; g.beginPath(); g.ellipse(0, 0, 3.9, 4.7, 0, 0, TAU); g.fill();
+      g.fillStyle = '#FFF'; g.beginPath(); g.arc(1.3, -1.7, 1.45, 0, TAU); g.fill();
+      g.fillStyle = 'rgba(255,255,255,.65)'; g.beginPath(); g.arc(-1.2, 1.9, 0.7, 0, TAU); g.fill();
+    }
+  });
+  onBody(0, -0.1, () => {
+    g.strokeStyle = ink; g.lineWidth = 2.1;
+    if (face === 'happy') { g.fillStyle = '#E8638A'; g.beginPath(); g.moveTo(-5.5, -1.5); g.quadraticCurveTo(0, 7.5, 5.5, -1.5); g.closePath(); g.fill(); g.stroke(); }
+    else if (face === 'hurt' || face === 'down') { g.fillStyle = ink; g.beginPath(); g.ellipse(0, 1, 2.8, 3.2, 0, 0, TAU); g.fill(); }
+    else { g.beginPath(); g.moveTo(-5, -1); g.quadraticCurveTo(-2.5, 2.2, 0, -1); g.quadraticCurveTo(2.5, 2.2, 5, -1); g.stroke(); }
+  });
+  if (k === 'yy') onBody(0, -0.74, () => {   // the heart on her front
+    const hg = g.createLinearGradient(0, -7, 0, 8); hg.addColorStop(0, '#FFB3CB'); hg.addColorStop(1, '#F2648F');
+    g.fillStyle = hg; g.beginPath(); g.moveTo(0, -2.6); g.bezierCurveTo(-4, -8, -11.5, -4.5, -8, 1.4); g.bezierCurveTo(-6, 5, 0, 8, 0, 8); g.bezierCurveTo(0, 8, 6, 5, 8, 1.4); g.bezierCurveTo(11.5, -4.5, 4, -8, 0, -2.6); g.fill();
+    g.fillStyle = 'rgba(255,255,255,.7)'; g.beginPath(); g.ellipse(4.3, -2.6, 1.8, 1.1, -0.6, 0, TAU); g.fill();
+  });
+  if (k === 'cs') {   // his scarf: a band round the body, drooping at the front, its knot and end on his front right
+    const y0 = 25 + bob, droop = 5, th = 4.4;
+    const ring = (b, dy) => { const y = y0 - droop * (1 + Math.cos(b)) / 2 + dy, f = Math.sqrt(Math.max(0.05, 1 - ((y - BY) / BRY) ** 2)); return [(BRX * f + 3.2) * Math.sin(b), y, (BRZ * f + 3.2) * Math.cos(b)]; };
+    const top = [], bot = [];
+    for (let i = 0; i <= 20; i++) { const b = -o.yaw - Math.PI / 2 + i / 20 * Math.PI; top.push(P(...ring(b, th))); bot.push(P(...ring(b, -th))); }
+    const [sx0] = top[0], [sx1] = top[20], [, syc] = top[10];
+    const sg = g.createLinearGradient(sx0, syc - 6, sx1, syc + 6); sg.addColorStop(0, C.scarf[2]); sg.addColorStop(0.62, C.scarf[1]); sg.addColorStop(0.9, C.scarf[0]); sg.addColorStop(1, C.scarf[1]);
+    g.fillStyle = sg; g.beginPath(); top.forEach(([X, Y], i) => (i ? g.lineTo(X, Y) : g.moveTo(X, Y))); for (let i = bot.length - 1; i >= 0; i--) g.lineTo(bot[i][0], bot[i][1]); g.closePath(); g.fill();
+    g.strokeStyle = C.scarfEdge; g.lineWidth = lw; g.stroke();
+    g.strokeStyle = 'rgba(255,255,255,.45)'; g.lineWidth = 1.4 / s; g.beginPath(); top.forEach(([X, Y], i) => { if (i > 9) g.lineTo(X, Y + 1.6); else if (i === 9) g.moveTo(X, Y + 1.6); }); g.stroke();
+    const bk = 0.5, [kx, ky, kz] = ring(bk, 0), kZ = -kx * sY + kz * cY;
+    if (kZ > -4) {   // the knot and its end hang on the near side
+      const sw = 3 * st, t1 = P(...ring(bk - 0.13, -1)), t2 = P(...ring(bk + 0.13, -1)), b2 = P(kx * 1.05 + 4, ky - 15, kz + 6 + sw), b1 = P(kx * 1.05 - 3, ky - 17, kz + 5 + sw);
+      g.fillStyle = C.scarf[1]; g.beginPath(); g.moveTo(t1[0], t1[1]); g.lineTo(t2[0], t2[1]); g.lineTo(b2[0], b2[1]); g.lineTo(b1[0], b1[1]); g.closePath(); g.fill(); g.strokeStyle = C.scarfEdge; g.lineWidth = lw; g.stroke();
+      const [qx, qy] = P(kx * 1.06, ky, kz * 1.06), [qrx, qry] = EL(5.5, 5, 5);
+      heroSolid(g, qx, qy, qrx, qry, 0, C.scarf, C.scarfEdge, lw, true);
+    }
+  }
+  if (k === 'yy') {   // the bow on top of her head: two rounded lobes and a knot (flat loops went edge-on from the side)
+    const kx = 12, ky = 95 + bob, kz = 7;
+    const lobes = [-1, 1].map((sd) => solid(kx + 9.5 * sd, ky + 1.5, kz, 9, 6.6, 4.6, sd * -0.42, C.bow, C.bowEdge, true)).sort((p, q) => p.Z - q.Z);
+    for (const l of lobes) l.draw(false);
+    const [qx, qy] = P(kx, ky, kz + 2); heroSolid(g, qx, qy, 4.6, 4.6, 0, C.bow, C.bowEdge, lw, true);
+  }
+  for (const e of front) e.draw(true);
+  return cv;
+}
+// 闷闷 and the little clouds in the maze, as lit cotton (2026-11-29, with the 3D heroes): round puffs, each with the sun's
+// highlight up on the right and its shade below, one outline round the whole, the face on the front. Drawn once per size
+// and look, then reused (a cloud never turns, it only bobs)
+const darkHex = (hex, k) => { const [r, g2, b] = hexRGB(hex); return `rgb(${Math.round(r * k)},${Math.round(g2 * k)},${Math.round(b * k)})`; };
+function puffSprite(fill, mood, w, h) {
+  const pw = Math.max(1, Math.round(w * DPR)), ph = Math.max(1, Math.round(h * DPR)), key = `puff${fill}${mood}${pw}x${ph}`;
+  let c = RAST.get(key); if (c) return c;
+  c = document.createElement('canvas'); c.width = pw; c.height = ph;
+  const g = c.getContext('2d'); g.scale(pw / 124, ph / 70); g.translate(62, 44);   // the old picture's box: x −62…62, y −44…26
+  const col = [mixHex(fill, '#FFFFFF', 0.72), fill, darkHex(fill, 0.7)], edge = darkHex(fill, 0.55);
+  const puffs = [[-36, 6, 19, 16], [36, 7, 19, 16], [-17, -12, 23, 21], [16, -16, 22, 21], [0, 5, 33, 20]];
+  g.strokeStyle = edge; g.lineWidth = 4.2;
+  for (const [x, y, rx, ry] of puffs) { g.beginPath(); g.ellipse(x, y, rx, ry, 0, 0, TAU); g.stroke(); }   // one outline round the whole: each puff's
+  for (const [x, y, rx, ry] of puffs) heroSolid(g, x, y, rx, ry, 0, col, null, 0, false);                  // own fill covers the inner parts of it
+  g.fillStyle = 'rgba(255,255,255,.6)'; g.beginPath(); g.ellipse(22, -26, 7, 3.6, -0.5, 0, TAU); g.fill();   // the glint on the top puff
+  g.fillStyle = 'rgba(40,40,80,.12)'; g.beginPath(); g.ellipse(0, 20, 40, 5, 0, 0, TAU); g.fill();            // the underside in its own shade
+  const ink = '#2E2A44'; g.strokeStyle = ink; g.lineCap = 'round'; g.lineWidth = 3;
+  g.beginPath(); g.moveTo(...(mood === 'sad' ? [-20, -4] : mood === 'happy' ? [-20, -8] : [-22, -10])); g.lineTo(...(mood === 'sad' ? [-8, -8] : mood === 'happy' ? [-8, -10] : [-8, -4]));
+  g.moveTo(...(mood === 'sad' ? [20, -4] : mood === 'happy' ? [20, -8] : [22, -10])); g.lineTo(...(mood === 'sad' ? [8, -8] : mood === 'happy' ? [8, -10] : [8, -4])); g.stroke();
+  for (const sd of [-1, 1]) { g.fillStyle = ink; g.beginPath(); g.ellipse(sd * 13, 2, 4, 4.6, 0, 0, TAU); g.fill(); g.fillStyle = '#FFF'; g.beginPath(); g.arc(sd * 13 + 1.4, 0.4, 1.4, 0, TAU); g.fill(); }
+  g.strokeStyle = ink; g.lineWidth = 2.6; g.beginPath();
+  if (mood === 'happy') { g.moveTo(-9, 11); g.quadraticCurveTo(0, 20, 9, 11); } else if (mood === 'sad') { g.moveTo(-8, 16); g.quadraticCurveTo(0, 10, 8, 16); } else { g.moveTo(-9, 15); g.quadraticCurveTo(0, 9, 9, 15); }
+  g.stroke();
+  if (mood === 'sad') { g.fillStyle = '#8CC8FF'; g.beginPath(); g.moveTo(14, 4); g.quadraticCurveTo(17, 10, 14, 13); g.quadraticCurveTo(11, 10, 14, 4); g.fill(); }
+  RAST.set(key, c); if (RAST.size > 80) RAST.delete(RAST.keys().next().value);
+  return c;
+}
+const PUFF = { cloud: '#A3A8C9', fast: '#9FC3E8', pink: '#F0A9CB' };
 function mmSvg(mood, fill) {
   const brow = mood === 'sad' ? 'M-20 -6L-8 -10M20 -6L8 -10' : mood === 'happy' ? 'M-20 -10L-8 -12M20 -10L8 -12' : 'M-22 -12L-8 -6M22 -12L8 -6';
   const mouth = mood === 'sad' ? 'M-8 14Q0 8 8 14' : mood === 'happy' ? 'M-9 9Q0 18 9 9' : 'M-9 13Q0 7 9 13';
@@ -667,6 +833,40 @@ function emo(ch, px) {
   if (!c) { c = document.createElement('canvas'); c.width = c.height = Math.ceil(px * 1.3); const g = c.getContext('2d'); g.font = `${px}px "Apple Color Emoji","Segoe UI Emoji","Noto Color Emoji",sans-serif`; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText(ch, c.width / 2, c.height / 2 + px * 0.06); EMO.set(key, c); }
   return c;
 }
+// A picture made at the screen's own sharpness, put down on whole device pixels, is a plain copy. Put down a fraction
+// of a pixel off (a row 34.09 px deep, sideways) the browser resamples it instead: on a phone's CPU-drawn canvas that cost
+// 18 ms a frame for the maze's blocks alone (2026-11-29, 「not so smooth」 held sideways)
+const snapPx = (v) => Math.round(v * DPR) / DPR;
+function blit(g, c, x, y) { g.drawImage(c, snapPx(x), snapPx(y), c.width / DPR, c.height / DPR); }
+// a size rounded to a 12% step: a picture that grows as it comes nearer is made once per step, not once per frame
+const sizeStep = (v) => Math.pow(1.12, Math.round(Math.log(Math.max(4, v)) / Math.log(1.12)));
+// an SVG picture drawn into a canvas once per size: drawing the SVG itself every frame rasterizes it every frame
+const RAST = new Map();
+function rastImg(key, w, h) {
+  const im = IMG[key], pw = Math.max(1, Math.round(w * DPR)), ph = Math.max(1, Math.round(h * DPR)), k = key + '|' + pw + 'x' + ph;
+  let c = RAST.get(k);
+  if (!c) {
+    if (!im || !im.complete || !im.naturalWidth) return im;
+    c = document.createElement('canvas'); c.width = pw; c.height = ph; c.getContext('2d').drawImage(im, 0, 0, pw, ph);
+    RAST.set(k, c); if (RAST.size > 80) RAST.delete(RAST.keys().next().value);
+  }
+  return c;
+}
+// where the top bar ends (its chips in the top third of the screen; a player's own chip by the controls doesn't count),
+// measured once per screen size and chip count, not every frame
+let HUDB = { k: '', v: 0 };
+function hudBottom() {
+  const k = `${W}x${H}:${UI.hud.childElementCount}:${UI.hud.textContent.length > 0}`;
+  if (HUDB.k !== k) { let v = 0; for (const e of UI.hud.querySelectorAll('.hc')) { const r = e.getBoundingClientRect(); if (r.height && r.top < H * 0.3) v = Math.max(v, r.bottom); } HUDB = { k, v }; }
+  return HUDB.v;
+}
+let SOFT_SH = null;
+function softShadow() {
+  if (SOFT_SH) return SOFT_SH;
+  const c = document.createElement('canvas'); c.width = 96; c.height = 48; const g = c.getContext('2d'), gr = g.createRadialGradient(48, 24, 2, 48, 24, 24);
+  gr.addColorStop(0, 'rgba(20,18,45,.55)'); gr.addColorStop(0.55, 'rgba(20,18,45,.3)'); gr.addColorStop(1, 'rgba(20,18,45,0)');
+  g.fillStyle = gr; g.setTransform(2, 0, 0, 1, 0, 0); g.beginPath(); g.arc(24, 24, 24, 0, TAU); g.fill(); return SOFT_SH = c;
+}
 function drawEmo(g, ch, x, y, px) { const c = emo(ch, Math.max(8, Math.round(px / 4) * 4)); g.drawImage(c, x - px * 0.65, y - px * 0.65, px * 1.3, px * 1.3); }
 function rr(g, x, y, w, h, r) { r = Math.max(0, Math.min(r, w / 2, h / 2)); g.beginPath(); g.moveTo(x + r, y); g.arcTo(x + w, y, x + w, y + h, r); g.arcTo(x + w, y + h, x, y + h, r); g.arcTo(x, y + h, x, y, r); g.arcTo(x, y, x + w, y, r); g.closePath(); }
 // outlined canvas text is slow to draw (a third of a frame went on it), so each one is drawn once into a small picture at the
@@ -689,6 +889,13 @@ function textC(g, txt, x, y, px, fill = '#FFF', o = {}) {
   g.drawImage(t.c, x - ax, y - ay, t.w, t.h);
 }
 function bigText(g, txt, x, y, px, fill = '#FFF') { textC(g, txt, x, y, px, fill); }
+// the same look drawn straight onto the canvas, for words that change every frame (a running clock)
+function textLive(g, txt, x, y, px, fill = '#FFF', o = {}) {
+  px = Math.max(6, Math.round(px)); const lw = o.lw ?? Math.max(4, px * 0.14);
+  g.font = `${o.weight || 900} ${px}px ${FONT}`; g.textAlign = o.align || 'center'; g.textBaseline = o.base === 'top' ? 'top' : 'middle'; g.lineJoin = 'round';
+  if (lw) { g.lineWidth = lw; g.strokeStyle = o.stroke || 'rgba(30,20,50,.85)'; g.strokeText(txt, x, y); }
+  g.fillStyle = fill; g.fillText(txt, x, y);
+}
 
 /* ══════════════ sound: blips made on the spot, and an engine that follows your speed ══════════════ */
 let AC = null, muted = false;
@@ -863,8 +1070,8 @@ addEventListener('blur', () => { resetIn(); if (game && !game.paused && game.sta
 document.addEventListener('visibilitychange', () => { if (document.hidden && game && !game.paused && game.state !== 'end') togglePause(true); });
 
 /* ══════════════ the play screen ══════════════ */
-const UI = { play: $('#play'), cv: $('#cv'), hud: $('#hud'), pad: $('#pad'), msg: $('#msg'), keys: $('#gkeys') };
-const ctx = UI.cv.getContext('2d');
+const UI = { play: $('#play'), cv: $('#cv'), hud: $('#hud'), pad: $('#pad'), msg: $('#msg'), keys: $('#gkeys'), vig: $('#vig'), flash: $('#flash') };
+const ctx = UI.cv.getContext('2d', { alpha: false });   // every frame paints it all (sky first), so it is opaque: copied, never blended
 let game = null, raf = 0, last = 0, W = 0, H = 0, DPR = 1, UIS = 1;
 // the phone's safe areas (the notch held sideways, the status bar, the home bar): the app hands them over as CSS
 // variables (a frame has none of its own), a page opened by itself has env(); read once per layout
@@ -874,11 +1081,23 @@ function readSafe() {
   if (!pr) { pr = document.createElement('div'); pr.id = 'safe-probe'; pr.style.cssText = 'position:fixed;left:0;top:0;width:0;height:0;visibility:hidden;pointer-events:none;padding:var(--sat, env(safe-area-inset-top, 0px)) var(--sar, env(safe-area-inset-right, 0px)) var(--sab, env(safe-area-inset-bottom, 0px)) var(--sal, env(safe-area-inset-left, 0px))'; document.body.appendChild(pr); }
   const cs = getComputedStyle(pr); SAFE.t = parseFloat(cs.paddingTop) || 0; SAFE.r = parseFloat(cs.paddingRight) || 0; SAFE.b = parseFloat(cs.paddingBottom) || 0; SAFE.l = parseFloat(cs.paddingLeft) || 0;
 }
+// A phone that can't keep up draws the canvas at fewer pixels — 1.6, then 1.3 of the screen's own — and the GPU scales it up
+// for free (2026-11-29: 卡丁车 ran at 10 fps on a CPU-drawn canvas with the CPU slowed 4×). Measured while playing, a second
+// at a time, per game (the race is far heavier than the maze), only ever downward, and kept for the visit
+const RES = { kart: 2, bomb: 2, acc: 0, n: 0, skip: 0 };
+function resWatch(ms) {
+  if (!game || game.paused || (game.state !== 'race' && game.state !== 'play') || RES[game.kind] <= 1.3) { RES.acc = RES.n = 0; return; }
+  if (ms > 250 || RES.skip-- > 0) return;   // a hidden tab or a pause, and the first frames of a game: not the phone's speed
+  RES.acc += ms; RES.n++;
+  if (RES.acc < 1000) return;
+  const avg = RES.acc / RES.n; RES.acc = RES.n = 0;
+  if (avg > 22) { RES[game.kind] = RES[game.kind] > 1.7 ? 1.6 : 1.3; resize(); }
+}
 const HELD = new Map();   // pointerId → { el, move(e), end() }: the fingers on the controls (bindPad)
 let padStale = false;     // the screen changed while a finger was down: redraw the controls once it lifts
 function resize() {
   readSafe();
-  DPR = Math.min(2, window.devicePixelRatio || 1);
+  DPR = Math.min(game ? RES[game.kind] || 2 : 2, window.devicePixelRatio || 1);
   W = UI.play.clientWidth; H = UI.play.clientHeight;
   UIS = clamp(Math.min(W / 440, H / 620), 1, 1.55);   // a laptop or a tablet: the buttons and words grow with the screen
   UI.play.style.setProperty('--ui', UIS.toFixed(3));
@@ -980,8 +1199,8 @@ function coach(kind, items, keysLine) {
 }
 function buzz(ms) { try { if (navigator.vibrate) navigator.vibrate(ms); } catch (e) {} }
 // a thumb on a control must never start the page scrolling, zooming or selecting (iPhones take the touch away when they do)
-UI.pad.addEventListener('touchstart', (e) => { if (e.cancelable && e.target.closest('.pb, .bz, .dz, .sz, .jz')) e.preventDefault(); }, { passive: false });   // (a touch the browser has already let go of can't be cancelled: don't try)
-UI.pad.addEventListener('touchmove', (e) => { if (e.cancelable && e.target.closest('.pb, .bz, .dz, .sz, .jz')) e.preventDefault(); }, { passive: false });
+UI.pad.addEventListener('touchstart', (e) => { if (e.cancelable && e.target.closest('.pb, .pbz, .bz, .dz, .sz, .jz')) e.preventDefault(); }, { passive: false });   // (a touch the browser has already let go of can't be cancelled: don't try)
+UI.pad.addEventListener('touchmove', (e) => { if (e.cancelable && e.target.closest('.pb, .pbz, .bz, .dz, .sz, .jz')) e.preventDefault(); }, { passive: false });
 // A finger on a control (2026-11-29, from an iPhone: the stick stuck in one direction and stopped answering). Only a
 // lift ends a hold — pointerup / pointercancel, heard by the control or anywhere on the page — never a dropped capture;
 // a new touch on the same control takes over from one whose lift was never heard; lifting every finger lets go of
@@ -1013,6 +1232,16 @@ function bindPad() {
       grab(e, b, null, () => set(false)); set(true);
     });
     b.addEventListener('contextmenu', (e) => e.preventDefault());
+  }
+  for (const z of UI.pad.querySelectorAll('.pbz')) {   // round 💥: anywhere in the thumb's corner is the button (it shows pressed)
+    const p = z.dataset.p, vis = UI.pad.querySelector(`.pb[data-p="${p}"][data-k="bomb"]`);
+    const set = (on) => { if (vis) vis.classList.toggle('on', on); press(p, 'bomb', on); };
+    z.addEventListener('pointerdown', (e) => {
+      e.preventDefault(); coachOff();
+      if (IN[p] && IN[p].bomb) press(p, 'bomb', false);   // a press is a press, whatever happened to the last lift
+      grab(e, z, null, () => set(false)); set(true);
+    });
+    z.addEventListener('contextmenu', (e) => e.preventDefault());
   }
   for (const z of UI.pad.querySelectorAll('.bz')) {   // ◀ ▶: whichever half the thumb is on, sliding across switches
     const p = z.dataset.p, flip = z.closest('.flip') ? -1 : 1;
@@ -1096,8 +1325,9 @@ function openGame(kind, opts) {
   Music.stop();
   W = UI.play.clientWidth; H = UI.play.clientHeight;
   game = kind === 'kart' ? makeKart(opts) : makeBomb(opts);
+  UI.vig.hidden = UI.flash.hidden = kind !== 'bomb'; UI.vig.dataset.k = ''; UI.flash.style.opacity = '0';
   UI.keys.innerHTML = COARSE ? '' : game.keysHtml || ''; UI.keys.hidden = true;
-  hudSig = ''; resize();
+  hudSig = ''; RES.acc = RES.n = 0; RES.skip = 30; resize();
   last = performance.now(); cancelAnimationFrame(raf); raf = requestAnimationFrame(frame);
 }
 function closeGame() {
@@ -1110,6 +1340,7 @@ function closeGame() {
 }
 function frame(now) {
   if (!game) return;
+  resWatch(now - last);
   const dt = Math.min(1 / 30, (now - last) / 1000); last = now;
   if (game.paused) { if (!game.pauseAt) game.pauseAt = now; } else if (game.pauseAt) { game.pausedMs = (game.pausedMs || 0) + now - game.pauseAt; game.pauseAt = 0; }
   if (!game.paused) game.update(dt);
@@ -2278,8 +2509,8 @@ function makeKart(opts) {
     // the driver, in the seat, leaning into the turn
     const [sx, sy] = at(fr.seat), dh = s * 1.6, lean = REDUCE ? 0 : clamp(-(k.st || 0) * 0.2 - (k.drift ? k.ddir * 0.1 : 0), -0.3, 0.3) * (back ? 1 : -1);
     g.save(); g.translate(sx, sy); g.rotate(lean);
-    if (k.k === 'mm') { const im = IMG[k.done && k.place === 1 ? 'mmhappy' : k.slow > 0 || k.spin > 0 ? 'mmsad' : 'mm']; const w = s * 2.3; g.drawImage(im, -w / 2, -w * 0.5, w, w * 70 / 124); }
-    else { const face = back ? 'back' : k.spin > 0 || k.slow > 0 ? 'hurt' : k.boost > 0 || (k.done && k.place === 1) ? 'happy' : 'normal'; g.drawImage(IMG[k.k + face], -dh * 100 / 112 / 2, -dh * 0.92, dh * 100 / 112, dh); }
+    if (k.k === 'mm') { const key = k.done && k.place === 1 ? 'mmhappy' : k.slow > 0 || k.spin > 0 ? 'mmsad' : 'mm', w = s * 2.3, wb = sizeStep(w); g.drawImage(rastImg(key, wb, wb * 70 / 124), -w / 2, -w * 0.5, w, w * 70 / 124); }
+    else { const face = back ? 'back' : k.spin > 0 || k.slow > 0 ? 'hurt' : k.boost > 0 || (k.done && k.place === 1) ? 'happy' : 'normal', hb = sizeStep(dh); g.drawImage(rastImg(k.k + face, hb * 100 / 112, hb), -dh * 100 / 112 / 2, -dh * 0.92, dh * 100 / 112, dh); }
     g.restore();
     if (k.shield > 0 || k.rainbow > 0) { g.strokeStyle = k.rainbow > 0 ? `hsla(${(G.t * 400) % 360},90%,70%,.95)` : 'rgba(160,220,255,.95)'; g.fillStyle = 'rgba(190,235,255,.18)'; g.lineWidth = Math.max(1.5, s * 0.08); g.beginPath(); g.ellipse(0, -s * 0.95 - lift, s * 1.6, s * 1.3, 0, 0, TAU); g.fill(); g.stroke(); }
     if (k.spin > 0) for (let i = 0; i < 3; i++) { const a = G.t * 8 + i * TAU / 3; drawEmo(g, '⭐', Math.cos(a) * s * 1.1, sy - dh + Math.sin(a) * s * 0.25, s * 0.55); }
@@ -2436,7 +2667,7 @@ function makeKart(opts) {
         const im = IMG['pet_' + it.id]; if (!im || !im.complete) continue;
         const hgt = s * 1.4, hop = REDUCE ? 0 : Math.abs(Math.sin(G.t * (G.state === 'count' || G.t < 4 ? 7 : 3.5) + it.n)) * s * 0.35;
         g.fillStyle = 'rgba(20,20,30,.2)'; g.beginPath(); g.ellipse(P.X, P.Y, hgt * 0.32, hgt * 0.1, 0, 0, TAU); g.fill();
-        g.drawImage(im, P.X - hgt / 2, P.Y - hgt - hop, hgt, hgt);
+        const hb = sizeStep(hgt); g.drawImage(rastImg('pet_' + it.id, hb, hb), P.X - hgt / 2, P.Y - hgt - hop, hgt, hgt);
         if (!REDUCE && Math.sin(G.t * 1.3 + it.n * 2) > 0.7) drawEmo(g, '💗', P.X + hgt * 0.3, P.Y - hgt * 1.15 - hop, hgt * 0.32);
       }
       else if (it.kind === 'ghost') {   // see-through, with a name over it
@@ -2480,7 +2711,7 @@ function makeKart(opts) {
         }
       }
     }
-    if (!th.night) {   // the sun in your eyes: a glow, and soft rings across the view
+    if (!th.night && RES[G.kind] > 1.5) {   // the sun in your eyes: a glow, and soft rings across the view (not on a phone that is already struggling)
       const sd2 = angDiff(cam.h, 5.3), fv = fov * (G.views.length > 1 ? 0.6 : 0.9);
       if (Math.abs(sd2) < fv) {
         const sx = v.x + v.w / 2 + sd2 / fov * v.w, sy = v.y + (horizon - v.y) * 0.32, cx = v.x + v.w / 2, cy = v.y + v.h * 0.55, str = 1 - Math.abs(sd2) / fv;
@@ -2502,7 +2733,8 @@ function makeKart(opts) {
       g.fillStyle = 'rgba(255,236,160,.8)'; for (let i = 0; i < 10; i++) { const ph = ((G.t * 1.1 + i * 0.29) % 1), x = v.x + (wd > 0 ? ph : 1 - ph) * v.w, y = v.y + v.h * (0.45 + 0.4 * ((i * 0.37) % 1)) + Math.sin(G.t * 6 + i) * 6; g.fillRect(x, y, 3, 1.5); }
     }
     { const r0 = Math.max(v.w, v.h), vg = g.createRadialGradient(v.x + v.w / 2, v.y + v.h * 0.6, r0 * 0.3, v.x + v.w / 2, v.y + v.h * 0.6, r0 * 0.85);   // a soft vignette, like a camera's
-      vg.addColorStop(0, th.night ? 'rgba(10,8,30,0)' : 'rgba(30,35,60,0)'); vg.addColorStop(1, th.night ? 'rgba(10,8,30,.45)' : 'rgba(30,35,60,.2)'); g.fillStyle = vg; g.fillRect(v.x, v.y, v.w, v.h); }
+      vg.addColorStop(0, th.night ? 'rgba(10,8,30,0)' : 'rgba(30,35,60,0)'); vg.addColorStop(1, th.night ? 'rgba(10,8,30,.45)' : 'rgba(30,35,60,.2)'); g.fillStyle = vg;
+      g.beginPath(); g.rect(v.x, v.y, v.w, v.h); g.arc(v.x + v.w / 2, v.y + v.h * 0.6, r0 * 0.3, 0, TAU, true); g.fill('evenodd'); }   // (its clear middle left out: 60% fewer pixels a frame)
     if (G.rwFx > 0) { g.fillStyle = `rgba(120,140,255,${G.rwFx * 0.45})`; g.fillRect(v.x, v.y, v.w, v.h); g.fillStyle = `rgba(255,255,255,${G.rwFx * 0.22})`; for (let y = v.y; y < v.y + v.h; y += 6) g.fillRect(v.x, y, v.w, 1.5); }   // ⏪
     if (G.worldFx > 0) { g.fillStyle = `rgba(255,255,255,${Math.min(1, G.worldFx / 0.7) * (REDUCE ? 0.45 : 0.85)})`; g.fillRect(v.x, v.y, v.w, v.h); }   // through a gate: a flash of light, and another place
     for (const c of G.confetti) if (c.p === v.p) { g.fillStyle = c.c; g.save(); g.translate(v.x + c.x * v.w, v.y + c.y * v.h); g.rotate(c.w); g.fillRect(-4, -2, 8, 4); g.restore(); }
@@ -2531,7 +2763,7 @@ function makeKart(opts) {
     // laps and time
     const lapTxt = k.done ? '到啦！' : `第 ${clamp(k.lap - (k.owe ? 1 : 0), 1, LAPS)}/${LAPS} 圈${G.trip && G.trip.state === 1 && G.trip.chosenDef ? ' ' + G.trip.chosenDef.icon : ''}`;
     textC(g, lapTxt, mid, top, small ? 15 : 18, '#FFF', { base: 'top', lw: 4 });
-    textC(g, fmt(net && G.clockT ? G.clockT() : G.t), mid, top + (small ? 20 : 24), small ? 12 : 14, '#FFF', { base: 'top', lw: 4, weight: 800 });
+    textLive(g, fmt(net && G.clockT ? G.clockT() : G.t), mid, top + (small ? 20 : 24), small ? 12 : 14, '#FFF', { base: 'top', lw: 4, weight: 800 });   // (it changes every frame: a cached picture of it was made and thrown away every frame)
     // the place, big, top right, with the small map under it
     const pl = Math.min(3, k.place || 3), plCol = ['#FFD34D', '#E6EEF8', '#F2B48A'][pl - 1], rx = v.x + v.w - 14;
     if (G.tt) {   // 影子赛: no places, just the ghost's time to beat
@@ -3038,9 +3270,13 @@ function makeBomb(opts) {
     }
     if (humans.length === 1) {
       const p = humans[0];
-      UI.pad.innerHTML = land
-        ? `${walk(p, `left:0;bottom:0;width:${R.side}px;height:70%`, R.side, H * 0.7)}<div class="cl r" style="--s:84px;bottom:30px;flex-direction:column;align-items:center"><div style="--s:56px">${sk(p)}</div>${padBtn(p, 'bomb', '💥')}</div>`
-        : `${walk(p, `left:0;bottom:0;width:58%;height:${R.bottom}px`, W * 0.58, R.bottom)}<div class="cl r" style="--s:84px;bottom:${Math.round(R.bottom / 2 - 42)}px;align-items:center"><div style="--s:56px">${sk(p)}</div>${padBtn(p, 'bomb', '💥')}</div>`;
+      // 💥 round its button: the thumb's whole corner (2026-11-29, 「the button very hard to click」 held sideways): on its
+      // side the band right of the maze below the pet button, upright the strip right of the pet button
+      const zr = Math.max(12, SAFE.r), bb = Math.max(30, SAFE.b + 14);
+      const zone = land ? `right:0;bottom:0;width:${R.side}px;height:${bb + 84 + 4}px` : `right:0;bottom:0;width:${zr + 84 + 4}px;height:${R.bottom}px`;
+      UI.pad.innerHTML = `<div class="pbz" data-p="${p}" style="${zone}" aria-hidden="true"></div>` + (land
+        ? `${walk(p, `left:0;bottom:0;width:${R.side}px;height:70%`, R.side, H * 0.7)}<div class="cl r" style="--s:84px;bottom:${bb}px;flex-direction:column;align-items:center"><div style="--s:56px">${sk(p)}</div>${padBtn(p, 'bomb', '💥')}</div>`
+        : `${walk(p, `left:0;bottom:0;width:58%;height:${R.bottom}px`, W * 0.58, R.bottom)}<div class="cl r" style="--s:84px;bottom:${Math.round(R.bottom / 2 - 42)}px;align-items:center"><div style="--s:56px">${sk(p)}</div>${padBtn(p, 'bomb', '💥')}</div>`);
     } else if (land) {
       UI.pad.innerHTML = `${walk('cs', `left:0;bottom:0;width:${R.side}px;height:60%`, R.side, H * 0.6, 'CS')}<div class="cl" style="--s:58px;top:70px;bottom:auto;left:${Math.round(R.side / 2 - 62)}px">${padBtn('cs', 'bomb', '💥')}${sk('cs')}</div>
         ${walk('yy', `right:0;bottom:0;width:${R.side}px;height:60%`, R.side, H * 0.6, 'YY')}<div class="cl" style="--s:58px;top:70px;bottom:auto;right:${Math.round(R.side / 2 - 62)}px">${sk('yy')}${padBtn('yy', 'bomb', '💥')}</div>`;
@@ -3582,8 +3818,8 @@ function makeBomb(opts) {
   // the sky, the scenery, the slab the maze sits on and the floor: one picture
   function buildBg(w, h) {
     const { cs, rd, bh, x: ox, y: oy } = L(), d = preview ? 1 : DPR, cv = document.createElement('canvas');
-    cv.width = Math.ceil(w * d); cv.height = Math.ceil(h * d);
-    const g = cv.getContext('2d'); g.scale(d, d);
+    cv.width = Math.round(w * d); cv.height = Math.round(h * d);   // (the screen's own size: copied across 1:1)
+    const g = cv.getContext('2d', { alpha: false }); g.scale(d, d);
     const rs = seeded(PL.id.length * 71 + 3), boardW = GW * cs, floorTop = oy + bh, floorBot = GY(GHt), baseBot = floorBot + cs * BASE;
     const horizon = Math.max(h * 0.1, Math.min(oy + cs * 0.6, h * 0.42));
     const sky = g.createLinearGradient(0, 0, 0, horizon); sky.addColorStop(0, PL.sky[0]); sky.addColorStop(0.6, mixHex(PL.sky[0], PL.sky[1], 0.55)); sky.addColorStop(1, PL.sky[1]); g.fillStyle = sky; g.fillRect(0, 0, w, horizon + 1);
@@ -3714,45 +3950,60 @@ function makeBomb(opts) {
   function drawPlayer(g, p, cs, rd) {
     const x = GX(p.x), y = GY(p.y), z = p.hop ? Math.sin(Math.min(1, p.hop.t) * Math.PI) * cs * 0.7 : 0;
     if (p.state === 'ok' && p.inv > 0 && p.inv < 1.5 && Math.floor(G.t * 12) % 2) return;
-    // the walk eases in and out (it used to snap upright the frame you stopped), and turning round is a quick flip
+    // the walk eases in and out; the body turns to face the way it walks (through the in-between angles: a 3D turn), and
+    // standing a while it turns back to you
     const fdt = clamp(G.t - (p._dn ?? G.t), 0, 0.05); p._dn = G.t;
     if (p.walk > 0) p._ph = p.walk;
     p._wa = approach(p._wa || 0, p.walk > 0 ? 1 : 0, fdt * (p.walk > 0 ? 10 : 6));
-    const fT = p.faceL ? -1 : 1; p._fx = REDUCE ? fT : approach(p._fx ?? fT, fT, fdt * 12);
-    const hgt = cs * 1.15, wdt = hgt * 100 / 112, step = REDUCE ? 0 : Math.sin((p._ph || 0) * 14) * p._wa, bob = Math.abs(step) * cs * 0.07;
+    const mv = p.walk > 0 && p.dir && (p.dir[0] || p.dir[1]);
+    p._idle = mv ? 0 : (p._idle || 0) + fdt;
+    const want = mv ? Math.atan2(p.dir[0], p.dir[1]) : p._idle > 2.5 || G.state === 'end' ? 0 : (p._yaw ?? 0);
+    p._yaw = REDUCE ? want : turnTo(p._yaw ?? 0, want, fdt * (mv ? 13 : 3.2));
+    const hgt = cs * 1.15, s = hgt / 112 * 1.04;
     if (!REDUCE && p.walk > 0 && p.state === 'ok' && !p.hop && (p._dust = (p._dust || 0) - fdt) <= 0) { p._dust = 0.2; G.parts.push({ smoke: true, x: p.x - (p.dir ? p.dir[0] : 0) * 0.25, y: p.y + 0.18 - (p.dir ? p.dir[1] : 0) * 0.1, z: 0.05, vx: 0, vy: 0, vz: 0.25, life: 0.45, max: 0.45, small: true }); }
-    g.fillStyle = 'rgba(20,20,40,.3)'; g.beginPath(); g.ellipse(x, y + rd * 0.1, cs * 0.34 * (1 - z / cs * 0.4), rd * 0.16, 0, 0, TAU); g.fill();
+    const lift = 1 - z / cs * 0.4, sh = softShadow();
+    g.globalAlpha = 0.5 * lift; g.drawImage(sh, x - cs * 0.62 - cs * 0.1, y + rd * 0.02, cs * 0.95, rd * 0.34);   // cast, toward the lower left
+    g.globalAlpha = 0.9 * lift; g.drawImage(sh, x - cs * 0.36, y + rd * 0.1 - rd * 0.13, cs * 0.72, rd * 0.26); g.globalAlpha = 1;   // where it stands
     if (p.state === 'down') {
-      g.save(); g.translate(x, y); g.rotate(p.faceL ? -1.35 : 1.35); g.drawImage(IMG[p.k + 'down'], -wdt / 2, -hgt * 0.75, wdt, hgt); g.restore();
+      const spr = heroDraw(p.k, { s, yaw: 0, a: 0, wa: 0, t: G.t, face: 'down' });
+      g.save(); g.translate(x, y); g.rotate(p.faceL ? -1.35 : 1.35); g.drawImage(spr, -HERO_U.ox * s, -HERO_U.oy * s + hgt * 0.25, spr.width / DPR, spr.height / DPR); g.restore();
       for (let i = 0; i < 3; i++) { const a = G.t * 4 + i * TAU / 3; drawEmo(g, '⭐', x + Math.cos(a) * cs * 0.4, y - cs * 0.55 + Math.sin(a) * cs * 0.12, cs * 0.28); }
       if (!REDUCE) { const a = 0.5 + 0.5 * Math.sin(G.t * 6); g.strokeStyle = `rgba(255,143,184,${a})`; g.lineWidth = 2.5; g.beginPath(); g.ellipse(x, y + rd * 0.1, cs * 0.55, rd * 0.4, 0, 0, TAU); g.stroke(); }
       return;
     }
     const face = p.inv > 1.3 && p.hearts < p.maxH ? 'hurt' : p.stun > 0 ? 'hurt' : G.state === 'end' && (G.how === 'win' || G.how === p.k) ? 'happy' : 'normal';
     const sq = p.placedT > 0 ? 1 - p.placedT * 0.8 : 1;
-    g.save(); g.translate(x, y + rd * 0.12 - z); g.scale(Math.abs(p._fx) < 0.14 ? 0.14 * Math.sign(p._fx || 1) : p._fx, 1); g.rotate(step * 0.06); g.scale(1 / Math.sqrt(sq), sq);
-    g.drawImage(IMG[p.k + face + 'F'], -wdt / 2, -hgt - bob, wdt, hgt);
+    const spr = heroDraw(p.k, { s, yaw: p._yaw, a: (p._ph || 0) * 14, wa: REDUCE ? 0 : p._wa, t: G.t, face, blink: face === 'normal' && (G.t + (p.k === 'yy' ? 1.9 : 0)) % 3.7 < 0.13 });
+    g.save(); g.translate(x, y + rd * 0.12 - z); g.scale(1 / Math.sqrt(sq), sq);
+    g.drawImage(spr, -HERO_U.ox * s, -HERO_U.oy * s, spr.width / DPR, spr.height / DPR);
     g.restore();
     if (p.shield > 0) { const a = 0.5 + 0.3 * Math.sin(G.t * 8); g.strokeStyle = `rgba(255,190,120,${a})`; g.fillStyle = 'rgba(255,220,170,.18)'; g.lineWidth = 2.5; g.beginPath(); g.ellipse(x, y - hgt * 0.45 - z, cs * 0.62, hgt * 0.62, 0, 0, TAU); g.fill(); g.stroke(); }
     if (p.stun > 0) drawEmo(g, '💫', x, y - hgt - cs * 0.1, cs * 0.4);
-    if (G.players.some((q) => q.human) && humans.length === 2 || p.ai) { g.font = `900 ${Math.max(10, cs * 0.3)}px ${FONT}`; g.textAlign = 'center'; g.textBaseline = 'bottom'; g.lineWidth = 3; g.strokeStyle = 'rgba(30,20,50,.7)'; const lb = p.ai ? `${NAME[p.k]}·电脑` : NAME[p.k]; g.strokeText(lb, x, y - hgt - z - 2); g.fillStyle = p.k === 'cs' ? '#CFE6FF' : '#FFD3E2'; g.fillText(lb, x, y - hgt - z - 2); }
+    if (G.players.some((q) => q.human) && humans.length === 2 || p.ai) {
+      // the name over the head — or, up in the top row on its side, under the feet: over the head it ran into the top bar
+      const fs = Math.max(10, cs * 0.3); let ly = y - hgt - z - 2, base = 'bottom';
+      if (ly - fs < hudBottom()) { ly = y + rd * 0.4; base = 'top'; }
+      g.font = `900 ${fs}px ${FONT}`; g.textAlign = 'center'; g.textBaseline = base; g.lineWidth = 3; g.strokeStyle = 'rgba(30,20,50,.7)'; const lb = p.ai ? `${NAME[p.k]}·电脑` : NAME[p.k]; g.strokeText(lb, x, ly); g.fillStyle = p.k === 'cs' ? '#CFE6FF' : '#FFD3E2'; g.fillText(lb, x, ly);
+    }
   }
   function drawPet(g, pet, cs, rd) {
     if (pet.owner.state === 'out') return;
     const x = GX(pet.x), y = GY(pet.y), hop = REDUCE ? 0 : Math.abs(Math.sin(pet.hopT * (pet.moving || pet.task ? 12 : 3))) * cs * (pet.moving || pet.task ? 0.14 : 0.04), s = cs * 0.62;
-    g.fillStyle = 'rgba(20,20,40,.26)'; g.beginPath(); g.ellipse(x, y + rd * 0.08, s * 0.38, rd * 0.12, 0, 0, TAU); g.fill();
-    g.save(); g.translate(x, y + rd * 0.1 - hop); if (pet.owner.faceL) g.scale(-1, 1);
-    g.drawImage(IMG['pet_' + pet.kind], -s / 2, -s, s, s); g.restore();
+    const sh = softShadow(); g.globalAlpha = 0.45; g.drawImage(sh, x - s * 0.62, y + rd * 0.04, s * 0.95, rd * 0.26); g.globalAlpha = 0.85; g.drawImage(sh, x - s * 0.4, y + rd * 0.08 - rd * 0.1, s * 0.8, rd * 0.2); g.globalAlpha = 1;
+    const fdt = clamp(G.t - (pet._dn ?? G.t), 0, 0.05), fT = pet.owner.faceL ? -1 : 1; pet._dn = G.t;
+    pet._fx = REDUCE ? fT : approach(pet._fx ?? fT, fT, fdt * 9);   // turning round, not a mirror snapping over
+    g.save(); g.translate(x, y + rd * 0.1 - hop); g.scale(Math.abs(pet._fx) < 0.16 ? 0.16 * Math.sign(pet._fx || 1) : pet._fx, 1);
+    g.drawImage(rastImg('pet_' + pet.kind, s, s), -s / 2, -s, s, s); g.restore();
     if (pet.task && pet.task.carry) drawEmo(g, POW[pet.task.carry], x, y - s * 0.8 - hop, cs * 0.32);
     if (pet.sayT > 0) { g.globalAlpha = Math.min(1, pet.sayT * 2); g.font = `900 ${Math.max(11, cs * 0.34)}px ${FONT}`; g.textAlign = 'center'; g.textBaseline = 'bottom'; g.lineWidth = 3; g.strokeStyle = 'rgba(30,20,50,.8)'; g.strokeText(pet.say, x, y - s - hop - 2); g.fillStyle = '#FFF'; g.fillText(pet.say, x, y - s - hop - 2); g.globalAlpha = 1; }
   }
   G.render = (g, w = W, h = H) => {
     const { cs, rd, bh } = L(), S = G.spr;
     if (!G.bg) buildBg(w, h);
-    let sx = 0, sy = 0; if (G.shake > 0) { sx = rand(-1, 1) * G.shake * 16; sy = rand(-1, 1) * G.shake * 16; }
+    let sx = 0, sy = 0; if (G.shake > 0) { sx = snapPx(rand(-1, 1) * G.shake * 16); sy = snapPx(rand(-1, 1) * G.shake * 16); }
     const intro = !preview && !REDUCE && G.state === 'play' ? clamp((G.startT - 1.2) / 0.6, 0, 1) : 0;   // the scene settles into place as you start
     if (intro > 0) { const sc = 1 + 0.08 * intro * intro; g.save(); g.translate(w / 2, h / 2); g.scale(sc, sc); g.translate(-w / 2, -h / 2); }
-    g.drawImage(G.bg, 0, 0, w, h);
+    blit(g, G.bg, 0, 0);
     g.save(); g.translate(sx, sy);
     for (const [k, t] of dangerMap()) {   // on the floor: squares about to burst glow first
       const [c, r] = k.split(',').map(Number); if (hard(c, r)) continue;
@@ -3793,7 +4044,7 @@ function makeBomb(opts) {
     for (let r = 0; r < GHt - 1; r++) for (let c = 0; c < GW; c++) {
       const v = G.grid[r * GW + c]; if (v < 2 || v > 4) continue;
       const below = G.grid[(r + 1) * GW + c]; if (below === 1 || below === 6 || below === 5) continue;
-      g.drawImage(S.cshadow, GX(c) - cs * 0.1, GY(r + 1), cs * 1.1, rd * 0.5);
+      blit(g, S.cshadow, GX(c) - cs * 0.1, GY(r + 1));
     }
     if (!REDUCE && G.hasWater !== false) {   // the pond: little glints drifting across it
       let any = false;
@@ -3826,7 +4077,7 @@ function makeBomb(opts) {
       if (it.spr) {
         const x = GX(it.c), yb = GY(it.r + 1);
         if (it.fade !== undefined) g.globalAlpha = it.fade;
-        g.drawImage(it.spr, x, yb - S.SH, cs, S.SH);
+        blit(g, it.spr, x, yb - S.SH);
         g.globalAlpha = 1;
         if (it.turtle) drawEmo(g, '🐢', x + cs * 0.5, yb - bh * 0.5, cs * 0.42);
         if (it.loot && dogNose && !REDUCE) { const tw = 0.5 + 0.5 * Math.sin(G.t * 5 + it.c * 3 + it.r); g.fillStyle = `rgba(255,240,150,${0.5 + tw * 0.5})`; const sx2 = x + cs * (0.3 + 0.4 * ((it.c * 7 + it.r) % 5) / 5), sy2 = yb - bh - rd * 0.6; g.beginPath(); for (let i = 0; i < 4; i++) { const a = i * Math.PI / 2; g.lineTo(sx2 + Math.cos(a) * cs * 0.12 * tw, sy2 + Math.sin(a) * cs * 0.12 * tw); g.lineTo(sx2 + Math.cos(a + 0.78) * cs * 0.04, sy2 + Math.sin(a + 0.78) * cs * 0.04); } g.fill(); }
@@ -3853,14 +4104,14 @@ function makeBomb(opts) {
         if (!REDUCE && G.state === 'play') drawEmo(g, '⬇', x, y - cs * 1.25 - Math.abs(Math.sin(G.t * 4)) * cs * 0.2, cs * 0.45);
       } else if (it.player) drawPlayer(g, it.player, cs, rd);
       else if (it.pet) drawPet(g, it.pet, cs, rd);
-      else if (it.walker) { const wk = it.walker, x = GX(wk.x), y = GY(wk.y), s = cs * 0.7, hop = REDUCE ? 0 : Math.abs(Math.sin(wk.t * 10)) * cs * 0.12; g.globalAlpha = clamp(2 - wk.t, 0, 1); g.drawImage(IMG.turtle, x - s / 2, y - s * 0.8 - hop, s, s * 0.8); drawEmo(g, '💗', x, y - s - hop - cs * 0.15, cs * 0.3); g.globalAlpha = 1; }
+      else if (it.walker) { const wk = it.walker, x = GX(wk.x), y = GY(wk.y), s = cs * 0.7, hop = REDUCE ? 0 : Math.abs(Math.sin(wk.t * 10)) * cs * 0.12; g.globalAlpha = clamp(2 - wk.t, 0, 1); g.drawImage(rastImg('turtle', s, s * 0.8), x - s / 2, y - s * 0.8 - hop, s, s * 0.8); drawEmo(g, '💗', x, y - s - hop - cs * 0.15, cs * 0.3); g.globalAlpha = 1; }
       else if (it.enemy) {
         const e = it.enemy, x = GX(e.x), y = GY(e.y), crab = e.type === 'crab', wdt = cs * (crab ? 0.95 : 1.0), hh = crab ? wdt * 0.75 : wdt * 70 / 124, fl = crab ? 0 : cs * 0.28;
         const bob = REDUCE || e.freeze > 0 ? 0 : Math.sin(e.t * (crab ? 12 : 4)) * cs * (crab ? 0.03 : 0.07);
         g.save(); if (!e.alive) g.globalAlpha = clamp(e.die / 0.7, 0, 1);
         g.fillStyle = 'rgba(20,20,40,.24)'; g.beginPath(); g.ellipse(x, y + rd * 0.06, cs * 0.3, rd * 0.11, 0, 0, TAU); g.fill();
         if (e.freeze > 0) g.translate(Math.sin(G.t * 40) * 1.2, 0);
-        g.drawImage(IMG[e.alive ? ENEMY_IMG[e.type] : 'mmsad'], x - wdt / 2, y - hh - fl + bob - (e.alive ? 0 : (0.7 - e.die) * cs), wdt, hh);
+        g.drawImage(crab && e.alive ? rastImg('crab', wdt, hh) : e.alive ? puffSprite(PUFF[e.type] || PUFF.cloud, 'grump', wdt, hh) : puffSprite('#8E93B5', 'sad', wdt, hh), x - wdt / 2, y - hh - fl + bob - (e.alive ? 0 : (0.7 - e.die) * cs), wdt, hh);
         g.restore();
         if (e.freeze > 0 && e.alive) drawEmo(g, '❗', x + cs * 0.3, y - hh - fl - cs * 0.15, cs * 0.3);
       }
@@ -3874,7 +4125,7 @@ function makeBomb(opts) {
       const B = G.boss, x = GX(B.x), y = GY(B.y), wdt = cs * 2.4, float = REDUCE ? 0 : Math.sin(G.t * 2) * cs * 0.12, gone = B.gone !== undefined, top = y - cs * 1.5 - wdt * 0.4 + float;
       g.fillStyle = 'rgba(20,20,50,.3)'; g.beginPath(); g.ellipse(x, y + rd * 0.1, cs * 0.9, rd * 0.26, 0, 0, TAU); g.fill();
       g.save(); if (gone) g.globalAlpha = clamp(B.gone / 1.2, 0, 1); else if (B.inv > 0 && Math.floor(G.t * 14) % 2) g.globalAlpha = 0.5;
-      g.drawImage(IMG[gone ? 'mmhappy' : B.hurtT > 0 ? 'mmsad' : 'mm'], x - wdt / 2, top - (gone ? (1.2 - B.gone) * cs * 2 : 0), wdt, wdt * 70 / 124);
+      g.drawImage(puffSprite(gone ? '#B9BEDB' : '#8E93B5', gone ? 'happy' : B.hurtT > 0 ? 'sad' : 'grump', wdt, wdt * 70 / 124), x - wdt / 2, top - (gone ? (1.2 - B.gone) * cs * 2 : 0), wdt, wdt * 70 / 124);
       g.restore();
       if (!gone) for (let i = 0; i < 3; i++) { g.fillStyle = i < B.hp ? '#FF6F9E' : 'rgba(255,255,255,.5)'; g.beginPath(); g.arc(x + (i - 1) * cs * 0.32, top - cs * 0.2, cs * 0.1, 0, TAU); g.fill(); }
     }
@@ -3903,8 +4154,17 @@ function makeBomb(opts) {
       else if (PL.amb === 'sparkle') { g.fillStyle = `rgba(255,255,255,${0.3 + 0.4 * Math.sin(G.t * 4 + a.w * 7)})`; g.beginPath(); g.arc(x, y, 1.5 * a.s, 0, TAU); g.fill(); }
     }
     if (intro > 0) g.restore();
-    if (!preview) { const r0 = Math.max(w, h), pu = Music.pulse(), vg = g.createRadialGradient(w / 2, h * 0.5, r0 * (0.32 + 0.03 * pu), w / 2, h * 0.5, r0 * 0.8); vg.addColorStop(0, 'rgba(20,25,50,0)'); vg.addColorStop(1, PL.night ? `rgba(5,5,20,${0.4 - 0.08 * pu})` : `rgba(20,25,50,${0.18 - 0.05 * pu})`); g.fillStyle = vg; g.fillRect(0, 0, w, h); }   // the light breathes with the music
-    if (G.flash > 0) { const vg = g.createRadialGradient(w / 2, h / 2, Math.min(w, h) * 0.3, w / 2, h / 2, Math.max(w, h) * 0.75); vg.addColorStop(0, 'rgba(255,60,90,0)'); vg.addColorStop(1, `rgba(255,60,90,${G.flash})`); g.fillStyle = vg; g.fillRect(0, 0, w, h); }
+    if (!preview) {   // the vignette (it breathes with the music) and the flash: CSS layers, drawn by the GPU
+      const r0 = Math.max(w, h), vk = `${w}x${h}${PL.night ? 'n' : 'd'}`;
+      if (UI.vig.dataset.k !== vk) {
+        UI.vig.dataset.k = vk;
+        UI.vig.style.background = `radial-gradient(circle at 50% 50%, rgba(20,25,50,0) ${Math.round(r0 * 0.33)}px, ${PL.night ? 'rgba(5,5,20,.4)' : 'rgba(20,25,50,.18)'} ${Math.round(r0 * 0.8)}px)`;
+        UI.flash.style.background = `radial-gradient(circle at 50% 50%, rgba(255,60,90,0) ${Math.round(Math.min(w, h) * 0.3)}px, rgba(255,60,90,1) ${Math.round(r0 * 0.75)}px)`;
+      }
+      const vo = (1 - (PL.night ? 0.2 : 0.28) * Music.pulse()).toFixed(2), fo = (G.flash > 0 ? G.flash : 0).toFixed(2);
+      if (UI.vig.style.opacity !== vo) UI.vig.style.opacity = vo;
+      if (UI.flash.style.opacity !== fo) UI.flash.style.opacity = fo;
+    }
     const mid = GX(GW / 2), midY = GY(GHt / 2);
     if (G.state === 'play' && G.startT > 0 && !preview) { g.globalAlpha = clamp(G.startT / 0.4, 0, 1); bigText(g, coop ? `目标：${goalText(goal)}` : `第 ${G.round} 局`, mid, midY, Math.min(w, h) * (coop ? 0.055 : 0.085)); g.globalAlpha = 1; }
     else if (G.bannerT > 0 && !preview) { g.globalAlpha = Math.min(1, G.bannerT * 2); bigText(g, G.banner, mid, GY(0.9), Math.min(w, h) * 0.042, '#FFE9A8'); g.globalAlpha = 1; }
@@ -4253,7 +4513,7 @@ if (HOST) {
   $('header p').textContent = `主角是你们俩，捣乱的还是闷闷。${want === 'bomb' ? pays.bomb : want === 'kart' ? pays.kart : '赢一个新地方 +1 分'}，每个游戏每天最多 +3 分，会记在「本月记录」里。`;
   const note = $('.note'); if (note) { const h3 = note.querySelector('h3'), ul = note.querySelector('ul'); if (h3) h3.hidden = true; if (ul) ul.hidden = true; }
 }
-window.__kb = { open: (k, o) => openGame(k, o), close: closeGame, get game() { return game; }, get NET() { return NET; }, IN, press, TRACKS, PLACES, buildTrack, buildTex, buildFar, Tilt, KSET, BSET, Music, get UIS() { return UIS; } };
+window.__kb = { open: (k, o) => openGame(k, o), close: closeGame, get game() { return game; }, get NET() { return NET; }, IN, press, TRACKS, PLACES, buildTrack, buildTex, buildFar, Tilt, KSET, BSET, Music, get UIS() { return UIS; }, hero: { draw: heroDraw, U: HERO_U, dpr: (v) => { DPR = v; } }, RES, get DPR() { return DPR; } };
 })();
 </script>
 

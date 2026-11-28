@@ -2220,6 +2220,77 @@ maze, at the bottom corner and near the middle walking with a ring that shows an
 💥 tapped with the other thumb while walking, the ✕ still the ✕, and the tips in all four layouts (one / two people,
 upright / sideways): on the screen, apart, none over ✕ ⏸ 🔊.
 
+### 🧸 The maze in 3D, and a frame that costs a fifth (2026-11-29, night)
+
+Three asks the same evening: 「make it more 3D and real, not the character like 2D when move around」, 「when the horizontal
+screen from mobile, the button very hard to click and not so smooth」 and 「make it more real like new mario version」.
+
+**Smooth first** — measured with a CPU-drawn canvas (`--disable-accelerated-2d-canvas`, §7.33's stand-in for Safari) and
+the CPU slowed 4×: 20 fps sideways, 28 upright. Painting one frame cost 10.7 ms sideways, 6.1 upright (no throttling;
+`render` + a forced paint, fastest fifth of 80). The JavaScript was ~2 ms of it; the rest was pixels:
+
+- **The vignette was a full-screen radial gradient painted into the canvas every frame** (it breathes with the music).
+  It is a CSS layer now (`#vig`, and the hit flash `#flash`); the breathing is its opacity. That alone was most of it —
+  一起回家 had moved its vignette out for the same reason (§7.33), and this game never did.
+- **A block put down a fraction of a pixel off is resampled.** Sideways a row is 34.09 px deep, so every block landed
+  off the pixel grid; upright rows are 33 px exactly — which is why sideways was the slow one (~18 ms of blocks alone
+  under load). `blit()` puts a picture made at the screen's sharpness on whole device pixels (`snapPx`), and the shake
+  moves by whole pixels too.
+- **SVG pictures were rasterized every frame** (the pets, the clouds, 闷闷, the turtle — at a size that changes with each
+  bob). `rastImg()` makes each a bitmap once per size.
+- The canvas is opaque (`alpha: false`; every frame paints it all, sky first) and the background is the screen's own size,
+  so it is copied, never blended. No frosted glass (`backdrop-filter`) over the moving canvas: an iPhone re-blurs it every
+  frame, and the buttons under it are nearly opaque anyway.
+
+Now 2.0 ms sideways and 1.2 upright; 60 fps both ways up on the same 4× CPU-canvas test, 55–60 in every maze with
+fireworks going off non-stop.
+
+**卡丁车 had the same faults and worse: 9–11 fps sideways on that test, every track** (the suite's frame-rate check passed
+at 60 only because it uses a GPU canvas — and because it put every kart on the computer, which ends the race at once, so it
+measured the end screen; a race needs a bot driving the human kart). A frame cost 25 ms. Done now:
+- its **vignette** was a full-view radial gradient every frame too (4.2 ms): it now leaves out its clear middle
+  (`fill('evenodd')` round a disc), 60% fewer pixels. Kept in the canvas: a CSS layer would dim the HUD drawn over it;
+- **drivers, 闷闷 and the pets at the start** were SVG rasterized at a new size every frame (they come nearer): bitmaps
+  per 12% size step (`sizeStep`, `rastImg`);
+- the **race clock** was a cached text picture made — and thrown away — every frame (`measureText` 3.6% of a race): it is
+  drawn straight (`textLive`);
+- **adaptive resolution** (`RES`, `resWatch`): a game that averages over 22 ms a frame for a second of play draws its canvas
+  at 1.6, then 1.3 of the screen's pixels (the GPU scales it up), per game (the race is far heavier than the maze), only
+  downward, kept for the visit; at 1.5 or less the sun's glare is left out. A fast phone never sees it.
+Mid-race on the slow test that is 8 → 17–23 fps. Still not 60: what is left is spread over the scenery list (~4.5 ms at
+1.3×), stretching the road buffer (~2.6) and the sky and fog gradients (~2.4). Next: the HUD on a canvas of its own at full
+sharpness so the world can go lower, the sky as a cached copy, the fog baked into the far strip and the road rows.
+
+**Names over your heads** (two on a phone, or the computer's) went up into the top bar from the top row on its side: a name
+that would reach it (`hudBottom()`, measured once per size) goes under the feet.
+
+**💥's whole corner** (`.pbz`, one person on a phone): sideways the band right of the maze below the pet button, upright
+the strip right of it — 2.5× the button. A press there is the button's (it shows pressed); the pet button keeps its own.
+
+**CS and YY in 3D** (`heroDraw`, drawn each frame into a small canvas of its own and put down like a picture). Each is a
+few solids — body, feet, arms, ears — in its own space (x its right, y up, z out of its front), turned by `yaw` toward
+`p.dir` (local, computer and partner players alike), seen from a little above (`HERO_PITCH`), each lit from the sun up on
+the right: a highlight, a glint, the far side in shade, light bounced up along the body's lower edge. A part in front of
+the body casts a soft shadow onto it. The eyes, mouth, blush and YY's heart are painted ON the body (`onBody`: azimuth,
+elevation): they slide round it and go behind it. Walking, the feet step and lift, the arms swing from the shoulder, the
+body bobs and leans in, the ears swing back a beat late; a turn goes through the in-between angles (a reversal turns
+through facing you); standing 2.5 s it turns back to you; it blinks. Reduced motion: it turns at once and does not bob.
+A soft shadow under each of you and one cast toward the lower left, like the blocks'.
+
+Found by looking at a turnaround sheet (every angle, standing and mid-stride, big and at true size), not by any test:
+YY's bow, two flat loops, went edge-on from the side and read as a **pin** — it is two rounded lobes now; CS's lop ear
+seen from the side was an upright oval in the middle of the body and read as a **patch** — it hangs and tilts back.
+
+The little clouds and 闷闷 are lit puffs (`puffSprite`, once per size and look); the pets turn round (`pet._fx`) instead
+of snapping to a mirror image, and stand on the same soft shadow.
+
+kartbomb-test `look`: names out of the top bar, 卡丁车 stepping its resolution down mid-race and getting faster with no SVG drawn per frame, it faces the way it walks (four ways), turns back to you standing, the eyes are on the body (from
+the front, none from behind, at the front edge in profile — read from the pose's own pixels), a frame draws no SVG,
+blocks on whole device pixels with fractional rows, the vignette a CSS layer and the canvas opaque, ≥ 40 fps both ways up
+on a CPU canvas at 4× (old file: 20 / 28), reduced motion. `touch`: 💥's corner, sideways and upright. `move`: a reversal
+turns through the in-between angles. A trap on the way: `document.querySelector('canvas')` is a menu thumbnail
+(`#pv-kart`), not the game's `#cv`.
+
 ### 🤝 各用自己的手机 — the two games on two phones (2026-11-28)
 
 The couple's private channel (§7.235) under event `kb`, kept up only while the game page is
@@ -2719,7 +2790,7 @@ whoever was already signed in keeps using a half-updated build).
 | `node tools/coop-story-test.js` | 📖 故事模式 · 自由选关 · 一直走下去 2.0 on one phone (`ONLY=…`, `BROWSER=webkit`): the start screen, the story screen, the prologue and a chapter's opening before its first level (once), each new thing on its own (keys only for their owner, locks, a key home after a fall, a checkpoint keeping locks open, balloons, the tide and swimming from the seabed, clock buttons, the frame — not lifted by walking past it; §9: the stove and its ice, the flag keeping it, the mirrors and the booth, syrup — alone and together), all 24 levels by the bot (two on a phone and one person, real hits), a chapter through to its ending and your photo (no photos / a dead link → a drawing), the next chapter, points once, 自由选关 (worlds, random, short of stars, story levels), blessings, camps, the road of the day, events, the save merge, 360–820 both themes |
 | `node tools/coop-story-live-test.js` | The story on two logged-in phones, live backend: the comic on both and either turns the page, then the level starts on both; keys carried and locks opened across the phones; a balloon held and let go on both; a clock button holding the gate open on both and shutting it on both; the frame up on both heads, carried between the phones and opening the gate on both; the stove carried and the ice melted on both; the booth's photo opening the gate on both; stuck in syrup on both and one press popping you both; junk comics on the wire ignored |
 | `node tools/coop-live-test.js` | The same games on two logged-in phones, live backend: mirrored moves, hearts, stacking, held gates, pause, both paid on a win, the two-person box, the seesaw, the guest's stomp, 同心锁, wind, portals, the button-driven wheel, the storm, lanterns, the cannon fired from the other phone, the vents' shared clock and the partner's button putting them out, leaving, 默契拍拍's shared verdict |
-| `node tools/kartbomb-test.js` | 🏎️ 卡丁车 and 💣 烟花炸弹 themselves (sections as arguments, `KB_URL` to point elsewhere; `exit`: a way out of every start card; `touch`: fingers on the controls — lost lifts, a resize mid-touch, touchcancel, two thumbs, the stick following, 左半屏 (the left half walks, nothing on show), the board upright; `move`: walking — no hitches, corners, diagonals, the flip, a wobbly-thumb route; `full`: edge to edge with an iPhone's safe areas, sideways and upright): track geometry, every kart mechanic (drift, jumps, trampolines, wind, leaf piles, falling off the sky track, season gates, rewind, ghosts), both cups, races and mazes end to end, controls (buttons, slider, tilt, stick, d-pad) held both ways up, all nine tracks and seven mazes, each maze's goal, phone → laptop sizes, frame rate, reduced motion, WebKit |
+| `node tools/kartbomb-test.js` | 🏎️ 卡丁车 and 💣 烟花炸弹 themselves (sections as arguments, `KB_URL` to point elsewhere; `exit`: a way out of every start card; `touch`: fingers on the controls — lost lifts, a resize mid-touch, touchcancel, two thumbs, the stick following, 左半屏 (the left half walks, nothing on show), 💥's whole corner, the board upright; `look`: the 3D heroes facing their way, the face on the body, no SVG per frame, blocks on whole pixels, CPU-canvas fps; `move`: walking — no hitches, corners, diagonals, the flip, a wobbly-thumb route; `full`: edge to edge with an iPhone's safe areas, sideways and upright): track geometry, every kart mechanic (drift, jumps, trampolines, wind, leaf piles, falling off the sky track, season gates, rewind, ghosts), both cups, races and mazes end to end, controls (buttons, slider, tilt, stick, d-pad) held both ways up, all nine tracks and seven mazes, each maze's goal, phone → laptop sizes, frame rate, reduced motion, WebKit |
 | `node tools/kartbomb-app-test.js` | The two games inside the app (§7.37): opening from 小游戏 full screen, never asking who you are, 倾斜 allowed, +1 for a first win / clear, nothing twice, 拿满 after three, YY's phone paying YY, the records in Prog and their merge, 今天's chip, ✕ and Esc, the app's day and night and the bands round the frame, the app's song pausing and coming back, 390 / 844×390 / 1280 / 经典, WebKit |
 | `node tools/kartbomb-net-test.js` | 🤝 卡丁车 / 烟花炸弹 on two pages of `tools/kb-harness.html` (`ONLY=kart,bomb,junk,net`, `BROWSER=webkit`): finding each other, being asked and saying no or 出发, the same track / boxes / pets on both, each drawn where they really are (timestamped, `drawGap`), a 布丁 and a 小雨云 crossing, the same finish and end card with each paid on their own phone, 再来一次 from the partner, pause, leaving; the maze: walking, monsters, a firework set down on the partner's phone going off on both, a monster's touch, a 📷, falling and being picked up, the little house, 下一关, 对战's next round; junk, our own login elsewhere, an old version; a lost 出发, a 4G line, a dropped line, ≤ 10 messages a second |
 | `node tools/kartbomb-live-test.js` | The same through app.js on two logged-in phones, live backend: the channel only while the page is open, finding each other by name, a race with the winner alone paid into 本月记录, a maze with both paid, leaving |

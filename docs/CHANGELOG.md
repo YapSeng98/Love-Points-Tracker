@@ -12,6 +12,22 @@ message. They are written to explain the reasoning, not just the diff.
 
 ---
 
+## 2026-11-29 (night) — 烟花炸弹 in 3D, and smooth when you hold the phone sideways
+
+CS and YY are 3D now: round, glossy and lit by the sun, and they turn to face where they
+walk — you see their backs when they walk up and their profiles when they walk across.
+Their feet step, their arms swing and their ears bounce; stand still for a moment and they
+turn back to look at you. The little clouds and 闷闷 are puffy 3D clouds, and the pets turn
+around instead of flipping.
+
+Much smoother, especially held sideways: a frame now takes about a fifth of the work it
+did (on a slow phone, from around 20 frames a second to 60). 卡丁车 is smoother too: on a
+phone that struggles it now draws a little less sharply and runs about twice as fast; more
+to come for the race.
+
+The whole corner around 💥 counts as 💥 now, held sideways or upright, so a near miss still
+sets a firework down. The pet button is still its own button.
+
 ## 2026-11-29 (evening) — 烟花炸弹: walk with your thumb anywhere on the left
 
 No more aiming at a joystick: in 烟花炸弹 the whole left half of the screen is for walking

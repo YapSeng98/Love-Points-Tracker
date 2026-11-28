@@ -1,6 +1,6 @@
 // 🏎️ 卡丁车 and 💣 烟花炸弹 (kartbomb.html, CLAUDE.md §7.37): the game page on its own, the full suite.
 // The app around it (opening from 小游戏, the points, the records): tools/kartbomb-app-test.js.
-//   node tools/kartbomb-test.js [section…]      KB_URL=… to test another copy (default: the file in this repo) (sections: geo kart mech cup e2ek e2et ux ctl fun devices newmaps maps stages bmech vs e2eb exit touch move full ui layout perf motion webkit)
+//   node tools/kartbomb-test.js [section…]      KB_URL=… to test another copy (default: the file in this repo) (sections: geo kart mech cup e2ek e2et ux ctl fun devices newmaps maps stages bmech vs e2eb exit touch move full look ui layout perf motion webkit)
 const { chromium, webkit } = require('/Users/ycs/.npm/_npx/e41f203b7505f1fb/node_modules/playwright-core');
 const fs = require('fs'), path = require('path');
 const URL = process.env.KB_URL || 'file://' + path.join(__dirname, '..', 'kartbomb.html');
@@ -1140,6 +1140,26 @@ const DRIVER = `(() => { const G = __kb.game, T = G.T; return (k) => { const IN 
     ok(a2.joy === 'r' && a2.bombs === 1, `walking with the left thumb, the right taps 💥: still walking (${a2.joy}) and the firework is down (${a2.bombs})`);
     const xOk = await p.evaluate(([x, y]) => { const e = document.elementFromPoint(x, y); return !!(e && e.closest('#xbtn')); }, [H2.xx, H2.xy]);
     ok(xOk, 'the ✕ in the corner is still the ✕ (the walking half starts below it)');
+    // 💥's whole corner (2026-11-29, 「the button very hard to click」 held sideways): a near miss still sets one down
+    for (const [w, h] of [[852, 393], [390, 760]]) {
+      await p.setViewportSize({ width: w, height: h });
+      await p.evaluate(() => { __kb.BSET.walk = 'half'; __kb.close(); __kb.open('bomb', { mode: 'coop', place: 'garden', two: false }); });
+      await p.waitForSelector('#msg:not([hidden]) [data-m="go"]'); await p.click('#msg [data-m="go"]'); await sleep(300);
+      await p.evaluate(() => { const G = __kb.game; G.state = 'play'; G.paused = false; document.getElementById('msg').hidden = true; G.enemies.length = 0; G.bombs.length = 0; for (const q of G.players) q.inv = 99; });
+      const Zn = await p.evaluate(() => { const z = document.querySelector('.pbz'), b = document.querySelector('.pb[data-k="bomb"]'), s2 = document.querySelector('.pb[data-k="skill"]'); if (!z) return null; const r = z.getBoundingClientRect(), br = b.getBoundingClientRect(), sr = s2.getBoundingClientRect();
+        const pick = (x, y) => { const e = document.elementFromPoint(x, y); return e ? (e.closest('.pbz') ? 'zone' : e.closest('[data-k="skill"]') ? 'pet' : e.closest('[data-k="bomb"]') ? 'bomb' : 'other') : null; };
+        // a spot in the corner but off the round button: below it, else beside it
+        const spot = br.bottom + 8 < r.bottom - 2 ? [br.left + br.width / 2, Math.min(r.bottom - 4, br.bottom + 10)] : [Math.max(r.left + 6, br.left - 12), br.top + br.height / 2];
+        return { area: Math.round(r.width * r.height), btn: Math.round(br.width * br.height), spot, petAt: pick(sr.left + sr.width / 2, sr.top + sr.height / 2), at: pick(spot[0], spot[1]) }; });
+      const before = await p.evaluate(() => __kb.game.bombs.filter((b) => b.own === __kb.game.players.find((q) => !q.ai)).length);
+      await touch('touchStart', [[Zn.spot[0], Zn.spot[1], 31]]); await sleep(60);
+      const on = await p.evaluate(() => document.querySelector('.pb[data-k="bomb"]').classList.contains('on'));
+      await touch('touchEnd', [[Zn.spot[0], Zn.spot[1], 31]]); await sleep(120);
+      const after = await p.evaluate(() => __kb.game.bombs.filter((b) => b.own === __kb.game.players.find((q) => !q.ai)).length);
+      ok(Zn && Zn.area > Zn.btn * 1.6 && Zn.at === 'zone' && Zn.petAt === 'pet' && on && after === before + 1,
+        `${w > h ? 'sideways' : 'upright'}: 💥's corner is ${Zn && (Zn.area / Zn.btn).toFixed(1)}× the button; a touch off the button but in it sets a firework down (${before} → ${after}) and 💥 shows pressed; the pet button is still the pet's`);
+    }
+    await p.setViewportSize({ width: 390, height: 760 });
     for (const [w, h, two] of [[390, 760, false], [852, 393, false], [390, 760, true], [852, 393, true]]) {
       await p.setViewportSize({ width: w, height: h });
       await p.evaluate((two) => { localStorage.removeItem('kb_coach_bomb'); __kb.close(); __kb.open('bomb', { mode: 'coop', place: 'garden', two }); }, two);
@@ -1205,10 +1225,10 @@ const DRIVER = `(() => { const G = __kb.game, T = G.T; return (k) => { const IN 
     // 4. turning round is a quick flip, not a snap; and stopping eases the walk out
     r = await p.evaluate(`(() => { const me = ${SETUP}; me.x = 3.5; me.y = 1.5; me.faceL = false; const G = __kb.game, cv = document.querySelector('canvas').getContext('2d'), fx = [];
       __kb.IN[me.k].joy = ['r', null]; for (let k = 0; k < 10; k++) { G.update(1 / 60); G.render(cv); }
-      __kb.IN[me.k].joy = ['l', null]; for (let k = 0; k < 14; k++) { G.update(1 / 60); G.render(cv); fx.push(+(me._fx || 0).toFixed(2)); }
+      const y0 = me._yaw; __kb.IN[me.k].joy = ['l', null]; for (let k = 0; k < 14; k++) { G.update(1 / 60); G.render(cv); fx.push(+(me._yaw || 0).toFixed(2)); } fx.unshift(+y0.toFixed(2));
       __kb.IN[me.k].joy = null; const wa = []; for (let k = 0; k < 6; k++) { G.update(1 / 60); G.render(cv); wa.push(+(me._wa || 0).toFixed(2)); }
       return { fx, wa }; })()`);
-    ok(r.fx.some((v) => v > -0.95 && v < 0.95) && r.fx[r.fx.length - 1] < -0.9, `turning round flips through the middle (${r.fx.slice(0, 6).join(' ')} …), then faces the new way`);
+    ok(Math.abs(r.fx[0] - Math.PI / 2) < 0.15 && r.fx.some((v) => Math.abs(v) < 1.2) && Math.abs(r.fx[r.fx.length - 1] + Math.PI / 2) < 0.2, `turning round, the body turns through the in-between angles (${r.fx.slice(0, 7).join(' ')} …), then faces the new way`);
     ok(r.wa[0] > 0 && r.wa[0] < 1 && r.wa[r.wa.length - 1] < r.wa[0], `stopping eases the walk out (${r.wa.join(' ')}) instead of snapping upright`);
     // 5. a route walked the way a thumb walks it: the stick pointing at the next square of a path, wobbling up to 28°
     const route = await p.evaluate(`(() => { const me = ${SETUP}; const G = __kb.game; me.x = 1.5; me.y = 1.5;
@@ -1270,6 +1290,97 @@ const DRIVER = `(() => { const G = __kb.game, T = G.T; return (k) => { const IN 
       ok(!p.errs.length, `${tag}: no page errors ` + p.errs.join(' | '));
       await p.context().close();
     }
+  }
+  if (want('look')) {
+    // 2026-11-29, 「make it more 3D and real, not the character like 2D when move around」 and 「not so smooth」 held sideways:
+    // CS and YY are lit 3D solids that turn to face the way they walk, the clouds are lit puffs, and a frame costs a
+    // fraction of what it did (no full-screen gradient painted per frame, no SVG rasterized per frame, blocks on whole pixels)
+    console.log('\nL. The maze in 3D: CS and YY turn to face their way, the face is on the body; a cheap frame');
+    const p = await page(browser, { viewport: { width: 852, height: 393 } });
+    await p.evaluate(() => { localStorage.setItem('kb_coach_bomb', '5'); __kb.close(); __kb.open('bomb', { mode: 'coop', place: 'garden', two: false }); });
+    await p.waitForSelector('#msg:not([hidden]) [data-m="go"]'); await p.click('#msg [data-m="go"]'); await sleep(300);
+    const SET = `(() => { const G = __kb.game; G.state = 'play'; G.paused = false; G.startT = -9; document.getElementById('msg').hidden = true;
+      G.enemies.length = 0; G.bombs.length = 0; for (let k = 0; k < G.grid.length; k++) if (G.grid[k] >= 2 && G.grid[k] <= 4) G.grid[k] = 0;
+      const me = G.players.find((q) => q.human); for (const q of G.players) if (q !== me) q.state = 'out'; me.inv = 0; me.x = 5.5; me.y = 5.5; me.dir = null; return me; })()`;
+    // 1. facing follows walking, and standing a while it turns back to you
+    const face = await p.evaluate(`(() => { const me = ${SET}, G = __kb.game, cv = document.getElementById('cv').getContext('2d'), out = {};
+      const go = (j, n) => { __kb.IN[me.k].joy = j; for (let k = 0; k < n; k++) { G.update(1 / 60); G.render(cv); } __kb.IN[me.k].joy = null; };
+      const op = (c, r) => c > 0 && r > 0 && c < 12 && r < 10 && !(G.grid[r * 13 + c] > 0 && G.grid[r * 13 + c] !== 7);
+      for (const [nm, j, dc, dr] of [['right', ['r', null], 1, 0], ['down', ['d', null], 0, 1], ['left', ['l', null], -1, 0], ['up', ['u', null], 0, -1]]) {
+        let at = null; for (let r = 1; r < 10 && !at; r++) for (let c = 1; c < 12 && !at; c++) if (op(c, r) && op(c + dc, r + dr) && op(c + 2 * dc, r + 2 * dr)) at = [c, r];   // two open squares that way
+        me.x = at[0] + 0.5; me.y = at[1] + 0.5; me.slide = null; go(j, 24); out[nm] = +(me._yaw).toFixed(2); }
+      for (let k = 0; k < 60 * 4.5; k++) { G.update(1 / 60); G.render(cv); } out.idle = +(me._yaw).toFixed(2); return out; })()`);
+    const near = (a, b) => Math.abs(Math.atan2(Math.sin(a - b), Math.cos(a - b))) < 0.2;
+    ok(near(face.right, Math.PI / 2) && near(face.down, 0) && near(face.left, -Math.PI / 2) && near(face.up, Math.PI), `it faces the way it walks: right ${face.right}, down ${face.down}, left ${face.left}, up ${face.up} (its back to you)`);
+    ok(near(face.idle, 0), `standing still a few seconds, it turns back to face you (${face.idle})`);
+    // 2. the face is painted on the body: eyes from the front, none from the back, off to one side in profile
+    const eyes = await p.evaluate(() => {
+      const H = __kb.hero, ink = (c) => { const d = c.getContext('2d').getImageData(0, 0, c.width, c.height).data, w = c.width; let n = 0, sx = 0; for (let i = 0; i < d.length; i += 4) if (d[i + 3] > 200 && d[i] < 80 && d[i + 1] < 70 && d[i + 2] < 90) { n++; sx += (i / 4) % w; } return { n, x: n ? sx / n / w : 0 }; };
+      const at = (k, yaw) => ink(H.draw(k, { s: 1, yaw, a: 0, wa: 0, t: 0, face: 'normal' }));
+      return { csF: at('cs', 0), csB: at('cs', Math.PI), csS: at('cs', Math.PI / 2), yyF: at('yy', 0), yyB: at('yy', Math.PI), yyS: at('yy', -Math.PI / 2) };
+    });
+    ok(eyes.csF.n > 40 && eyes.csB.n === 0 && eyes.yyF.n > 40 && eyes.yyB.n === 0, `the eyes are on the body: seen from the front (CS ${eyes.csF.n}, YY ${eyes.yyF.n} dark pixels), none from behind (${eyes.csB.n}, ${eyes.yyB.n})`);
+    ok(eyes.csS.n > 0 && eyes.csS.n < eyes.csF.n && eyes.csS.x > 0.55 && eyes.yyS.n > 0 && eyes.yyS.x < 0.45, `in profile one eye shows at the front edge (CS facing right: x ${eyes.csS.x.toFixed(2)}, YY facing left: x ${eyes.yyS.x.toFixed(2)})`);
+    // 3. a frame: no SVG rasterized, the blocks on whole device pixels (rows are 34.09 px deep here), the vignette a CSS layer
+    const fr = await p.evaluate(`(() => { ${SET}; const G = __kb.game; G.enemies.length = 0; G.test && G.test.setAI && G.test.setAI('yy', true); const P2 = CanvasRenderingContext2D.prototype, d0 = P2.drawImage, seen = { svg: 0, canvas: 0, offPx: 0, blocks: 0 }, box = G.spr.box;
+      P2.drawImage = function (src, ...a) { if (src instanceof HTMLImageElement && /svg/.test(src.src)) seen.svg++; else if (src instanceof HTMLCanvasElement) { seen.canvas++; if (src.width === box.width && src.height === box.height && a.length >= 2) { const m = this.getTransform(), X = m.a * a[0] + m.e, Y = m.d * a[1] + m.f; seen.blocks++; if (Math.abs(X - Math.round(X)) > 1e-3 || Math.abs(Y - Math.round(Y)) > 1e-3) seen.offPx++; } } return d0.call(this, src, ...a); };
+      const cv = document.getElementById('cv').getContext('2d'), D = __kb.DPR; cv.setTransform(D, 0, 0, D, 0, 0); for (let k = 0; k < 3; k++) { G.update(1 / 60); G.render(cv); } P2.drawImage = d0;
+      const v = document.getElementById('vig'); return Object.assign(seen, { rd: G.lay.rd, vig: !v.hidden && /radial-gradient/.test(v.style.backgroundImage || v.style.background), opaque: document.getElementById('cv').getContext('2d').getContextAttributes().alpha === false }); })()`);
+    ok(fr.svg === 0 && fr.canvas > 20, `a frame draws no SVG picture (${fr.svg}): the pets, clouds and 闷闷 are bitmaps made once, you two are drawn as 3D`);
+    ok(fr.blocks > 30 && fr.offPx === 0, `the blocks go down on whole device pixels though a row is ${fr.rd.toFixed(2)} px deep (${fr.blocks} blocks, ${fr.offPx} off) — a fraction of a pixel makes the browser resample each one`);
+    ok(fr.vig && fr.opaque, 'the vignette is a CSS layer over the canvas (it was a full-screen gradient painted every frame), and the canvas is opaque');
+    await p.screenshot({ path: SHOTS + '/t_look_side.png' });
+    ok(!p.errs.length, 'no page errors ' + p.errs.join(' | '));
+    await p.context().close();
+    // the names over your heads stay out of the top bar (on its side the top row is right under it)
+    const n2 = await page(browser, { viewport: { width: 852, height: 393 } });
+    await n2.evaluate(() => { localStorage.setItem('kb_coach_bomb', '5'); __kb.open('bomb', { mode: 'coop', place: 'snow', two: true }); });
+    await n2.waitForSelector('#msg:not([hidden]) [data-m="go"]'); await n2.click('#msg [data-m="go"]'); await sleep(400);
+    const nm = await n2.evaluate(() => { const G = __kb.game; G.state = 'play'; G.paused = false; document.getElementById('msg').hidden = true; G.enemies.length = 0;
+      const [a, b] = G.players; a.x = 1.5; a.y = 1.5; b.x = 5.5; b.y = 7.5; a.inv = b.inv = 0; G.update(1 / 60); G.render(document.getElementById('cv').getContext('2d'));
+      const P2 = CanvasRenderingContext2D.prototype, f0 = P2.fillText, got = []; P2.fillText = function (t, x, y) { if (t === 'CS' || t === 'YY') { const fs = parseFloat(this.font.match(/(\d+(\.\d+)?)px/)[1]); got.push({ t, top: this.textBaseline === 'top' ? y : y - fs }); } return f0.apply(this, arguments); };
+      G.render(document.getElementById('cv').getContext('2d')); P2.fillText = f0;
+      let hb = 0; for (const e of document.querySelectorAll('#hud .hc')) { const r = e.getBoundingClientRect(); if (r.top < innerHeight * 0.3) hb = Math.max(hb, r.bottom); }
+      return { got, hb }; });
+    ok(nm.got.length === 2 && nm.got.every((q) => q.top >= nm.hb - 0.5), `the names stay out of the top bar (its edge ${nm.hb.toFixed(0)} px; the names' tops ${nm.got.map((q) => q.t + ' ' + q.top.toFixed(0)).join(', ')}) — CS in the top row has his under his feet`);
+    await n2.context().close();
+    // 4. the frame rate a phone's CPU-drawn canvas gets, the CPU slowed 4×, both ways up (it was 20 fps sideways, 28 upright)
+    const cpu = await chromium.launch({ executablePath: CHROME, args: ['--disable-accelerated-2d-canvas'] });
+    for (const [w, h] of [[844, 390], [390, 844]]) {
+      const q = await page(cpu, { viewport: { width: w, height: h }, deviceScaleFactor: 3 });
+      await q.evaluate(() => { localStorage.setItem('kb_coach_bomb', '5'); __kb.open('bomb', { mode: 'coop', place: 'garden', two: false }); });
+      await q.waitForSelector('#msg:not([hidden]) [data-m="go"]'); await q.click('#msg [data-m="go"]'); await sleep(2400);
+      const cdp = await q.context().newCDPSession(q); await cdp.send('Emulation.setCPUThrottlingRate', { rate: 4 });
+      const f = await q.evaluate(() => new Promise((res) => { const G = __kb.game, me = G.players.find((x) => x.human), dirs = [['r', null], ['d', null], ['l', null], ['u', null]]; let k = 0; const iv = setInterval(() => { __kb.IN[me.k].joy = dirs[k++ % 4]; }, 700);
+        let n = 0; const t0 = performance.now(); const fn = (t) => { n++; if (t - t0 < 4000) requestAnimationFrame(fn); else { clearInterval(iv); __kb.IN[me.k].joy = null; res(n / ((t - t0) / 1000)); } }; requestAnimationFrame(fn); }));
+      ok(f >= 40, `${w > h ? 'sideways' : 'upright'}, a CPU-drawn canvas with the CPU slowed 4×, walking: ${f.toFixed(0)} fps`);
+      ok(!q.errs.length, 'no page errors ' + q.errs.join(' | '));
+      await q.context().close();
+    }
+    // 卡丁车 on the same slow phone: it steps its resolution down mid-race and gets faster; its drivers are bitmaps
+    {
+      const q = await page(cpu, { viewport: { width: 844, height: 390 }, deviceScaleFactor: 3 });
+      await q.evaluate(() => { localStorage.setItem('kb_coach_kart', '5'); __kb.open('kart', { mode: '1p', place: 'sakura', skipCard: true }); });
+      await sleep(600);
+      await q.evaluate(() => { const G = __kb.game; G.count = 0.01; const T = G.T; const drive = (k) => { const IN = __kb.IN[k.k], s2 = T.S[(k.idx + 14) % T.N], a = Math.atan2(s2.y - k.y, s2.x - k.x) - k.h, d = Math.atan2(Math.sin(a), Math.cos(a)); IN.steerOn = true; IN.steer = Math.max(-1, Math.min(1, d * 3)); }; window.__drv = setInterval(() => { for (const k of G.karts) if (k.human) drive(k); }, 30); });
+      const cdp = await q.context().newCDPSession(q); await cdp.send('Emulation.setCPUThrottlingRate', { rate: 4 });
+      const fpsNow = () => q.evaluate(() => new Promise((res) => { let n = 0; const t0 = performance.now(); const f = (t) => { n++; if (t - t0 < 2500) requestAnimationFrame(f); else res(n / ((t - t0) / 1000)); }; requestAnimationFrame(f); }));
+      const f0 = await fpsNow(); await sleep(5000); const f1 = await fpsNow();
+      const kr = await q.evaluate(() => { const G = __kb.game, P2 = CanvasRenderingContext2D.prototype, d0 = P2.drawImage; let svg = 0; P2.drawImage = function (src, ...a) { if (src instanceof HTMLImageElement && /svg/.test(src.src)) svg++; return d0.call(this, src, ...a); };
+        const cv = document.getElementById('cv').getContext('2d'); for (let k = 0; k < 3; k++) G.render(cv); P2.drawImage = d0; return { dpr: __kb.DPR, state: G.state, svg }; });
+      ok(kr.state === 'race' && kr.dpr <= 1.6 && f1 > f0 * 1.3 && f1 >= 15, `卡丁车 on a slow phone (CPU-drawn canvas, CPU 4× slower), mid-race: it steps down to ${kr.dpr}× and goes from ${f0.toFixed(0)} to ${f1.toFixed(0)} fps (it ran at ~10 before)`);
+      ok(kr.svg === 0, `a race frame draws no SVG picture (${kr.svg}): the drivers and the pets at the start are bitmaps in size steps`);
+      ok(!q.errs.length, 'no page errors ' + q.errs.join(' | '));
+      await q.context().close();
+    }
+    await cpu.close();
+    // 5. reduced motion: it still faces its way, but turns at once and does not walk-bob
+    const r = await page(browser, { reducedMotion: 'reduce', viewport: { width: 852, height: 393 } });
+    await r.evaluate(() => { localStorage.setItem('kb_coach_bomb', '5'); __kb.open('bomb', { mode: 'coop', place: 'garden', two: false }); });
+    await r.waitForSelector('#msg:not([hidden]) [data-m="go"]'); await r.click('#msg [data-m="go"]'); await sleep(200);
+    const rm = await r.evaluate(`(() => { const me = ${SET}, G = __kb.game, cv = document.getElementById('cv').getContext('2d'); __kb.IN[me.k].joy = ['r', null]; G.update(1 / 60); G.render(cv); const a = me._yaw; __kb.IN[me.k].joy = ['u', null]; G.update(1 / 60); G.render(cv); const b = me._yaw; __kb.IN[me.k].joy = null; return { a: +a.toFixed(2), b: +b.toFixed(2) }; })()`);
+    ok(Math.abs(rm.a - Math.PI / 2) < 0.01 && Math.abs(Math.abs(rm.b) - Math.PI) < 0.01, `reduced motion: it turns at once (${rm.a} → ${rm.b})`);
+    await r.context().close();
   }
   if (want('ui')) {
     console.log('\nG1. The page at every width, light and dark');
