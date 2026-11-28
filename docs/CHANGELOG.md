@@ -12,6 +12,20 @@ message. They are written to explain the reasoning, not just the diff.
 
 ---
 
+## 2026-11-29 (late) — the same 3D CS and YY in every game
+
+CS and YY are 3D in all three games now. In 一起回家 they turn to face where they walk,
+jump with their arms up and make a determined face when they push. In 卡丁车 they sit in
+their karts in 3D, turned the way the kart is going, and 闷闷 drives as a puffy cloud. The
+pets (dog, cat, bunny and bear) are 3D too, in the maze and cheering at the start line.
+
+卡丁车 is smoother on slower phones: the race can draw its world a little softer when it
+has to, while the words and numbers stay sharp. A kart right behind you no longer covers
+the bottom of the screen.
+
+In 烟花炸弹 the gift boxes look more real (satin ribbons, darker where they touch the floor),
+fireworks burst with a flash and soft smoke, and each place has its own warm light.
+
 ## 2026-11-29 (night) — 烟花炸弹 in 3D, and smooth when you hold the phone sideways
 
 CS and YY are 3D now: round, glossy and lit by the sun, and they turn to face where they

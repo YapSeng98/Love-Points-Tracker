@@ -1376,6 +1376,40 @@ const DRIVER = `(() => { const G = __kb.game, T = G.T; return (k) => { const IN 
       await q.context().close();
     }
     await cpu.close();
+    // 卡丁车's words on their own sharp layer; drivers facing the way their kart points; a rival right behind you hidden
+    {
+      const q = await page(browser, { viewport: { width: 844, height: 390 } });
+      await q.evaluate(() => { localStorage.setItem('kb_coach_kart', '5'); __kb.open('kart', { mode: '1p', place: 'sakura', skipCard: true }); }); await sleep(600);
+      const kh = await q.evaluate(() => { const h = document.getElementById('cvh'); return { shown: !h.hidden, w: h.width, W: innerWidth }; });
+      ok(kh.shown && kh.w >= kh.W * 1.9, `卡丁车's words and numbers are on their own layer at full sharpness (${kh.w} px across a ${kh.W} px screen), so the world can be drawn coarser on a slow phone without blurring them`);
+      const face = await q.evaluate(() => { const H = __kb.hero, ink = (c, half) => { const d = c.getContext('2d').getImageData(0, 0, c.width, c.height).data, w = c.width; let n = 0; for (let i = 0; i < d.length; i += 4) { const x = (i / 4) % w; if (d[i + 3] > 200 && d[i] < 80 && d[i + 1] < 70 && d[i + 2] < 90 && (half ? x > w / 2 : x < w / 2)) n++; } return n; };
+        const right = H.draw('cs', { s: 1, yaw: Math.PI / 2, a: 0, wa: 0, t: 0, face: 'normal', seated: true }), back = H.draw('yy', { s: 1, yaw: Math.PI, a: 0, wa: 0, t: 0, face: 'normal', seated: true });
+        return { eyeRight: ink(right, true), eyeLeft: ink(right, false), back: ink(back, true) + ink(back, false) }; });
+      ok(face.eyeRight > 0 && face.eyeLeft === 0 && face.back === 0, `a driver seen from the side faces the kart's nose (its eye on the right: ${face.eyeRight} px, left ${face.eyeLeft}), and from behind shows its back (no eyes: ${face.back})`);
+      const fade = await q.evaluate(() => {   // the same frame with every rival far away, then with one right between the camera and you: the bottom of the screen must not change
+        const G = __kb.game, me = G.karts.find((k) => k.human), cam = me.cam, cv = document.getElementById('cv'), g = cv.getContext('2d'), D = __kb.DPR;
+        const shot = () => { g.setTransform(D, 0, 0, D, 0, 0); G.render(g); return g.getImageData(0, Math.round(cv.height * 0.6), cv.width, Math.round(cv.height * 0.4)).data; };
+        for (const k of G.karts) if (!k.human) { k.x = cam.x - Math.cos(me.h) * 60; k.y = cam.y - Math.sin(me.h) * 60; }
+        const a = shot(), mm = G.karts.find((k) => !k.human); mm.x = cam.x + Math.cos(me.h) * 2.4; mm.y = cam.y + Math.sin(me.h) * 2.4; mm.h = me.h;
+        const b = shot(); let diff = 0; for (let i = 0; i < a.length; i += 4) if (Math.abs(a[i] - b[i]) + Math.abs(a[i + 1] - b[i + 1]) + Math.abs(a[i + 2] - b[i + 2]) > 60) diff++;
+        return +(diff / (a.length / 4) * 100).toFixed(2); });
+      ok(fade < 1, `a rival right between the camera and you is not drawn over the screen (${fade}% of the lower screen changes; it used to cover a third)`);
+      ok(!q.errs.length, 'no page errors ' + q.errs.join(' | '));
+      await q.context().close();
+    }
+    // without hero3d.js both games still run, with the flat pictures and no errors
+    {
+      const ctx = await browser.newContext({ viewport: { width: 844, height: 390 }, deviceScaleFactor: 2, hasTouch: true, isMobile: true });
+      await ctx.route('**/hero3d.js*', (r) => r.abort());
+      const q = await ctx.newPage(); q.errs = []; q.on('pageerror', (e) => q.errs.push(e.message));
+      await q.goto(URL); await q.waitForFunction(() => window.__kb && document.querySelector('#kart-places button'));
+      const nb = await q.evaluate(async () => { localStorage.setItem('kb_coach_bomb', '5'); localStorage.setItem('kb_coach_kart', '5'); const out = { h3: !!window.Hero3D };
+        __kb.open('bomb', { mode: 'coop', place: 'garden', two: true }); await new Promise((r) => setTimeout(r, 300)); document.querySelector('#msg [data-m="go"]').click();
+        const G = __kb.game; G.test.setAI('cs', true); G.test.setAI('yy', true); await new Promise((r) => setTimeout(r, 1500)); out.bomb = G.state;
+        __kb.close(); __kb.open('kart', { mode: '1p', place: 'sakura', skipCard: true }); await new Promise((r) => setTimeout(r, 300)); __kb.game.count = 0.01; await new Promise((r) => setTimeout(r, 1500)); out.kart = __kb.game.state; return out; });
+      ok(!nb.h3 && nb.bomb === 'play' && /race|end/.test(nb.kart) && !q.errs.length, `with hero3d.js missing, 烟花炸弹 (${nb.bomb}) and 卡丁车 (${nb.kart}) still run, with the flat pictures ${q.errs.join(' | ')}`);
+      await ctx.close();
+    }
     // 5. reduced motion: it still faces its way, but turns at once and does not walk-bob
     const r = await page(browser, { reducedMotion: 'reduce', viewport: { width: 852, height: 393 } });
     await r.evaluate(() => { localStorage.setItem('kb_coach_bomb', '5'); __kb.open('bomb', { mode: 'coop', place: 'garden', two: false }); });

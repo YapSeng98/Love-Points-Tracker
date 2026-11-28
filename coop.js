@@ -4105,17 +4105,42 @@ function drawChar(p, al) {
   castShadow(x + p.w / 2, y + p.h, 0.42, p.grounded);   // on whatever is under you, smaller and fainter the higher you are
   const flick = p.inv > 0 && p.inv <= 1.0 && Math.floor(p.inv * 12) % 2;
   if (flick) ctx.globalAlpha = 0.45;
+  if (window.Hero3D) { drawChar3D(p, X, Y, s, a, kx, ky, face); ctx.globalAlpha = 1; return; }   // the 3D CS and YY (hero3d.js); below, the flat drawing it falls back to
   ctx.save(); ctx.translate(X, Y); ctx.scale(s * (p.face < 0 ? -1 : 1), s); ctx.translate(-50, -106);
-  if (p.wings) {
-    const fl = (a.flap > 0 || !p.grounded) ? Math.sin(G.clock * 22) * 0.35 : Math.sin(G.clock * 3) * 0.12;
-    ctx.fillStyle = '#FFFFFF'; ctx.strokeStyle = '#C9D6EA'; ctx.lineWidth = 2.5;
-    for (const sd of [-1, 1]) { ctx.save(); ctx.translate(50 + sd * 34, 52); ctx.rotate(sd * (0.5 + fl)); ell(ctx, sd * 16, -8, 20, 11); ctx.fill(); ctx.stroke(); ell(ctx, sd * 12, 4, 15, 8); ctx.fill(); ctx.stroke(); ctx.restore(); }
-  }
+  if (p.wings) wingsAt(p, a);
   foot(36 + f1x, 100 + f1y, c); foot(64 + f2x, 100 + f2y, c);
   ctx.translate(50, 100); ctx.rotate(rot); ctx.scale(kx, ky); ctx.translate(-50, -100 + bob);
   ctx.drawImage(bodyCanvas(p.k, face, s * 112), 0, 0, 100, 112);
-  if (p.shield) { ell(ctx, 50, 58, 62, 60); ctx.fillStyle = 'rgba(160,225,255,.16)'; ctx.fill(); ctx.strokeStyle = 'rgba(190,240,255,.9)'; ctx.lineWidth = 3; ctx.stroke(); ell(ctx, 30, 22, 9, 5, -0.6); ctx.fillStyle = 'rgba(255,255,255,.8)'; ctx.fill(); }
+  if (p.shield) shieldAt();
   ctx.restore(); ctx.globalAlpha = 1;
+}
+// wings and the shield, in the picture's own 100 × 112 box (both drawings use it)
+function wingsAt(p, a) {
+  const fl = (a.flap > 0 || !p.grounded) ? Math.sin(G.clock * 22) * 0.35 : Math.sin(G.clock * 3) * 0.12;
+  ctx.fillStyle = '#FFFFFF'; ctx.strokeStyle = '#C9D6EA'; ctx.lineWidth = 2.5;
+  for (const sd of [-1, 1]) { ctx.save(); ctx.translate(50 + sd * 34, 52); ctx.rotate(sd * (0.5 + fl)); ell(ctx, sd * 16, -8, 20, 11); ctx.fill(); ctx.stroke(); ell(ctx, sd * 12, 4, 15, 8); ctx.fill(); ctx.stroke(); ctx.restore(); }
+}
+function shieldAt() { ell(ctx, 50, 58, 62, 60); ctx.fillStyle = 'rgba(160,225,255,.16)'; ctx.fill(); ctx.strokeStyle = 'rgba(190,240,255,.9)'; ctx.lineWidth = 3; ctx.stroke(); ell(ctx, 30, 22, 9, 5, -0.6); ctx.fillStyle = 'rgba(255,255,255,.8)'; ctx.fill(); }
+// CS and YY in 3D (2026-11-29), the same drawing as in 烟花炸弹 and 卡丁车 (hero3d.js): a three-quarter view of the way you
+// face, so the face shows, turning through the front when you turn round; walking, jumping and pushing are the drawing's own
+// poses (feet stepping, feet tucked and arms up, a determined face). A pose is drawn once and reused — the walk in 12
+// steps, the size in 12% steps scaled to the exact size — so two of you cost what the flat pictures did
+function drawChar3D(p, X, Y, s, a, kx, ky, face) {
+  const H3 = window.Hero3D, want = (p.face < 0 ? -1 : 1) * 0.8;   // ~46°: turned your way, both eyes still showing
+  const dtc = Math.min(0.05, Math.max(0, G.clock - (p._yc ?? G.clock))); p._yc = G.clock;
+  p._yaw = REDUCE || p._yaw == null ? want : H3.turnTo(p._yaw, want, dtc * 14);
+  const step = Math.PI / 16, yaw = Math.abs(H3.wrapA(p._yaw - want)) < 0.03 ? want : Math.round(p._yaw / step) * step;
+  const hs = H3.sizeStep(s * 1.04 * 112) / 112, kz = s * 1.04 / hs;
+  const run = p.grounded && a.run > 0.05 && !REDUCE ? (a.run > 0.6 ? 1 : 0.5) : 0, ph = run ? Math.round((((a.t % 1) + 1) % 1) * 12) / 12 * Math.PI * 2 : 0;
+  const air = p.grounded ? 0 : p.vy < 0 ? 1 : 0.6;
+  const spr = H3.sprite(p.k, { s: hs, yaw, a: ph, wa: run, air, t: 0, face: face === 'blink' ? 'normal' : face, blink: face === 'blink', dpr: 1 });
+  const U = H3.U;
+  ctx.save(); ctx.translate(X, Y);
+  if (p.wings) { ctx.save(); ctx.scale(s, s); ctx.translate(-50, -106); wingsAt(p, a); ctx.restore(); }
+  ctx.scale(kx, ky);
+  ctx.drawImage(spr, -U.ox * hs * kz, -U.oy * hs * kz, spr.width * kz, spr.height * kz);
+  if (p.shield) { ctx.scale(s, s); ctx.translate(-50, -106); shieldAt(); }
+  ctx.restore();
 }
 // who is who: the one you steer in 一个人玩, and both names for the first seconds
 function drawTag(p, al) {

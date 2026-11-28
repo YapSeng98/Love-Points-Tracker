@@ -170,6 +170,33 @@ const openCoop = async (p, kind = 'home') => { await p.evaluate(k => App.openCoo
     ok(!spill.length && !homeSpill.length && small === '12.5px', `${w} ${scheme}: every label stays inside its button (small buttons ${small})${spill.length || homeSpill.length ? ' — spilling: ' + spill.concat(homeSpill).join(', ') : ''}`);
     await c.close();
   }
+  // 2026-11-29: CS and YY in 3D, the same drawing as in 烟花炸弹 and 卡丁车 (hero3d.js), a three-quarter view of the way they
+  // face; and if hero3d.js doesn't load, the flat drawing — a failed file must never break the game
+  console.log('\n3D. CS and YY drawn in 3D, facing their way; without hero3d.js, the flat drawing');
+  {
+    const { p, ctx, errs } = await demoPage(browser, { w: 844, h: 390 });
+    await openCoop(p);
+    const r = await p.evaluate(() => {
+      const T = CoopGames.test, H3 = window.Hero3D; if (!H3) return { has: false };
+      T.start(0, 'duo'); const s0 = H3.sprite; let n = 0; H3.sprite = function () { n++; return s0.apply(this, arguments); };
+      T.inp(0, { r: true }); for (let k = 0; k < 120; k++) { T.stepFn(1 / 120); if (k % 4 === 0) T.render(); } const right = T.G.players[0]._yaw;
+      T.inp(0, { l: true }); for (let k = 0; k < 120; k++) { T.stepFn(1 / 120); if (k % 4 === 0) T.render(); } const left = T.G.players[0]._yaw;
+      T.inp(0, {}); H3.sprite = s0; T.closeStage(); return { has: true, n, right, left };
+    });
+    ok(r.has && r.n >= 2 && r.right > 0.7 && r.left < -0.7, `CS and YY are drawn in 3D by hero3d.js (${r.n} poses drawn), turned their way: walking right ${r.has && r.right.toFixed(2)}, walking left ${r.has && r.left.toFixed(2)}`);
+    ok(!errs.length, 'no page errors ' + errs.join(' | '));
+    await ctx.close();
+  }
+  {
+    const ctx = await browser.newContext({ viewport: { width: 844, height: 390 }, deviceScaleFactor: 2, isMobile: true, hasTouch: true });
+    await ctx.route('**/hero3d.js*', (r) => r.abort()); await ctx.route(/open-meteo/, (r) => r.abort());
+    const p = await ctx.newPage(); const errs = []; p.on('pageerror', (e) => errs.push(String(e)));
+    await p.goto(APP_URL); await p.waitForFunction(() => typeof App !== 'undefined' && App.demoMode); await p.evaluate(() => App.demoMode()); await sleep(300);
+    await openCoop(p);
+    const r = await p.evaluate(() => { const T = CoopGames.test; T.start(0, 'duo'); T.inp(0, { r: true }); for (let k = 0; k < 120; k++) { T.stepFn(1 / 120); if (k % 8 === 0) T.render(); } T.inp(0, {}); const x = T.G.players[0].x; T.closeStage(); return { has: !!window.Hero3D, x }; });
+    ok(!r.has && r.x > 2 && !errs.length, `without hero3d.js 一起回家 still opens and plays, with the flat drawing (walked to x ${r.x.toFixed(1)}) ${errs.join(' | ')}`);
+    await ctx.close();
+  }
   console.log(`\n${pass} passed, ${fail} failed`);
   await browser.close();
   process.exit(fail ? 1 : 0);

@@ -40,7 +40,7 @@ const App = (() => {
     sub: '很快就好，等一下再来看看吧',
   };
 
-  const APP_VERSION = 'v2026.11.29-98';  // bump on each deploy — shown in ⚙️设置 + console
+  const APP_VERSION = 'v2026.11.29-99';  // bump on each deploy — shown in ⚙️设置 + console
 
   /* ── Theme (light / dark / follow device) ──
      Device-local preference in localStorage — deliberately NOT synced to SN,
@@ -2560,13 +2560,12 @@ html[data-theme="dark"] .pz-size[aria-pressed="true"]{background:linear-gradient
   function _coopLoad() {
     if (window.CoopGames) return Promise.resolve();
     if (_coopP) return _coopP;
-    _coopP = new Promise((res, rej) => {
-      const s = document.createElement('script');
-      s.src = 'coop.js?v=' + encodeURIComponent(APP_VERSION);
-      s.onload = () => (window.CoopGames ? res() : rej(new Error('coop.js')));
-      s.onerror = () => { _coopP = null; rej(new Error('coop.js')); };
-      document.head.appendChild(s);
-    });
+    const load = (src) => new Promise((res, rej) => { const s = document.createElement('script'); s.src = src + '?v=' + encodeURIComponent(APP_VERSION); s.onload = res; s.onerror = rej; document.head.appendChild(s); });
+    // CS and YY in 3D come from hero3d.js (shared with 烟花炸弹 and 卡丁车); if it doesn't load, 一起回家 draws them flat
+    _coopP = (window.Hero3D ? Promise.resolve() : load('hero3d.js').catch(() => {}))
+      .then(() => load('coop.js'))
+      .then(() => { if (!window.CoopGames) throw new Error('coop.js'); })
+      .catch((e) => { _coopP = null; throw new Error('coop.js'); });
     return _coopP;
   }
   /* ── Your progress in the games follows you to every phone (game-save 'play', one slot each) ──

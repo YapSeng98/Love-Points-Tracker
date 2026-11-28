@@ -2397,6 +2397,50 @@ night, the song waiting, 390 / 844×390 / 1280 and 经典, and WebKit);
 `tools/sync-live-test.js` §3b carries the records and a paid track from a phone to an
 iPad on the live backend.
 
+## 7.38 🧸 hero3d.js — the same 3D CS, YY and pets in every game (2026-11-29, v-99)
+
+After the 游戏大计划 (a plan page with picks: smooth + the same CS and YY everywhere first, then 两周年), the user asked for
+「the performance and design」 now. The 3D drawing that 烟花炸弹 got in v-97 moved into **`hero3d.js`**, one file used by
+kartbomb.html (烟花炸弹, 卡丁车) and coop.js (一起回家), so there is one copy to keep right.
+
+- **Loading.** kartbomb.html writes `<script src="hero3d.js?v=<its own v>">` before its main script (document.write, so
+  it is there when the page runs; the same version as the page, so a deploy can't mix them). app.js's `_coopLoad`
+  loads `hero3d.js?v=APP_VERSION` before coop.js. **Every use has the old flat drawing as its fallback** (drawPlayer,
+  drawPet, drawKartSprite, puffSprite, coop's drawChar): a missing file must never break a game — kartbomb-test `look`
+  and coop-test `3D` block the file and play.
+- **Nothing in it reads a page's globals**: the screen's sharpness comes in as `o.dpr` / `dpr`. coop.js draws in device
+  pixels already, so it passes `dpr: 1` and a scale in device pixels.
+- **Poses**: walking (`wa`, `a`), `seated` (in a kart: no feet, hands forward on the wheel), `air` (feet tucked, arms
+  up), faces normal/happy/hurt/down/strain (a determined face for pushing) and `blink`.
+- **Drawn once, kept.** `sprite()` caches a pose by every input (160); `petSprite()` by kind, 16 angles and 12% size steps.
+  一起回家's walk is 12 steps a stride and its size 12% steps scaled to the exact size, so two of you cost what the flat
+  pictures did.
+- **一起回家**: a three-quarter view (±0.8 rad, about 46°: turned your way, both eyes still showing — at ±1 rad only one
+  eye showed) that turns through the front when you turn round. Wings and the shield are still drawn in the old
+  100 × 112 box round it (`wingsAt`, `shieldAt`).
+- **卡丁车's drivers** are the 3D CS and YY seated, turned `π − rel` (rel: the kart's heading against the camera's, as
+  `drawKartLive` uses it — at +90° the nose points right), in 16 steps; 闷闷 and the 小雨云 are the lit puffs. A race
+  frame draws no SVG.
+- **The pets** (dog, cat, bunny, bear) are 3D in the maze and at the kart's start line, turning to face their way.
+  Looking at the turnaround sheet found what no test would: the cat's flat ear triangles went edge-on into a stick
+  from the side (now a solid: the outline round a tip over a base with depth, `hull`), and the dog's floppy ear was a
+  patch on its head (it hangs and swings back, like CS's).
+
+**卡丁车, smoother** (on top of v-97): its words and numbers are on their own canvas, `#cvh`, at the screen's sharpness,
+so the world canvas may drop to 1× on a phone that can't keep up (the race's floor; the maze stops at 1.3); the sky is
+a copy made once per view and colours (`v.skyC`; a 季节门 changes the colours); a rival between the camera and you (you
+are 5 behind it) fades out between 4.6 and 3.4 instead of filling a third of the screen. Mid-race on the slow test
+(CPU canvas, CPU 4× slower): 8 → 24–34 fps at 1×. Still not 60 — the scenery list and stretching the road are what's
+left.
+
+**烟花炸弹's maze, made not painted** (once per level, no cost a frame): blocks darker where they meet the floor, the top
+edge in the sun, a sheen on top, satin ribbons with a line of light; a burst has a fireball flash and soft lit smoke
+(`fballSprite`, `puffSoft`); each place has its own light from the upper right in the vignette's CSS layer (`grade`).
+
+Measurement trap: one run of the slow test said 10 → 6 fps where the run before said 9 → 29 with no change to the race —
+the machine was loaded. Compare runs, never trust one. And a test that counts "any huge canvas draw" also counts the sky:
+the rival check compares the same frame with and without the rival instead.
+
 ## 7.27 🔁 The stale-HTML guard must COMPARE, not just check presence
 
 `app.js` is always fetched fresh; `index.html` (which carries every bit of CSS
