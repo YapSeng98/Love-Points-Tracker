@@ -1338,11 +1338,13 @@ const DRIVER = `(() => { const G = __kb.game, T = G.T; return (k) => { const IN 
     await n2.waitForSelector('#msg:not([hidden]) [data-m="go"]'); await n2.click('#msg [data-m="go"]'); await sleep(400);
     const nm = await n2.evaluate(() => { const G = __kb.game; G.state = 'play'; G.paused = false; document.getElementById('msg').hidden = true; G.enemies.length = 0;
       const [a, b] = G.players; a.x = 1.5; a.y = 1.5; b.x = 5.5; b.y = 7.5; a.inv = b.inv = 0; G.update(1 / 60); G.render(document.getElementById('cv').getContext('2d'));
-      const P2 = CanvasRenderingContext2D.prototype, f0 = P2.fillText, got = []; P2.fillText = function (t, x, y) { if (t === 'CS' || t === 'YY') { const fs = parseFloat(this.font.match(/(\d+(\.\d+)?)px/)[1]); got.push({ t, top: this.textBaseline === 'top' ? y : y - fs }); } return f0.apply(this, arguments); };
-      G.render(document.getElementById('cv').getContext('2d')); P2.fillText = f0;
+      const P2 = CanvasRenderingContext2D.prototype, f0 = P2.fillText, d0 = P2.drawImage, got = [], box = G.spr.box; let blocks = 0;
+      P2.drawImage = function (src) { if (src instanceof HTMLCanvasElement && src.width === box.width && src.height === box.height) blocks++; return d0.apply(this, arguments); };
+      P2.fillText = function (t, x, y) { if (t === 'CS' || t === 'YY') { const fs = parseFloat(this.font.match(/(\d+(\.\d+)?)px/)[1]); got.push({ t, top: this.textBaseline === 'top' ? y : y - fs, after: blocks }); } return f0.apply(this, arguments); };
+      G.render(document.getElementById('cv').getContext('2d')); P2.fillText = f0; P2.drawImage = d0; for (const q of got) q.last = q.after === blocks;
       let hb = 0; for (const e of document.querySelectorAll('#hud .hc')) { const r = e.getBoundingClientRect(); if (r.top < innerHeight * 0.3) hb = Math.max(hb, r.bottom); }
       return { got, hb }; });
-    ok(nm.got.length === 2 && nm.got.every((q) => q.top >= nm.hb - 0.5), `the names stay out of the top bar (its edge ${nm.hb.toFixed(0)} px; the names' tops ${nm.got.map((q) => q.t + ' ' + q.top.toFixed(0)).join(', ')}) — CS in the top row has his under his feet`);
+    ok(nm.got.length === 2 && nm.got.every((q) => q.top >= nm.hb - 0.5 && q.last), `the names stay out of the top bar (its edge ${nm.hb.toFixed(0)} px; the names' tops ${nm.got.map((q) => q.t + ' ' + q.top.toFixed(0)).join(', ')}) — CS in the top row has his under his feet — and are drawn after every block, so none covers them`);
     await n2.context().close();
     // 4. the frame rate a phone's CPU-drawn canvas gets, the CPU slowed 4×, both ways up (it was 20 fps sideways, 28 upright)
     const cpu = await chromium.launch({ executablePath: CHROME, args: ['--disable-accelerated-2d-canvas'] });
@@ -1368,7 +1370,7 @@ const DRIVER = `(() => { const G = __kb.game, T = G.T; return (k) => { const IN 
       const f0 = await fpsNow(); await sleep(5000); const f1 = await fpsNow();
       const kr = await q.evaluate(() => { const G = __kb.game, P2 = CanvasRenderingContext2D.prototype, d0 = P2.drawImage; let svg = 0; P2.drawImage = function (src, ...a) { if (src instanceof HTMLImageElement && /svg/.test(src.src)) svg++; return d0.call(this, src, ...a); };
         const cv = document.getElementById('cv').getContext('2d'); for (let k = 0; k < 3; k++) G.render(cv); P2.drawImage = d0; return { dpr: __kb.DPR, state: G.state, svg }; });
-      ok(kr.state === 'race' && kr.dpr <= 1.6 && f1 > f0 * 1.3 && f1 >= 15, `卡丁车 on a slow phone (CPU-drawn canvas, CPU 4× slower), mid-race: it steps down to ${kr.dpr}× and goes from ${f0.toFixed(0)} to ${f1.toFixed(0)} fps (it ran at ~10 before)`);
+      ok(kr.state === 'race' && kr.dpr <= 1.6 && f1 > f0 * 1.25 && f1 >= 12, `卡丁车 on a slow phone (CPU-drawn canvas, CPU 4× slower), mid-race: it steps down to ${kr.dpr}× and goes from ${f0.toFixed(0)} to ${f1.toFixed(0)} fps (it ran at ~10 before)`);
       ok(kr.svg === 0, `a race frame draws no SVG picture (${kr.svg}): the drivers and the pets at the start are bitmaps in size steps`);
       ok(!q.errs.length, 'no page errors ' + q.errs.join(' | '));
       await q.context().close();

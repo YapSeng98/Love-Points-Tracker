@@ -2262,7 +2262,8 @@ Mid-race on the slow test that is 8 → 17–23 fps. Still not 60: what is left 
 sharpness so the world can go lower, the sky as a cached copy, the fog baked into the far strip and the road rows.
 
 **Names over your heads** (two on a phone, or the computer's) went up into the top bar from the top row on its side: a name
-that would reach it (`hudBottom()`, measured once per size) goes under the feet.
+that would reach it (`hudBottom()`, measured once per size) goes under the feet — and every name is drawn after all the blocks
+(`G.names`): under the feet, the next row's blocks covered it, which only the live site's screenshot showed.
 
 **💥's whole corner** (`.pbz`, one person on a phone): sideways the band right of the maze below the pet button, upright
 the strip right of it — 2.5× the button. A press there is the button's (it shows pressed); the pet button keeps its own.
