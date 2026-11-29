@@ -1691,9 +1691,12 @@ preview (every piece drawn, the real house before / after, mock-ups, a picks for
 better experience」. Outside festivals the 小店 had sold one thing, the 花园小路灯, and every piece stood in a fixed place.
 
 - **35 pieces** (`DECO`, `hm_d_*`): 14 for the garden, 13 for the rooms, 8 for the walls, drawn in the house's own language
-  (100×100, soft fill, darker outline of the same hue, one highlight, `SH`), 30–180 小窝币, 2780 in all. Bought in 🎁 小店 —
-  now tabs 花园 / 屋里 / 墙上 / 节日, opening on 节日 while a festival's shop is open — through decor-buy, one wallet with
-  the 小窝. **decor-buy charges an id once**, so a small piece you may have several of has an id per copy (`hm_d_bush_2`,
+  (100×100, soft fill, darker outline of the same hue, one highlight, `SH`), 30–180 小窝币, 2780 in all. **Sold by where they
+  go** (asked 2026-11-30: 「house item should buy at house, the small shop can show outside house item」, 「and the house
+  should be same」): 🎁 小店 has 花园 / 节日 (what stands outside; it opens on 节日 while a festival's shop is open), 🏠 房子
+  has 房子 / 屋里 / 墙上 (the upgrades, then what goes inside) — the same tabs and cards (`tabsHtml`, `decoCards`), each
+  saying where the other kind is, and 布置's 「去买」 opens whichever sells the tray's tab. All through decor-buy, one wallet
+  with the 小窝. **decor-buy charges an id once**, so a small piece you may have several of has an id per copy (`hm_d_bush_2`,
   `max`). The festival pieces bought before (`FEST_PIECES`: the lamp, 雪人, 舞狮, 信箱, two 兔子灯, two 南瓜灯) are pieces
   too: still only out in their festival, in their old row on the lawn until you move them, and 「↶ 放回原处」 sends them back.
 - **The save:** the home save's `deco`, `{ id: [x, y, flipped] }`; a piece you own that isn't in it is 收起. Two new actions

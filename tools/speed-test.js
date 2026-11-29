@@ -166,18 +166,21 @@ const BUDGET = { tables: 300, history: 300, shop: 300, letters: 300, room: 300, 
     }
 
     // ── each screen: time to SHOW, and time until its data is in ────────
+    // (since the 2026-11-25 redesign 奖惩表 and 历史 are panes of 积分, not sheets: open 积分 first, then time the pane)
+    const toPoints = () => { App.nav('points'); App.pointsPane('month'); };
     const screens = [
-      ['tables', '#nav-tables', () => document.getElementById('modal-tables').classList.contains('open'),
-        () => document.querySelectorAll('#modal-tables-content .tier-row, #modal-tables-content .tier-item, #modal-tables-content [class*="tier"]').length > 0,
-        () => App.closeModal('modal-tables')],
-      ['history', '#nav-history', () => document.getElementById('modal-history').classList.contains('open'),
-        () => document.getElementById('modal-history').classList.contains('open'),
-        () => App.closeModal('modal-history')],
+      ['tables', '#pt-tab-rules', () => !document.getElementById('tab-points').hidden && !document.getElementById('pt-rules').hidden,
+        () => document.querySelectorAll('#pt-rules .tier-row, #pt-rules .tier-item, #pt-rules [class*="tier"]').length > 0,
+        () => App.nav('home'), toPoints],
+      ['history', '#pt-tab-history', () => !document.getElementById('tab-points').hidden && !document.getElementById('pt-history').hidden,
+        () => { const t = document.getElementById('pt-history').textContent; return t.trim().length > 0 && !/加载中/.test(t); },
+        () => App.nav('home'), toPoints],
       ['shop', '#nav-shop', () => document.getElementById('shop-page').classList.contains('open'),
         () => !!document.querySelector('#shop-content-shop .shop-empty, #shop-content-shop .shop-item, #shop-content-shop .shop-card'),
-        () => document.getElementById('shop-page').classList.remove('open')],
+        () => App.nav('home')],
     ];
-    for (const [name, sel, shown, ready, close] of screens) {
+    for (const [name, sel, shown, ready, close, pre] of screens) {
+      if (pre) { await p.evaluate(`(${pre})()`); await sleep(400); }
       await p.evaluate(src => { const f = eval(src), t0 = performance.now(); window.__ready = new Promise(res => { (function tick() { if (f()) res(performance.now() - t0); else requestAnimationFrame(tick); })(); setTimeout(() => res(null), 30000); }); }, String(ready));
       put(name + ' shows', await tapThen(sel, shown));
       put(name + ' data in', await p.evaluate(() => window.__ready));

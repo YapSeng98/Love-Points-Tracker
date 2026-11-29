@@ -141,7 +141,7 @@ const HOUSE = {
 
 /* ── 🎨 布置 (2026-11-29: 「can help add more decoration for the garden and house so can design itself」, then 「can add all」) ──
    35 pieces in the house's own drawing language (a 100×100 box, soft fill, a darker outline of the same hue, one white
-   highlight, a soft shadow under the feet), bought in 🎁 小店 with 小窝币 through the 小窝's own purchase (one wallet;
+   highlight, a soft shadow under the feet), bought in 🎁 小店 (outside) or 🏠 房子 (inside) with 小窝币 through the 小窝's own purchase (one wallet;
    decor-buy charges an id once, so a small piece you may have several of has an id per copy: hm_d_bush, hm_d_bush_2…).
    🎨 布置 puts them anywhere: the garden and the lawn in front of the house (garden), any room's floor (room), a room's
    back wall (wall). Where each one stands is the house save's `deco`, { id: [x, y, flipped] }; a piece you own that is
@@ -719,16 +719,20 @@ function dzHeardDrag(m) {
   el.style.left = x + '%'; el.style.top = y + '%'; el.style.width = (def.w * dzScale(def, y)).toFixed(2) + '%';
   if (!el.classList.contains('hm-dz-sel')) el.style.zIndex = def.cat === 'wall' ? 2 : def.flat ? 3 : Math.round(y * 10);
 }
-// 🎁 小店: everything for 布置, by where it goes, always on sale; the festival things in their own tab
-const SHOP_TABS = [['garden', '花园'], ['room', '屋里'], ['wall', '墙上'], ['fest', '节日']];
-function shopHtml() {
-  // during a festival the shop opens on its 节日 tab: those pieces are only on sale for a few days
-  const tab = SHOP_TABS.some(t => t[0] === G.shopTab) ? G.shopTab : Object.keys(FESTS).some(f => festWin(f, G.today).on) ? 'fest' : 'garden';
+/* What is for sale is split by where it goes (asked 2026-11-30: 「house item should buy at house, the small shop can show
+   outside house item」, 「and the house should be same」): 🏠 房子 sells the house and what goes IN it (屋里 furniture, 墙上
+   pieces), 🎁 小店 what goes OUTSIDE (花园, and the festival things, which stand in the garden). Both are tabs of the
+   same cards. */
+const SHOP_TABS = [['garden', '花园'], ['fest', '节日']];
+const HOUSE_TABS = [['lv', '房子'], ['room', '屋里'], ['wall', '墙上']];
+const decoCount = (k) => DECO_ORDER.filter(x => DECO[x].cat === k).length;
+function tabsHtml(list, on, attr) {
+  return `<div class="hm-dz-tabs hm-dz-stabs" role="tablist">${list.map(([k, n]) => `<button type="button" class="hm-dz-tab${k === on ? ' on' : ''}" data-${attr}="${k}" role="tab" aria-selected="${k === on}">${n}${DECO_ORDER.some(x => DECO[x].cat === k) ? ` ${decoCount(k)}` : ''}</button>`).join('')}</div>`;
+}
+// the cards of one kind of piece: buy (another copy, while there is one to buy), 去摆
+function decoCards(cat) {
   let c = 0; try { c = API.coins(); } catch (e) {}
-  const count = (k) => DECO_ORDER.filter(x => DECO[x].cat === k).length;
-  const tabs = `<div class="hm-dz-tabs hm-dz-stabs" role="tablist">${SHOP_TABS.map(([k, n]) => `<button type="button" class="hm-dz-tab${k === tab ? ' on' : ''}" data-shop-tab="${k}" role="tab" aria-selected="${k === tab}">${n}${k === 'fest' ? '' : ` ${count(k)}`}</button>`).join('')}</div>`;
-  if (tab === 'fest') return tabs + festShopHtml();
-  const cards = DECO_ORDER.filter(k => DECO[k].cat === tab).map(k => {
+  const cards = DECO_ORDER.filter(k => DECO[k].cat === cat).map(k => {
     const it = DECO[k], have = dzCopies(k), next = dzNext(k), poor = c < it.price;
     const buyB = next ? `<button type="button" class="hm-buy" data-buy="${next}"${poor ? ' disabled' : ''}>${poor ? `还差 🪙 ${it.price - c}` : `${have ? '再买一个' : '买'} 🪙 ${it.price}`}</button>` : '';
     const goB = have ? `<button type="button" class="hm-dz-go" data-dz-go="${dzGoId(k)}">去摆</button>` : '';
@@ -736,8 +740,14 @@ function shopHtml() {
       it.max > 1 ? `<span class="hm-tagx">${have ? `有 ${have} 个 · 最多 ${it.max}` : `最多 ${it.max} 个`}</span>` : have ? '<span class="hm-tagx">已经是你们的 ✓</span>' : ''].join('');
     return `<div class="hm-item hm-dz-it"><span class="hm-dz-art" aria-hidden="true"><svg viewBox="0 0 100 100">${it.art}</svg></span><b>${it.n}</b><span class="hm-tip">${it.tip}</span>${tags ? `<div class="hm-tags">${tags}</div>` : ''}<div class="hm-dz-btns">${buyB}${goB}</div></div>`;
   }).join('');
-  const where = tab === 'wall' ? '挂在每个房间的墙上' : tab === 'room' ? '摆在每个房间的地上，阳台也行' : '摆在花园、门前的草地上，阳台也行';
-  return `${tabs}<p class="hm-how">买来的东西在「🎨 布置」里${where}，以后想挪就挪。一直都有得买，不用等节日。🪙 你们有 ${c} 小窝币。</p><div class="hm-items">${cards}</div>`;
+  const where = cat === 'wall' ? '挂在每个房间的墙上' : cat === 'room' ? '摆在每个房间的地上，阳台也行' : '摆在花园、门前的草地上，阳台也行';
+  const other = cat === 'garden' ? '屋里和墙上的东西在「🏠 房子」里买。' : '花园里的东西在「🎁 小店」里买。';
+  return `<p class="hm-how">买来的东西在「🎨 布置」里${where}，以后想挪就挪。一直都有得买，不用等节日。${other}🪙 你们有 ${c} 小窝币。</p><div class="hm-items">${cards}</div>`;
+}
+// 🎁 小店: outside. During a festival it opens on 节日: those pieces are only on sale for a few days
+function shopHtml() {
+  const tab = SHOP_TABS.some(t => t[0] === G.shopTab) ? G.shopTab : Object.keys(FESTS).some(f => festWin(f, G.today).on) ? 'fest' : 'garden';
+  return tabsHtml(SHOP_TABS, tab, 'shop-tab') + (tab === 'fest' ? festShopHtml() : decoCards('garden'));
 }
 
 /* ── the three houses. x is in % of the scene's WIDTH and may run past 100 (a bigger house is a wider world and the
@@ -2323,7 +2333,7 @@ function helpHtml() {
       <p>开了花点一下收进图鉴：宠物 <b>+${PICK_EXP} EXP</b>，小窝币 <b>+${PICK_EXP / 2}</b>。收满 3 / 6 / 10 / 15 朵会解锁新种子；节日还有限定种子。</p></section>
     <section><h4>💞 一起</h4><p>两个人都打开「我们的家」的时候，对方手机上马上看到你走路、浇水、收花。走到 ${o} 身边点 💞 互动：抱抱、亲亲、击掌、牵手（牵着手谁走，另一个就跟着走）；客厅有沙发就能一起 🛋️ 坐下。宠物跟着最后走动的那个人。</p></section>
     <section><h4>🏠 房子</h4><p>客厅就是你们的小窝，家具摆在哪这里就在哪。在「🏠 房子」里用小窝币升级成小平房、两层小楼（和小窝的家具同一个钱包）。</p></section>
-    <section><h4>🎨 布置</h4><p>「🎁 小店」里一直有东西卖：秋千、樱花树、钢琴、地毯、挂画……买了以后在「🏠 房子 › 🎨 布置」里摆：点一下选中，按住拖到想放的地方——花园、门前的草地、每个房间的地上，画和串灯挂在墙上；可以 ↔ 翻转、↶ 收起。两个人看到的是同一个家，一个在摆的时候，另一个看得到它在动。电脑上用方向键挪、F 翻转、Delete 收起。</p></section>
+    <section><h4>🎨 布置</h4><p>一直有东西卖：花园里的（秋千、樱花树、喷泉……）在「🎁 小店」，屋里和墙上的（钢琴、地毯、挂画……）在「🏠 房子」。买了以后在「🏠 房子 › 🎨 布置」里摆：点一下选中，按住拖到想放的地方——花园、门前的草地、每个房间的地上，画和串灯挂在墙上；可以 ↔ 翻转、↶ 收起。两个人看到的是同一个家，一个在摆的时候，另一个看得到它在动。电脑上用方向键挪、F 翻转、Delete 收起。</p></section>
     <section><h4>🎁 节日</h4><p>节日那几天，家里自己换上节日的样子。「🎁 小店」卖节日装饰，买了以后每年这个节日都会自己摆出来。</p></section>
   </div>`;
 }
@@ -2352,6 +2362,8 @@ function gardenHtml() {
     <h4 class="hm-h4">花园图鉴</h4><div class="hm-albs">${album}</div>`;
 }
 function houseHtml() {
+  const tab = HOUSE_TABS.some(t => t[0] === G.houseTab) ? G.houseTab : 'lv';
+  if (tab !== 'lv') return tabsHtml(HOUSE_TABS, tab, 'house-tab') + decoCards(tab);
   let c = 0; try { c = API.coins(); } catch (e) {}
   const lvRow = (lv) => {
     const L = LVS[lv], id = lv === 2 ? 'hm_lv2' : lv === 3 ? 'hm_lv3' : '', it = HOUSE[id];
@@ -2362,7 +2374,7 @@ function houseHtml() {
       : `<span class="hm-have">先升到 Lv${lv - 1}</span>`;
     return `<div class="hm-lvc${have ? ' have' : ''}${lv === G.lv ? ' cur' : ''}"><b>Lv${lv} ${L.name}</b><span>${desc}</span>${btn}</div>`;
   };
-  return `<div class="hm-lvs">${[1, 2, 3].map(lvRow).join('')}</div>
+  return `${tabsHtml(HOUSE_TABS, 'lv', 'house-tab')}<div class="hm-lvs">${[1, 2, 3].map(lvRow).join('')}</div>
     <p class="hm-how">升级用小窝币，和小窝的家具是同一个钱包：宠物长大会攒，花园收花也会攒。两个人谁升级都一样，房子是你们两个的。</p>
     <button type="button" class="hm-wide" data-a="arr">🎨 布置我们的家（花园、门前、屋里、墙上）</button>
     <button type="button" class="hm-wide" data-a="nest">🛋️ 布置客厅（打开小窝摆家具）</button>`;
@@ -3040,11 +3052,12 @@ function onClick(e) {
   if (b.dataset.a === 'arr-done') return arrClose();
   if (b.dataset.a === 'arr-flip') return arrFlip();
   if (b.dataset.a === 'arr-stow') return arrStow();
-  if (b.dataset.a === 'arr-shop') { const t = G.arr ? G.arr.tab : 'garden'; arrClose(); G.shopTab = t; return openSheet('shop'); }
+  if (b.dataset.a === 'arr-shop') { const t = G.arr ? G.arr.tab : 'garden'; arrClose(); if (t === 'room' || t === 'wall') { G.houseTab = t; return openSheet('house'); } G.shopTab = 'garden'; return openSheet('shop'); }
   if (b.dataset.dzTab && G.arr) { G.arr.tab = b.dataset.dzTab; return arrTray(); }
   if (b.dataset.dzCard) return arrPick(b.dataset.dzCard);
   if (b.dataset.dzGo) return arrOpen(b.dataset.dzGo);
   if (b.dataset.shopTab) { G.shopTab = b.dataset.shopTab; return renderPanel(); }
+  if (b.dataset.houseTab) { G.houseTab = b.dataset.houseTab; return renderPanel(); }
   if (b.dataset.buy) return buy(b.dataset.buy);
   if (b.dataset.pot) { closeSheet(); return potAction(+b.dataset.pot); }
   const go = b.dataset.go, a = P[meK()], L = LVS[G.lv];
@@ -3103,7 +3116,7 @@ function open(api) {
   if (G.open) close(true);
   G.me = api.me === 'yy' ? 'yy' : 'cs';
   G.open = true; G.last = 0; G.metLastT = 0; G.metLive = null; G.hold = null; G.keys = new Set(); G.joy = null; G.hand = null; G.closeT = 0; G.camX = 0; G.camT = null; G.camPx = null; G.lead = 'me'; G.edge = null; G.verSaid = 0; G.sheet = null; G.sheetKind = '';
-  G.arr = null; G.dzSig = ''; G.dzSaidAt = 0; G.shopTab = null;
+  G.arr = null; G.dzSig = ''; G.dzSaidAt = 0; G.shopTab = null; G.houseTab = null;
   G.partner = { at: 0, on: false, x: 0, f: 0, away: false };
   G.srv = { data: blank(), rev: 0, loaded: false }; G.remote = [];
   G.pending = store.get(pendKey(), []).filter(op => op && op.t && op.who === CHAR[G.me]);

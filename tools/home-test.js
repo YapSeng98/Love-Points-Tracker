@@ -840,7 +840,18 @@ const go = async (p, where) => { await sheet(p, 'garden'); await p.click(`.hm-sh
     // the shop
     await sheet(p, 'shop');
     const shop = await p.evaluate(() => ({ title: document.querySelector('.hm-sheet-top b').textContent, tabs: [...document.querySelectorAll('.hm-sheet [data-shop-tab]')].map((x) => x.textContent), on: document.querySelector('.hm-sheet .hm-dz-tab.on').dataset.shopTab, cards: document.querySelectorAll('.hm-sheet .hm-dz-it').length, art: document.querySelectorAll('.hm-sheet .hm-dz-it svg').length }));
-    ok(shop.title.includes('小店') && shop.tabs.join('|') === '花园 14|屋里 13|墙上 8|节日' && shop.on === 'garden' && shop.cards === 14 && shop.art === 14, `🎁 小店 has 花园 / 屋里 / 墙上 / 节日, opens on 花园 on an ordinary day, every piece drawn (${shop.tabs.join(' ')}; ${shop.cards} cards)`);
+    ok(shop.title.includes('小店') && shop.tabs.join('|') === '花园 14|节日' && shop.on === 'garden' && shop.cards === 14 && shop.art === 14, `🎁 小店 sells what goes outside — 花园 / 节日 — and opens on 花园 on an ordinary day, every piece drawn (${shop.tabs.join(' ')}; ${shop.cards} cards)`);
+    // 🏠 房子 sells the house and what goes in it, in the same tabs and cards (2026-11-30: 「house item should buy at house」)
+    await sheet(p, 'house');
+    const hs = await p.evaluate(() => ({ tabs: [...document.querySelectorAll('.hm-sheet [data-house-tab]')].map((x) => x.textContent), on: document.querySelector('.hm-sheet .hm-dz-tab.on').dataset.houseTab, lvs: document.querySelectorAll('.hm-sheet .hm-lvc').length, arr: !!document.querySelector('.hm-sheet [data-a="arr"]') }));
+    await p.click('.hm-sheet [data-house-tab="room"]'); await sleep(150);
+    const hr = await p.evaluate(() => ({ cards: document.querySelectorAll('.hm-sheet .hm-dz-it').length, piano: !!document.querySelector('.hm-sheet [data-buy="hm_d_piano"]'), bush: !!document.querySelector('.hm-sheet [data-buy="hm_d_bush"]'), how: document.querySelector('.hm-sheet .hm-how').textContent }));
+    await p.click('.hm-sheet [data-house-tab="wall"]'); await sleep(150);
+    const hw = await p.evaluate(() => document.querySelectorAll('.hm-sheet .hm-dz-it').length);
+    ok(hs.tabs.join('|') === '房子|屋里 13|墙上 8' && hs.on === 'lv' && hs.lvs === 3 && hs.arr, `🏠 房子 has 房子 / 屋里 / 墙上, opening on the house itself (${hs.tabs.join(' ')})`);
+    ok(hr.cards === 13 && hr.piano && !hr.bush && hw === 8 && /🎁 小店/.test(hr.how), `屋里 sells the 13 room pieces and 墙上 the 8 wall pieces — no garden piece, and it says where those are (${hr.cards} / ${hw})`);
+    const shopHasRoom = await p.evaluate(async () => { document.querySelector('[data-sheet="shop"]').click(); await new Promise((r) => setTimeout(r, 150)); return !!document.querySelector('.hm-sheet [data-buy="hm_d_piano"], .hm-sheet [data-buy="hm_d_picture"]'); });
+    ok(!shopHasRoom, 'and the 小店 sells no room or wall piece');
     const c0 = await p.evaluate(() => App.coinsTest ? App.coinsTest() : null);
     for (const id of ['hm_d_swing', 'hm_d_flowerbed']) { await p.click(`.hm-sheet [data-buy="${id}"]`); await sleep(350); }
     const second = await p.evaluate(() => { const b = document.querySelector('.hm-sheet [data-buy="hm_d_flowerbed_2"]'); return b ? b.textContent : null; });
