@@ -2441,6 +2441,57 @@ Measurement trap: one run of the slow test said 10 → 6 fps where the run befor
 the machine was loaded. Compare runs, never trust one. And a test that counts "any huge canvas draw" also counts the sky:
 the rival check compares the same frame with and without the rival instead.
 
+## 7.39 🏎️ 卡丁车 at 60 on a slow phone (2026-11-29, v-100)
+
+Asked for: 「can make it perfect? make sure full final test and past it all with no bug and good experience」, after v-99
+left 卡丁车 at 24–34 fps on the slow test. The same test (CPU-drawn canvas, CPU 4× slower, a bot steering your kart, the
+countdown run as players have it — `tools/kart-fps.js`): **57–60 fps on every track, both ways up**; two on one phone
+48–57 (was 34–50). Looks unchanged: `tools/kart-ab.js` puts the committed version and the working copy through the same
+seeded race and compares the frames — 0.4–0.7 of 255 on average, hairlines where a kept picture is scaled a few percent.
+
+- **The sky is one picture all the way round** (`skyPano`): gradient, sun or moon, clouds, the far land and the air over
+  it, laid out by angle at the usual field of view, made once per place and screen size; a frame copies the part in
+  front of you at whole pixels. It was about a third of a frame. A boost widens the view and the sky doesn't follow
+  (nobody can tell). At night the stars twinkle live between its two layers (`base`, `over`). A screen too wide for one
+  picture (over 8192 px round: a laptop, which is fast) paints them as before (`liveSky`).
+- **The road takes the air's colour as each row is made** (`fogA`), not from a gradient over the view, and only its rows
+  are copied out of an opaque picture (a source rectangle from the horizon down; the row above is a copy of the first,
+  so smoothing never pulls in anything else).
+- **The words layer is redrawn only when it changes** (`hudDue`: a key of what it shows), and at least 15 times a second
+  for the clock and the little map. **The vignette is the `#vig` layer here too** (`kartVig`, one per view, under the
+  words); menu thumbnails still paint theirs. One view covers the whole screen, so nothing is cleared under it.
+- **Pictures are made once, at sizes on a ladder ~1.4× apart, in the screen's own pixels** (`LADDER`/`ladder()`; `TLV`
+  for trees), so a step of resolution doesn't remake them, and drawn by shrinking the next size up a little: trees with
+  their shadow and haze (`treeLevel`), your kart and a rival right beside you (`kartNearPic`, 128 angles), the drivers
+  (`driverPic`), the pets at the start, 闷闷 and the rain cloud, kart shadows. Words that grow in the world (a 季节门's
+  sign, the start banner) are made at 12% steps and scaled (`textC` `o.fit`), the outline made for the step too.
+- **Nothing is made mid-race.** Every late frame in the first traces was one that made a picture: at 12% (trees) and 4%
+  (karts) size steps, things growing as they came nearer made new pictures every frame — 500 canvases in 4 s. The ladder
+  cut that; the start card and the countdown make what a race will want (`G.warm`, `warmUp`: every tree height, the pets,
+  the drivers seen from behind, your kart's angles ±40°); a rival not made yet is drawn face by face that frame, and at
+  most one new rival picture is made a frame (`G.nearMade`), so a frame never costs more than drawing them did.
+- **A phone that can't keep up** steps its world down when a second averages under ~54 fps (> 18.5 ms), and 卡丁车 has one
+  more step, 0.8×. Only downward, kept for the visit; the words stay sharp on `#cvh`.
+
+What cost a round each, worth knowing next time:
+- **A frame counter must start its clock at the first frame it counts.** One started 600 ms early read every 60 as 50 —
+  a "cap" that looked like the game and survived switching everything off. The trace said 180 frames in 3 s.
+- **Count what a frame makes.** Patching `createElement('canvas')` and keeping the call stacks found every builder.
+- **'stars', 'sea', 'mountains' are not tracks** (night, beach, snow): an unknown place quietly falls back to 樱花. Both
+  tools refuse one.
+- **A test that skips the countdown (`G.count = 0.01`) skips the warm-up too** — and measures a race nobody plays.
+- **In a CPU-canvas trace, `Commit` is our own drawing being painted** (recorded during the frame, rasterized when it is
+  handed over). It hardly shrank at 0.8×: what was left was the number of things drawn, not their pixels.
+- A `const` used by set-up code above its line is in its temporal dead zone (the tree heights, again §7.27's trap).
+
+## 7.40 🔢 Which version is this?
+
+Asked 2026-11-29: 「can show the updated time and version in the app? so i can know which version ady done」. 设置's last
+line says 「版本 v-100 · 11月29日 10:30 更新」 with the full name under it, from `APP_VERSION` and **`APP_BUILT`** (when it
+went live, Singapore time — bump both together; `tools/version-test.js` checks they are the same day). The first open
+after an update says 「已更新到 v-100 · 11月29日 10:30」 once (`noteUpdate`, from the session-up hook); a phone opening the
+app for the first time only remembers the version. Per phone, like the shop's NEW badges.
+
 ## 7.27 🔁 The stale-HTML guard must COMPARE, not just check presence
 
 `app.js` is always fetched fresh; `index.html` (which carries every bit of CSS
@@ -2704,7 +2755,7 @@ What made the difference, and what must not come back:
 
 ```
 □ node --check app.js
-□ Bump APP_VERSION in app.js (and app-html-v in index.html if HTML changed —
+□ Bump APP_VERSION and APP_BUILT (Singapore time, when it goes live) in app.js (and app-html-v in index.html if HTML changed —
   BOTH, matching: HTML_V in app.js must equal the meta. See §7.27)
 □ Deploy any changed function:  npx supabase functions deploy <slug>
 □ Drive the real flow in a browser — don't trust that it "should" work
@@ -2719,7 +2770,7 @@ What made the difference, and what must not come back:
   coop-endless-live-test.js, coop-editor-test.js, coop-editor-live-test.js, coop-story-test.js,
   coop-story-live-test.js, kartbomb-test.js, kartbomb-app-test.js, kartbomb-net-test.js,
   kartbomb-live-test.js, home-test.js,
-  home-live-test.js, sync-live-test.js, nav-test.js — serve the repo
+  home-live-test.js, sync-live-test.js, nav-test.js, version-test.js — serve the repo
   on :8765 first, or any port with APP_URL=http://localhost:PORT/index.html;
   loader-test.js and speed-test.js serve it themselves)
 □ node supabase/cleanup-test-accounts.mjs --yes   (the suites leave couples behind)
@@ -2836,6 +2887,9 @@ whoever was already signed in keeps using a half-updated build).
 | `node tools/coop-story-live-test.js` | The story on two logged-in phones, live backend: the comic on both and either turns the page, then the level starts on both; keys carried and locks opened across the phones; a balloon held and let go on both; a clock button holding the gate open on both and shutting it on both; the frame up on both heads, carried between the phones and opening the gate on both; the stove carried and the ice melted on both; the booth's photo opening the gate on both; stuck in syrup on both and one press popping you both; junk comics on the wire ignored |
 | `node tools/coop-live-test.js` | The same games on two logged-in phones, live backend: mirrored moves, hearts, stacking, held gates, pause, both paid on a win, the two-person box, the seesaw, the guest's stomp, 同心锁, wind, portals, the button-driven wheel, the storm, lanterns, the cannon fired from the other phone, the vents' shared clock and the partner's button putting them out, leaving, 默契拍拍's shared verdict |
 | `node tools/kartbomb-test.js` | 🏎️ 卡丁车 and 💣 烟花炸弹 themselves (sections as arguments, `KB_URL` to point elsewhere; `exit`: a way out of every start card; `touch`: fingers on the controls — lost lifts, a resize mid-touch, touchcancel, two thumbs, the stick following, 左半屏 (the left half walks, nothing on show), 💥's whole corner, the board upright; `look`: the 3D heroes facing their way, the face on the body, no SVG per frame, blocks on whole pixels, CPU-canvas fps; `move`: walking — no hitches, corners, diagonals, the flip, a wobbly-thumb route; `full`: edge to edge with an iPhone's safe areas, sideways and upright): track geometry, every kart mechanic (drift, jumps, trampolines, wind, leaf piles, falling off the sky track, season gates, rewind, ghosts), both cups, races and mazes end to end, controls (buttons, slider, tilt, stick, d-pad) held both ways up, all nine tracks and seven mazes, each maze's goal, phone → laptop sizes, frame rate, reduced motion, WebKit |
+| `node tools/kart-fps.js` | Not pass/fail unless `FAIL_UNDER=`: 卡丁车's frame rate on a slow phone (CPU-drawn canvas, CPU 4× slower, the countdown run), every track both ways up, `TWO=1` for two on a phone. Compare runs, never one (§7.39) |
+| `node tools/kart-ab.js` | Does 卡丁车 still look the same: the committed version (or `AB_REF=`) against the working copy on the same seeded race, frame for frame; old / new / where they differ saved to `SHOTS`. `AB_MAX=1` fails over 1% clearly different |
+| `node tools/version-test.js` | 设置's version line (APP_VERSION, APP_BUILT, both themes, readable) and the 「已更新到」 note: once after an update, never on a first open, never twice |
 | `node tools/kartbomb-app-test.js` | The two games inside the app (§7.37): opening from 小游戏 full screen, never asking who you are, 倾斜 allowed, +1 for a first win / clear, nothing twice, 拿满 after three, YY's phone paying YY, the records in Prog and their merge, 今天's chip, ✕ and Esc, the app's day and night and the bands round the frame, the app's song pausing and coming back, 390 / 844×390 / 1280 / 经典, WebKit |
 | `node tools/kartbomb-net-test.js` | 🤝 卡丁车 / 烟花炸弹 on two pages of `tools/kb-harness.html` (`ONLY=kart,bomb,junk,net`, `BROWSER=webkit`): finding each other, being asked and saying no or 出发, the same track / boxes / pets on both, each drawn where they really are (timestamped, `drawGap`), a 布丁 and a 小雨云 crossing, the same finish and end card with each paid on their own phone, 再来一次 from the partner, pause, leaving; the maze: walking, monsters, a firework set down on the partner's phone going off on both, a monster's touch, a 📷, falling and being picked up, the little house, 下一关, 对战's next round; junk, our own login elsewhere, an old version; a lost 出发, a 4G line, a dropped line, ≤ 10 messages a second |
 | `node tools/kartbomb-live-test.js` | The same through app.js on two logged-in phones, live backend: the channel only while the page is open, finding each other by name, a race with the winner alone paid into 本月记录, a maze with both paid, leaving |

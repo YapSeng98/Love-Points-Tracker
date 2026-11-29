@@ -723,8 +723,16 @@ function emo(ch, px) {
 // 18 ms a frame for the maze's blocks alone (2026-11-29, 「not so smooth」 held sideways)
 const snapPx = (v) => Math.round(v * DPR) / DPR;
 function blit(g, c, x, y) { g.drawImage(c, snapPx(x), snapPx(y), c.width / DPR, c.height / DPR); }
+// a number for an object, for the keys of pictures made from it (a place's colours, its far land, its clouds)
+const OIDS = new WeakMap(); let oidN = 0;
+const oid = (o) => { if (!o) return 0; let n = OIDS.get(o); if (!n) { n = ++oidN; OIDS.set(o, n); } return n; };
 // a size rounded to a 12% step: a picture that grows as it comes nearer is made once per step, not once per frame
 const sizeStep = (v) => Math.pow(1.12, Math.round(Math.log(Math.max(4, v)) / Math.log(1.12)));
+// a size on a ladder of steps ~1.4× apart in the screen's own pixels, for pictures that grow as they come nearer (the drivers,
+// the pets at the start, the clouds): one made per step and shrunk a little to the size wanted is made a handful of times in a
+// race, where one at every 12% step was made again and again — and making them was what made frames late
+const LADDER = [12, 17, 24, 34, 48, 68, 96, 136, 192, 272, 384, 543];
+const ladder = (css) => { const need = css * DPR; for (const L of LADDER) if (L >= need) return L / DPR; return need / DPR; };
 // an SVG picture drawn into a canvas once per size: drawing the SVG itself every frame rasterizes it every frame
 const RAST = new Map();
 function rastImg(key, w, h) {
@@ -770,8 +778,14 @@ function rr(g, x, y, w, h, r) { r = Math.max(0, Math.min(r, w / 2, h / 2)); g.be
 // outlined canvas text is slow to draw (a third of a frame went on it), so each one is drawn once into a small picture at the
 // screen's own sharpness and that picture is reused. o: align left/center/right, base top/middle, lw outline, weight, grad [top, mid, bottom]
 const TXT = new Map();
+// o.fit: words in the world that grow as you come nearer (a gate's sign): the picture is made at a 12% size step and scaled
+// to the size asked for — made at every size it was a new picture every few frames, outlined and measured each time
 function textC(g, txt, x, y, px, fill = '#FFF', o = {}) {
-  px = Math.max(6, Math.round(px)); const sc = Math.min(4, Math.max(1, Math.abs(g.getTransform().a))), lw = o.lw ?? Math.max(4, px * 0.14), wt = o.weight || 900;
+  if (o.fit) {   // (the outline is made for the step's size too, so the picture only changes with the step)
+    const want = Math.max(6, px), base = Math.round(sizeStep(want)), k = want / base, lw = o.lw === undefined || o.lw === 0 ? o.lw : Math.max(2, Math.round(o.lw * base / want));
+    g.save(); g.translate(x, y); g.scale(k, k); textC(g, txt, 0, 0, base, fill, Object.assign({}, o, { fit: 0, lw, sc: Math.abs(g.getTransform().a) / k })); g.restore(); return;
+  }
+  px = Math.max(6, Math.round(px)); const sc = Math.min(4, Math.max(1, o.sc || Math.abs(g.getTransform().a))), lw = o.lw ?? Math.max(4, px * 0.14), wt = o.weight || 900;
   const key = `${txt}|${px}|${fill}|${o.grad || ''}|${lw}|${wt}|${Math.round(sc * 8)}`;
   let t = TXT.get(key);
   if (!t) {
@@ -985,13 +999,15 @@ function readSafe() {
 // for free (2026-11-29: 卡丁车 ran at 10 fps on a CPU-drawn canvas with the CPU slowed 4×). Measured while playing, a second
 // at a time, per game (the race is far heavier than the maze), only ever downward, and kept for the visit
 const RES = { kart: 2, bomb: 2, acc: 0, n: 0, skip: 0 };
+// a phone that can't keep up draws the world with fewer pixels: 2 → 1.6 → 1.3 → 1 (and for 卡丁车 → 0.8), a step after a
+// second averaging under ~54 frames a second, only ever downward, kept for the visit. The words stay sharp on their own layer.
 function resWatch(ms) {
-  if (!game || game.paused || (game.state !== 'race' && game.state !== 'play') || RES[game.kind] <= (game.kind === 'kart' ? 1 : 1.3)) { RES.acc = RES.n = 0; return; }
+  if (!game || game.paused || (game.state !== 'race' && game.state !== 'play') || RES[game.kind] <= (game.kind === 'kart' ? 0.8 : 1.3)) { RES.acc = RES.n = 0; return; }
   if (ms > 250 || RES.skip-- > 0) return;   // a hidden tab or a pause, and the first frames of a game: not the phone's speed
   RES.acc += ms; RES.n++;
   if (RES.acc < 1000) return;
   const avg = RES.acc / RES.n; RES.acc = RES.n = 0;
-  if (avg > 22) { const r = RES[game.kind]; RES[game.kind] = r > 1.7 ? 1.6 : r > 1.4 || game.kind !== 'kart' ? 1.3 : 1; resize(); }
+  if (avg > 18.5) { const r = RES[game.kind]; RES[game.kind] = r > 1.7 ? 1.6 : r > 1.4 || game.kind !== 'kart' ? 1.3 : r > 1.1 ? 1 : 0.8; resize(); RES.skip = 10; }
 }
 const HELD = new Map();   // pointerId → { el, move(e), end() }: the fingers on the controls (bindPad)
 let padStale = false;     // the screen changed while a finger was down: redraw the controls once it lifts
@@ -1227,7 +1243,7 @@ function openGame(kind, opts) {
   Music.stop();
   W = UI.play.clientWidth; H = UI.play.clientHeight;
   game = kind === 'kart' ? makeKart(opts) : makeBomb(opts);
-  UI.vig.hidden = UI.flash.hidden = kind !== 'bomb'; UI.vig.dataset.k = ''; UI.flash.style.opacity = '0'; UI.cvh.hidden = kind !== 'kart';
+  UI.vig.hidden = false; UI.flash.hidden = kind !== 'bomb'; UI.vig.dataset.k = ''; UI.flash.style.opacity = '0'; UI.cvh.hidden = kind !== 'kart';   // (both games' vignettes are the #vig layer)
   UI.keys.innerHTML = COARSE ? '' : game.keysHtml || ''; UI.keys.hidden = true;
   hudSig = ''; RES.acc = RES.n = 0; RES.skip = 30; resize();
   last = performance.now(); cancelAnimationFrame(raf); raf = requestAnimationFrame(frame);
@@ -1830,6 +1846,13 @@ function makeKart(opts) {
   const ghostWho = tt ? (opts.ghost === 'me' ? ME.k : opts.ghost === 'partner' ? other : GHOST(other) ? other : GHOST(ME.k) ? ME.k : null) : null;
   G.ghost = ghostWho && GHOST(ghostWho) ? Object.assign({ who: ghostWho }, GHOST(ghostWho)) : null;
   if (G.ghost) kartFrames(G.ghost.who);
+  const TMIP = new Map(), TLV = [10, 14, 20, 28, 40, 57, 80, 113, 160, 226, 320, 452, 640], TFOG = 113;   // (treeLevel's: declared before the queue below uses them)
+  G.warm = [];   // the pictures this race will want, made a few each frame on the start card and in the countdown (warmUp)
+  if (!preview) {
+    for (const kk of new Set(T.trees.map((t2) => t2.k))) if (kk !== 'windmill') for (let i = 0; i < TLV.length; i++) G.warm.push(() => treeLevel(kk, T.th, i));
+    if (H3) for (const id of PET_IDS) for (const L of LADDER.slice(0, 9)) G.warm.push(() => H3.petSprite(id, 0, L, 1));   // the pets at the start, as you drive off
+    if (H3) for (const ch of new Set(G.karts.filter((q) => q.k !== 'mm').map((q) => q.k))) for (const yaw of [Math.PI, -Math.PI, 7 * Math.PI / 8, -7 * Math.PI / 8]) for (const L of LADDER.slice(1, 9)) G.warm.push(() => driverPic(ch, yaw, 'normal', L));   // the drivers ahead of you, from behind
+  }
   G.rec = []; G.recT = 0;
   function ghostAt(t) {   // where the ghost was t seconds in (ten places a second), or null once it is home
     const d = G.ghost && G.ghost.d; if (!d) return null;
@@ -1884,6 +1907,7 @@ function makeKart(opts) {
     if (!trip || trip.ready || game !== G) return;
     trip.home = { def, th: T.th, tex: T.tex, mips: T.mips, outC: T.outC, far: T.far, stars: T.stars, clouds: T.clouds, kinds: T.trees.map((t2) => t2.k) };
     trip.worlds = trip.opts.map(worldOf); trip.ready = true;
+    for (const w of trip.worlds) for (const kk of new Set(w.kinds)) if (kk !== 'windmill') for (let i = 0; i < TLV.length; i++) G.warm.push(() => treeLevel(kk, w.th, i));   // the trees there, made now rather than when you arrive
   }
   function applyWorld(w, txt) {
     Object.assign(T, { th: w.th, tex: w.tex, mips: w.mips, outC: w.outC, far: w.far, stars: w.stars, clouds: w.clouds }); T.trees.forEach((t2, i) => { t2.k = w.kinds[i]; });
@@ -1900,10 +1924,15 @@ function makeKart(opts) {
       if (humans.length === 2) { if (landscape) { vw = Math.floor(w / 2); x = i * vw; } else { vh = Math.floor(h / 2); y = i * vh; } }
       const hf = vw > vh * 1.1 ? 0.34 : 0.42, target = COARSE ? (humans.length === 2 ? 46000 : 62000) : 110000;   // two views share the phone's time
       const res = clamp(Math.sqrt(vw * vh * (1 - hf) / target), 1, 4), bw = Math.max(40, Math.round(vw / res)), bh = Math.max(30, Math.round(vh / res));
-      const cv = document.createElement('canvas'); cv.width = bw; cv.height = bh; const c2 = cv.getContext('2d');
+      const cv = document.createElement('canvas'); cv.width = bw; cv.height = bh; const c2 = cv.getContext('2d', { alpha: false });   // opaque: only the road's rows are ever copied out
       const img = c2.createImageData(bw, bh);
       const f0 = Math.min(bw * 0.78, bh * 0.95);   // wide screens see more of the world instead of a bigger kart
-      return { p, x, y, w: vw, h: vh, bw, bh, res: vw / bw, hy: Math.floor(bh * hf), f0, f: f0, cv, c2, img, u32: new Uint32Array(img.data.buffer), camH: 2.3, rot: G.face && i === 0 };
+      const hy = Math.floor(bh * hf), r = vw / bw, ry = vh / bh, hz = hy * r, below = vh - hz, fh = Math.min(vh * 0.24, hz * 0.9);
+      // the air over the far road: how much of its colour each row of the road takes, mixed in as the row is made
+      // (the same fade the gradient laid over the view had: 0.9 at the horizon, 0.42 a third of the way, gone by a third of the road)
+      const dn = below * 0.32, fogA = new Float32Array(bh);
+      for (let rr = hy + 1; rr < bh; rr++) { const u = ((rr + 0.5) * ry - hz) / dn; fogA[rr] = u < 0 ? 0.9 : u < 0.3 ? 0.9 - 0.48 * u / 0.3 : u < 1 ? 0.42 * (1 - (u - 0.3) / 0.7) : 0; }
+      return { p, x, y, w: vw, h: vh, bw, bh, res: r, ry, hy, fh, up: fh * 0.65, dn, fogA, f0, f: f0, cv, c2, img, u32: new Uint32Array(img.data.buffer), camH: 2.3, rot: G.face && i === 0 };
     });
   };
   // the buttons: drag to steer on the left; 漂移 and the item on the right
@@ -2306,10 +2335,10 @@ function makeKart(opts) {
 
   // ── drawing ──
   function drawGround(v, cam) {
-    const { bw, bh, hy, f, u32, camH } = v, tex = T.tex, tw = T.tw, tht = T.tht, out = T.outC;
-    const fx = Math.cos(cam.h), fy = Math.sin(cam.h), rx = -fy, ry = fx;
-    u32.fill(0, 0, (hy + 1) * bw);
+    const { bw, bh, hy, f, u32, camH, fogA } = v, tex = T.tex, tw = T.tw, tht = T.tht, out = T.outC;
+    const fx = Math.cos(cam.h), fy = Math.sin(cam.h), rx = -fy, ry = fx, fc = fogRGB(T.th);
     for (let r = hy + 1; r < bh; r++) {
+      const o0 = r * bw;
       const z = camH * f / (r - hy), k = z / f;
       let wx = (cam.x + fx * z - rx * k * bw / 2) * TX, wy = (cam.y + fy * z - ry * k * bw / 2) * TX;
       const sx = rx * k * TX, sy = ry * k * TX; let o = r * bw;
@@ -2333,9 +2362,74 @@ function makeKart(opts) {
         let ux = wx * sc, uy = wy * sc;
         for (let c = 0; c < bw; c++) { const tx = ux | 0, ty = uy | 0; u32[o++] = tx >= 0 && ty >= 0 && tx < mw && ty < mh ? mt[ty * mw + tx] : out; ux += dx; uy += dy; }
       }
+      const a = fogA[r];
+      if (a > 0.004) {   // the far road fades into the air's own colour (a gradient laid over the whole view cost as much as the road)
+        const ia = 1 - a, fR = fc[0] * a, fG = fc[1] * a, fB = fc[2] * a;
+        for (let q = o0, e = o0 + bw; q < e; q++) { const px = u32[q]; u32[q] = (0xFF000000 | ((((px >>> 16) & 255) * ia + fB) << 16) | ((((px >>> 8) & 255) * ia + fG) << 8) | ((px & 255) * ia + fR)) >>> 0; }
+      }
     }
-    v.c2.putImageData(v.img, 0, 0);
+    u32.copyWithin(hy * bw, (hy + 1) * bw, (hy + 2) * bw);   // the row above the road is a copy of its first: a smoothed edge never pulls in anything else
+    v.c2.putImageData(v.img, 0, 0, 0, hy, bw, bh - hy);   // only the road's rows; nothing above them is ever drawn
   }
+  // the sky all the way round you, drawn once per place and screen size: its gradient, the sun (or the moon), the clouds and
+  // the far land with the air over it, laid out by angle. A frame copies the part in front of you at whole pixels; painting
+  // them (two gradients, the clouds and the far land, all scaled) cost about a third of a race frame on a slow phone. It is
+  // laid out at the usual field of view: a boost widens the view a little and the sky simply doesn't follow. Too big for one
+  // picture (a wide laptop screen, which is fast anyway) → null, and liveSky paints them every frame as before.
+  function skyPano(v) {
+    const th = T.th, key = `${oid(th)}|${oid(T.far)}|${oid(T.clouds)}|${v.w}x${v.h}|${v.bw}x${v.bh}|${v.hy}|${DPR}`;
+    if (v.panoK === key) return v.pano;
+    v.panoK = key; v.pano = null;
+    const fov = 2 * Math.atan(v.bw / 2 / v.f0), hz = v.hy * v.res, SH = hz + Math.max(2, v.ry + 1);
+    const pw = Math.round(v.w * TAU / fov * DPR), ph = Math.round(SH * DPR), PW = pw / DPR;   // a whole number of pixels round, so two copies meet without a seam
+    if (pw > 8192 || pw * ph > 4.2e6) return null;
+    const mk = (alpha) => { const c = document.createElement('canvas'); c.width = pw; c.height = ph; const cg = c.getContext('2d', { alpha }); cg.scale(DPR, DPR); return [c, cg]; };
+    const night = !!T.stars, [base, bg] = mk(false), [over, og] = night ? mk(true) : [null, bg];   // at night the stars twinkle between the two
+    const sh = Math.ceil(hz + 2), sky = bg.createLinearGradient(0, 0, 0, sh);
+    sky.addColorStop(0, th.sky[0]); sky.addColorStop(0.62, mixHex(th.sky[0], th.sky[1], 0.55)); sky.addColorStop(1, th.sky[1]);
+    bg.fillStyle = sky; bg.fillRect(0, 0, PW, SH);
+    const at = (a) => ((a / TAU * PW) % PW + PW) % PW, round = (x, half, fn) => { fn(x); if (x - half < 0) fn(x + PW); if (x + half > PW) fn(x - PW); };
+    if (night) { const r = Math.max(10, v.w * 0.035); bg.fillStyle = '#FFF4C8'; round(at(4.2), r, (x) => { bg.beginPath(); bg.arc(x, hz * 0.3, r, 0, TAU); bg.fill(); }); }
+    else {
+      const sy = hz * 0.32, sr = Math.max(12, v.w * 0.04);
+      round(at(5.3), sr * 3.5, (sx) => { const gl = bg.createRadialGradient(sx, sy, sr * 0.5, sx, sy, sr * 3.5); gl.addColorStop(0, 'rgba(255,250,215,.8)'); gl.addColorStop(1, 'rgba(255,250,215,0)'); bg.fillStyle = gl; bg.fillRect(sx - sr * 3.5, sy - sr * 3.5, sr * 7, sr * 7); bg.fillStyle = 'rgba(255,250,225,.95)'; bg.beginPath(); bg.arc(sx, sy, sr, 0, TAU); bg.fill(); });
+    }
+    T.clouds.forEach((cl, i) => { const cw = cl.w * v.w * 2.6, y = cl.h * hz * 0.8; og.globalAlpha = 0.97 - cl.h * 0.35; round(at(cl.a), cw / 2, (x) => og.drawImage(cloudSprite(i), x - cw / 2, y - cw * 0.3, cw, cw * 120 / 256)); og.globalAlpha = 1; });
+    for (const x of [-v.w / 2, PW - v.w / 2]) og.drawImage(T.far, x, hz - v.fh, PW, v.fh + 1);   // (where the far land starts as the frame used to place it)
+    og.fillStyle = airFade(og, th, hz, v); og.fillRect(0, hz - v.up, PW, SH - (hz - v.up));
+    return (v.pano = { base, over, pw: PW, fov });
+  }
+  // the air over the far land and the far road: one fade from above the horizon (at y = hz) to a third of the way down the road
+  function airFade(g, th, hz, v) {
+    const up = v.up, dn = v.dn, a0 = up / (up + dn), fog = g.createLinearGradient(0, hz - up, 0, hz + dn);
+    fog.addColorStop(0, th.fog + '0)'); fog.addColorStop(a0 * 0.7, th.fog + '.3)'); fog.addColorStop(a0, th.fog + '.9)'); fog.addColorStop(a0 + (1 - a0) * 0.3, th.fog + '.42)'); fog.addColorStop(1, th.fog + '0)');
+    return fog;
+  }
+  // the sky painted every frame, for a screen too wide for skyPano's picture
+  function liveSky(g, v, cam, horizon, fov) {
+    const th = T.th, sh = Math.ceil(horizon - v.y + Math.max(2, v.ry + 1)), sk = `${th.sky[0]}${th.sky[1]}${v.w}x${sh}@${DPR}`;
+    if (!v.skyC || v.skyK !== sk) {   // the gradient: made once per view and colours (a 季节门 changes them), then copied
+      const c = v.skyC || document.createElement('canvas'); c.width = Math.max(1, Math.round(v.w * DPR)); c.height = Math.max(1, Math.round(sh * DPR));
+      const cg = c.getContext('2d', { alpha: false }), sky = cg.createLinearGradient(0, 0, 0, Math.ceil(horizon - v.y + 2) * DPR); sky.addColorStop(0, th.sky[0]); sky.addColorStop(0.62, mixHex(th.sky[0], th.sky[1], 0.55)); sky.addColorStop(1, th.sky[1]);
+      cg.fillStyle = sky; cg.fillRect(0, 0, c.width, c.height); v.skyC = c; v.skyK = sk;
+    }
+    blit(g, v.skyC, v.x, v.y);
+    if (T.stars) {
+      g.fillStyle = '#FFF6D8';
+      for (const st of T.stars) { const d = angDiff(cam.h, st.a); if (Math.abs(d) > fov) continue; g.globalAlpha = 0.5 + 0.5 * Math.sin(G.t * 2 + st.a * 9); g.beginPath(); g.arc(v.x + v.w / 2 + d / fov * v.w, v.y + st.h * (horizon - v.y) * 0.85, st.r, 0, TAU); g.fill(); }
+      g.globalAlpha = 1; g.fillStyle = '#FFF4C8'; const md = angDiff(cam.h, 4.2); if (Math.abs(md) < fov) { g.beginPath(); g.arc(v.x + v.w / 2 + md / fov * v.w, v.y + (horizon - v.y) * 0.3, Math.max(10, v.w * 0.035), 0, TAU); g.fill(); }
+    } else {
+      const sd = angDiff(cam.h, 5.3); if (Math.abs(sd) < fov) { const sx = v.x + v.w / 2 + sd / fov * v.w, sy = v.y + (horizon - v.y) * 0.32, sr = Math.max(12, v.w * 0.04); const gl = g.createRadialGradient(sx, sy, sr * 0.5, sx, sy, sr * 3.5); gl.addColorStop(0, 'rgba(255,250,215,.8)'); gl.addColorStop(1, 'rgba(255,250,215,0)'); g.fillStyle = gl; g.fillRect(sx - sr * 3.5, sy - sr * 3.5, sr * 7, sr * 7); g.fillStyle = 'rgba(255,250,225,.95)'; g.beginPath(); g.arc(sx, sy, sr, 0, TAU); g.fill(); }
+    }
+    T.clouds.forEach((cl, i) => { const d = angDiff(cam.h, cl.a), cw = cl.w * v.w * 2.6; if (Math.abs(d) > fov + 0.3) return; const x = v.x + v.w / 2 + d / fov * v.w, y = v.y + cl.h * (horizon - v.y) * 0.8; g.globalAlpha = 0.97 - cl.h * 0.35; g.drawImage(cloudSprite(i), x - cw / 2, y - cw * 0.3, cw, cw * 120 / 256); g.globalAlpha = 1; });
+    const PWd = v.w * TAU / fov, ox = (((-cam.h / TAU) * PWd) % PWd + PWd) % PWd;
+    for (let x = v.x + ox - PWd; x < v.x + v.w; x += PWd) g.drawImage(T.far, x, horizon - v.fh, PWd, v.fh + 1);
+    // the air over the far land (the road's share of it is mixed into the road itself), down to where the road starts
+    const top = horizon - v.up, end = v.y + (v.hy + 1) * v.ry;
+    g.fillStyle = airFade(g, th, horizon, v); g.fillRect(v.x, top, v.w, end - top);
+  }
+  // the air's colour as numbers, once per place ('rgba(205,230,245,' → [205, 230, 245])
+  function fogRGB(th) { if (!th._fogRGB) { const m = /(\d+)\s*,\s*(\d+)\s*,\s*(\d+)/.exec(th.fog) || [0, 220, 230, 240]; th._fogRGB = [+m[1], +m[2], +m[3]]; } return th._fogRGB; }
   // world → screen for one view: x on screen, y of the point at height z, and pixels per world unit
   function proj(v, cam, x, y, z = 0) {
     const dx = x - cam.x, dy = y - cam.y, fx = Math.cos(cam.h), fy = Math.sin(cam.h);
@@ -2362,8 +2456,37 @@ function makeKart(opts) {
   G.centerMsg = (k) => centerMsg(k).map((x) => x && x[0]);
   G.hurt = (k, kind) => hurt(k, kind);
   // a near kart is drawn face by face every frame: sharp at any size, turning smoothly, its paint catching the light
-  function drawKartLive(g, k, rel, s, lift) {
-    const M = kartModel(k.k), L = KLIGHT, ct = Math.cos(rel), st = Math.sin(rel), cphi = Math.cos(KF.phi), sphi = Math.sin(KF.phi), bump = REDUCE ? 0 : Math.sin(G.t * 31 + k.x) * 0.012 * Math.min(1, k.v / 18);
+  // a near kart (your own, and a rival right beside you), drawn face by face once per angle (128 round) and size on the
+  // ladder, and kept: two dozen faces with fresh gradients every frame were among the dearest things in a race on a slow
+  // phone. Sizes on the ladder, not every 4%: a rival passing you crosses three or four of them, where at 4% it was a new
+  // picture every frame — dearer than drawing it. The engine's shake moves the whole picture.
+  const KNEAR = new Map();
+  function kartNearPic(k, ai, L) {   // L: its size on the ladder, in the screen's own pixels (a step of resolution doesn't remake it)
+    const key = `${k.k}|${ai}|${L}`; let e = KNEAR.get(key);
+    if (e) return e;
+    const f = kartFaces(k, ai / 128 * TAU, L, 0, 0); let x0 = 1e9, y0 = 1e9, x1 = -1e9, y1 = -1e9;
+    for (const v of f.vis) for (const q of v.pts) { if (q[0] < x0) x0 = q[0]; if (q[0] > x1) x1 = q[0]; if (q[1] < y0) y0 = q[1]; if (q[1] > y1) y1 = q[1]; }
+    x0 = Math.floor(x0 - 2); y0 = Math.floor(y0 - 2); x1 = Math.ceil(x1 + 2); y1 = Math.ceil(y1 + 2);   // room for the faces' edge line
+    const c = document.createElement('canvas'); c.width = Math.max(1, x1 - x0); c.height = Math.max(1, y1 - y0);
+    const cg = c.getContext('2d'); cg.translate(-x0, -y0); paintFaces(cg, f.vis);
+    e = { c, x0, y0, at: f.at }; KNEAR.set(key, e); if (KNEAR.size > 240) KNEAR.delete(KNEAR.keys().next().value);
+    return e;
+  }
+  function drawKartNear(g, k, rel, s, lift, own) {
+    const ai = ((Math.round(rel / TAU * 128) % 128) + 128) % 128, L = Math.round(ladder(s) * DPR);
+    const wk = `${k.k}|${L}`;
+    if (G.state !== 'race' && !(G.knearW || (G.knearW = new Set())).has(wk)) { G.knearW.add(wk); for (let d = 1; d <= 14; d++) for (const a of [ai + d, ai - d]) G.warm.push(() => kartNearPic(k, ((a % 128) + 128) % 128, L)); }   // in the countdown: the angles a lap will want (±40°)
+    // at most one new picture a frame for a rival (your own always gets its own): one not made yet is drawn face by face this
+    // frame, as it always was, and gets its picture on a later one — so a frame never costs more than drawing them did
+    if (!own && !KNEAR.has(`${k.k}|${ai}|${L}`) && G.nearMade++ >= 1) { const f = kartFaces(k, rel, s, lift, REDUCE ? 0 : Math.sin(G.t * 31 + k.x) * 0.012 * Math.min(1, k.v / 18)); paintFaces(g, f.vis); return f.at; }
+    const e = kartNearPic(k, ai, L), kz = s / L, shake = REDUCE ? 0 : Math.sin(G.t * 31 + k.x) * 0.006 * Math.min(1, k.v / 18) * s, dy = -lift - shake;
+    g.drawImage(e.c, e.x0 * kz, e.y0 * kz + dy, e.c.width * kz, e.c.height * kz);
+    const sc = (p) => [p[0] * kz, p[1] * kz + dy];
+    return { seat: sc(e.at.seat), ex: e.at.ex.map(sc), rw: e.at.rw.map(sc) };
+  }
+  // the faces of a kart turned rel from the camera at s pixels a unit, far to near, and where its seat, exhausts and back wheels are
+  function kartFaces(k, rel, s, lift, bump) {
+    const M = kartModel(k.k), L = KLIGHT, ct = Math.cos(rel), st = Math.sin(rel), cphi = Math.cos(KF.phi), sphi = Math.sin(KF.phi);
     const P = (p) => { const xr = p[0] * ct - p[1] * st, yr = p[0] * st + p[1] * ct; return [yr * s, -(p[2] * cphi + xr * sphi) * s - lift + (p[2] > 0.3 ? bump * s : 0), xr * cphi - p[2] * sphi]; };
     const vis = [];
     for (const fc of M.faces) {
@@ -2373,6 +2496,11 @@ function makeKart(opts) {
       vis.push({ pts, dep: dep / pts.length - (fc.hub ? 0.01 * fc.hub : 0), fc, lum: 0.6 + 0.42 * Math.max(0, nx * L[0] + ny * L[1] + nz * L[2]), top, bot, nz });
     }
     vis.sort((a, b) => b.dep - a.dep);
+    const pt = (p) => { const q = P(p); return [q[0], q[1]]; };
+    return { vis, at: { seat: pt([-0.45, 0, 0.42]), ex: [pt([-1.42, 0.24, 0.56]), pt([-1.42, -0.24, 0.56])], rw: [pt([-0.85, 0.86, 0.02]), pt([-0.85, -0.86, 0.02])] } };
+  }
+  // its paint catching the light: a glossy gradient on the painted faces, a streak along the top
+  function paintFaces(g, vis) {
     const col = (rgb, m) => `rgb(${Math.min(255, rgb[0] * m) | 0},${Math.min(255, rgb[1] * m) | 0},${Math.min(255, rgb[2] * m) | 0})`;
     g.lineJoin = 'round';
     for (const v of vis) {
@@ -2386,20 +2514,61 @@ function makeKart(opts) {
         g.fillStyle = 'rgba(255,255,255,.32)'; g.beginPath(); g.moveTo(p1[0], p1[1]); g.lineTo(p2[0], p2[1]); g.lineTo(p3[0], p3[1]); g.lineTo(p4[0], p4[1]); g.closePath(); g.fill();
       }
     }
-    const pt = (p) => { const q = P(p); return [q[0], q[1]]; };
-    return { seat: pt([-0.45, 0, 0.42]), ex: [pt([-1.42, 0.24, 0.56]), pt([-1.42, -0.24, 0.56])], rw: [pt([-0.85, 0.86, 0.02]), pt([-0.85, -0.86, 0.02])] };
+  }
+  // each kind of tree a place has, drawn once at a fixed set of heights ~1.4× apart (in the screen's own pixels) with its
+  // shadow and, at the heights trees are seen through the air, with the air in front of it in tenths. A tree is drawn by
+  // shrinking the next height up a little (never by more than 1.4×, so it stays smooth); past the tallest it is drawn a
+  // little larger. Each height is made the first time it is wanted, and all of them in the countdown (G.warm): made one by
+  // one as trees grew, a new picture at every 12%, they were what made frames late in the first lap.
+  function treeLevel(kind, th, i) {
+    const key = kind + '|' + oid(th); let m = TMIP.get(key); if (!m) { m = new Array(TLV.length); TMIP.set(key, m); }
+    if (m[i]) return m[i];
+    const sp = sprite(kind), ar = sp.wu / sp.hu, fogC = fogSprite(kind, th.fog), hp = TLV[i];
+    const pic = (fq, sil) => {   // hp pixels tall: the shadow, then the tree (or only its shape in the air's colour)
+      const w = ar * hp, x0 = Math.floor(-w / 2 - 1), y0 = -hp - 1, c = document.createElement('canvas'); c.width = Math.ceil(w + 2); c.height = Math.ceil(hp + w * 0.09 + 2);
+      const cg = c.getContext('2d'); cg.translate(-x0, -y0);
+      if (!sil) { cg.fillStyle = 'rgba(25,40,30,.16)'; cg.beginPath(); cg.ellipse(w * 0.08, 0, w * 0.34, w * 0.09, 0, 0, TAU); cg.fill(); }
+      cg.drawImage(sil ? fogC : sp.c, -w / 2, -hp, w, hp);
+      if (fq > 0) { cg.globalAlpha = fq; cg.drawImage(fogC, -w / 2, -hp, w, hp); }
+      return { c, x0, y0 };
+    };
+    const row = []; for (let f = 0; f <= (hp <= TFOG ? 8 : 0); f++) row.push(pic(f / 10, false));
+    return (m[i] = { hp, row, sil: hp > TFOG ? pic(0, true) : null });
+  }
+  function drawTree(g, kind, X, Y, h, fa) {
+    const need = h * DPR; let i = 0; while (i < TLV.length - 1 && TLV[i] < need) i++;
+    const lv = treeLevel(kind, T.th, i), f = Math.round(fa * 10), e = lv.row[Math.min(f, lv.row.length - 1)], k = need / lv.hp / DPR;
+    g.drawImage(e.c, X + e.x0 * k, Y + e.y0 * k, e.c.width * k, e.c.height * k);
+    if (f > 0 && lv.sil) { g.globalAlpha = f / 10; g.drawImage(lv.sil.c, X + lv.sil.x0 * k, Y + lv.sil.y0 * k, lv.sil.c.width * k, lv.sil.c.height * k); g.globalAlpha = 1; }   // (seen through the air at a size only a big screen gets)
+  }
+  // pictures to make before they are wanted, a few each frame: on the start card and in the countdown most of them, so that
+  // nothing is made mid-race (see treeLevel, ladder)
+  function warmUp(ms) { const t0 = performance.now(); while (G.warm.length && performance.now() - t0 < ms) G.warm.shift()(); }
+  // a driver in the seat (the 3D CS or YY) at L pixels of the screen's own, turned yaw: made once and kept by hero3d.js
+  function driverPic(ch, yaw, face, L) { return H3.sprite(ch, { s: L / 112 * 1.06, yaw, a: 0, wa: 0, t: 0, face, seated: true, dpr: 1 }); }
+  // the soft shadow under a kart, darker under the middle: made once per size on the ladder, in the screen's own pixels
+  // (a radial gradient for every kart every frame was its own cost)
+  const KSHAD = new Map();
+  function kartShadow(L) {
+    let c = KSHAD.get(L);
+    if (!c) {
+      c = document.createElement('canvas'); c.width = Math.ceil(L * 3.2) + 2; c.height = Math.ceil(L) + 2;
+      const cg = c.getContext('2d'); cg.translate(c.width / 2, c.height / 2);
+      const sh = cg.createRadialGradient(0, 0, L * 0.2, 0, 0, L * 1.6); sh.addColorStop(0, 'rgba(20,20,30,.42)'); sh.addColorStop(1, 'rgba(20,20,30,0)');
+      cg.fillStyle = sh; cg.beginPath(); cg.ellipse(0, 0, L * 1.6, L * 0.5, 0, 0, TAU); cg.fill();
+      KSHAD.set(L, c);
+    }
+    return c;
   }
   function drawKartSprite(g, k, P, camH, fade = 1, own = false) {
     const s = P.s, rel = angDiff(camH, k.h + (k.flip > 0 ? (1 - k.flip) * TAU : 0) + (k.drift ? k.ddir * 0.32 : 0)), back = Math.cos(rel) > 0;
     const KFk = kartFrames(k.k), fi = ((Math.round(rel / TAU * KF.N) % KF.N) + KF.N) % KF.N, fr0 = KFk.frames[fi], sc = s / KF.S, lift = k.z * s;
     g.save(); g.translate(P.X, P.Y); g.globalAlpha = fade;
     if (k.rescue > 0) { g.globalAlpha = clamp(k.rescue / 1.3, 0, 1) * fade; g.translate(0, (1.3 - k.rescue) * s * 0.6); }
-    const sh = g.createRadialGradient(0, 0, s * 0.2, 0, 0, s * 1.6);   // a soft shadow, darker under the middle
-    sh.addColorStop(0, 'rgba(20,20,30,.42)'); sh.addColorStop(1, 'rgba(20,20,30,0)'); g.fillStyle = sh;
-    g.beginPath(); g.ellipse(0, 0, s * 1.6 * (1 - k.z * 0.12), s * 0.5 * (1 - k.z * 0.12), 0, 0, TAU); g.fill();
+    { const L = Math.round(ladder(s) * DPR), c = kartShadow(L), kz = s / L * (1 - k.z * 0.12), w = c.width * kz, h = c.height * kz; g.drawImage(c, -w / 2, -h / 2, w, h); }   // a soft shadow, smaller as it jumps
     const ox = -KF.W / 2 * sc, oy = -KFk.H0 * sc - lift;
     let fr;
-    if ((own && s > 10) || s > 26) fr = drawKartLive(g, k, rel, s, lift);   // your own kart, and any that comes right up beside you
+    if ((own && s > 10) || s > 26) fr = drawKartNear(g, k, rel, s, lift, own);   // your own kart, and any that comes right up beside you: one picture per angle and size on the ladder, kept
     else { g.drawImage(fr0.c, ox, oy, KF.W * sc, KF.H * sc); fr = { seat: fr0.seat.map((v2, i) => (i ? oy : ox) + v2 * sc), ex: fr0.ex.map((e) => [ox + e[0] * sc, oy + e[1] * sc]), rw: fr0.rw.map((e) => [ox + e[0] * sc, oy + e[1] * sc]) }; }
     const at = (q) => q;
     if ((k.boost > 0 || k.rainbow > 0) && back) {   // flames from the exhausts: a glow, then the flame
@@ -2411,13 +2580,12 @@ function makeKart(opts) {
     // the driver, in the seat, leaning into the turn
     const [sx, sy] = at(fr.seat), dh = s * 1.6, lean = REDUCE ? 0 : clamp(-(k.st || 0) * 0.2 - (k.drift ? k.ddir * 0.1 : 0), -0.3, 0.3) * (back ? 1 : -1);
     g.save(); g.translate(sx, sy); g.rotate(lean);
-    if (k.k === 'mm') { const mood = k.done && k.place === 1 ? 'happy' : k.slow > 0 || k.spin > 0 ? 'sad' : 'grump', w = s * 2.3, wb = sizeStep(w); g.drawImage(puffSprite(mood === 'happy' ? '#B9BEDB' : '#8E93B5', mood, wb, wb * 70 / 124), -w / 2, -w * 0.5, w, w * 70 / 124); }
+    if (k.k === 'mm') { const mood = k.done && k.place === 1 ? 'happy' : k.slow > 0 || k.spin > 0 ? 'sad' : 'grump', w = s * 2.3, wb = sizeStep(ladder(w)); g.drawImage(puffSprite(mood === 'happy' ? '#B9BEDB' : '#8E93B5', mood, wb, wb * 70 / 124), -w / 2, -w * 0.5, w, w * 70 / 124); }
     else if (!H3) { const face = back ? 'back' : 'normal', hb = sizeStep(dh); g.drawImage(rastImg(k.k + face, hb * 100 / 112, hb), -dh * 100 / 112 / 2, -dh * 0.92, dh * 100 / 112, dh); }   // no hero3d.js: the flat driver
     else {   // the 3D CS or YY, seated, turned the way the kart points as you see it (its back when it drives away from you)
       const face = k.spin > 0 || k.slow > 0 ? 'hurt' : k.boost > 0 || (k.done && k.place === 1) ? 'happy' : 'normal', step = Math.PI / 8;
-      const yaw = Math.round(wrapA(Math.PI - rel) / step) * step, hb = sizeStep(dh), hs = hb / 112 * 1.06, kx = dh / hb;
-      const spr = heroSprite(k.k, { s: hs, yaw, a: 0, wa: 0, t: 0, face, seated: true });
-      g.drawImage(spr, -HERO_U.ox * hs * kx, -HERO_U.oy * hs * kx + dh * 0.1, spr.width / DPR * kx, spr.height / DPR * kx);
+      const yaw = Math.round(wrapA(Math.PI - rel) / step) * step, L = Math.round(ladder(dh) * DPR), spr = driverPic(k.k, yaw, face, L), kx = dh / L;   // (made in the screen's own pixels at a size on the ladder)
+      g.drawImage(spr, -HERO_U.ox * L / 112 * 1.06 * kx, -HERO_U.oy * L / 112 * 1.06 * kx + dh * 0.1, spr.width * kx, spr.height * kx);
     }
     g.restore();
     if (k.shield > 0 || k.rainbow > 0) { g.strokeStyle = k.rainbow > 0 ? `hsla(${(G.t * 400) % 360},90%,70%,.95)` : 'rgba(160,220,255,.95)'; g.fillStyle = 'rgba(190,235,255,.18)'; g.lineWidth = Math.max(1.5, s * 0.08); g.beginPath(); g.ellipse(0, -s * 0.95 - lift, s * 1.6, s * 1.3, 0, 0, TAU); g.fill(); g.stroke(); }
@@ -2462,33 +2630,20 @@ function makeKart(opts) {
     const k = G.karts.find((x) => x.k === v.p), cam = k.cam, th = T.th;
     g.save(); if (v.rot) { const cx = v.x + v.w / 2, cy = v.y + v.h / 2; g.translate(cx, cy); g.rotate(Math.PI); g.translate(-cx, -cy); }
     g.beginPath(); g.rect(v.x, v.y, v.w, v.h); g.clip();
-    const horizon = v.y + v.hy * v.res;   // sky and the far scenery
-    {   // the sky: made once per view and colours (a 季节门 changes them), then copied — a gradient painted every frame cost a millisecond or two
-      const sh = Math.ceil(horizon - v.y + 2), sk = `${th.sky[0]}${th.sky[1]}${v.w}x${sh}@${DPR}`;
-      if (!v.skyC || v.skyK !== sk) {
-        const c = v.skyC || document.createElement('canvas'); c.width = Math.max(1, Math.round(v.w * DPR)); c.height = Math.max(1, Math.round(sh * DPR));
-        const cg = c.getContext('2d', { alpha: false }), sky = cg.createLinearGradient(0, 0, 0, c.height); sky.addColorStop(0, th.sky[0]); sky.addColorStop(0.62, mixHex(th.sky[0], th.sky[1], 0.55)); sky.addColorStop(1, th.sky[1]);
-        cg.fillStyle = sky; cg.fillRect(0, 0, c.width, c.height); v.skyC = c; v.skyK = sk;
+    const horizon = v.y + v.hy * v.res, below = v.h - (horizon - v.y), fov = 2 * Math.atan(v.bw / 2 / v.f);   // sky and the far scenery
+    const pano = skyPano(v);
+    if (pano) {   // the sky all the way round, made once: the part in front of you, copied in at whole pixels
+      const PW = pano.pw, x0 = v.x + v.w / 2 - ((((cam.h / TAU) * PW) % PW) + PW) % PW;
+      for (let x = x0 - PW; x < v.x + v.w; x += PW) if (x + PW > v.x) blit(g, pano.base, x, v.y);
+      if (pano.over) {   // at night the stars twinkle between the sky and the clouds
+        g.fillStyle = '#FFF6D8';
+        for (const st of T.stars) { const d = angDiff(cam.h, st.a); if (Math.abs(d) > pano.fov) continue; g.globalAlpha = 0.5 + 0.5 * Math.sin(G.t * 2 + st.a * 9); g.beginPath(); g.arc(v.x + v.w / 2 + d / pano.fov * v.w, v.y + st.h * (horizon - v.y) * 0.85, st.r, 0, TAU); g.fill(); }
+        g.globalAlpha = 1;
+        for (let x = x0 - PW; x < v.x + v.w; x += PW) if (x + PW > v.x) blit(g, pano.over, x, v.y);
       }
-      blit(g, v.skyC, v.x, v.y);
-    }
-    const fov = 2 * Math.atan(v.bw / 2 / v.f);
-    if (T.stars) {
-      g.fillStyle = '#FFF6D8';
-      for (const st of T.stars) { const d = angDiff(cam.h, st.a); if (Math.abs(d) > fov) continue; g.globalAlpha = 0.5 + 0.5 * Math.sin(G.t * 2 + st.a * 9); g.beginPath(); g.arc(v.x + v.w / 2 + d / fov * v.w, v.y + st.h * (horizon - v.y) * 0.85, st.r, 0, TAU); g.fill(); }
-      g.globalAlpha = 1; g.fillStyle = '#FFF4C8'; const md = angDiff(cam.h, 4.2); if (Math.abs(md) < fov) { g.beginPath(); g.arc(v.x + v.w / 2 + md / fov * v.w, v.y + (horizon - v.y) * 0.3, Math.max(10, v.w * 0.035), 0, TAU); g.fill(); }
-    } else {
-      const sd = angDiff(cam.h, 5.3); if (Math.abs(sd) < fov) { const sx = v.x + v.w / 2 + sd / fov * v.w, sy = v.y + (horizon - v.y) * 0.32, sr = Math.max(12, v.w * 0.04); const gl = g.createRadialGradient(sx, sy, sr * 0.5, sx, sy, sr * 3.5); gl.addColorStop(0, 'rgba(255,250,215,.8)'); gl.addColorStop(1, 'rgba(255,250,215,0)'); g.fillStyle = gl; g.fillRect(sx - sr * 3.5, sy - sr * 3.5, sr * 7, sr * 7); g.fillStyle = 'rgba(255,250,225,.95)'; g.beginPath(); g.arc(sx, sy, sr, 0, TAU); g.fill(); }
-    }
-    T.clouds.forEach((cl, i) => { const d = angDiff(cam.h, cl.a), cw = cl.w * v.w * 2.6; if (Math.abs(d) > fov + 0.3) return; const x = v.x + v.w / 2 + d / fov * v.w, y = v.y + cl.h * (horizon - v.y) * 0.8; g.globalAlpha = 0.97 - cl.h * 0.35; g.drawImage(cloudSprite(i), x - cw / 2, y - cw * 0.3, cw, cw * 120 / 256); g.globalAlpha = 1; });
-    const PWd = v.w * TAU / fov, fh = Math.min(v.h * 0.24, (horizon - v.y) * 0.9), ox = (((-cam.h / TAU) * PWd) % PWd + PWd) % PWd;
-    for (let x = v.x + ox - PWd; x < v.x + v.w; x += PWd) g.drawImage(T.far, x, horizon - fh, PWd, fh + 1);
-    drawGround(v, cam);   // the floor
-    g.imageSmoothingEnabled = true; g.drawImage(v.cv, v.x, v.y, v.w, v.h);
-    // the air: the far land and the far road fade into the sky's own colour
-    const below = v.h - (horizon - v.y), up = fh * 0.65, dn = below * 0.32, a0 = up / (up + dn), fog = g.createLinearGradient(0, horizon - up, 0, horizon + dn);
-    fog.addColorStop(0, th.fog + '0)'); fog.addColorStop(a0 * 0.7, th.fog + '.3)'); fog.addColorStop(a0, th.fog + '.9)'); fog.addColorStop(a0 + (1 - a0) * 0.3, th.fog + '.42)'); fog.addColorStop(1, th.fog + '0)');
-    g.fillStyle = fog; g.fillRect(v.x, horizon - up, v.w, up + dn);
+    } else liveSky(g, v, cam, horizon, fov);
+    drawGround(v, cam);   // the floor: only its own rows, copied from an opaque picture (nothing above the horizon to blend)
+    { const r0 = v.hy + 1; g.imageSmoothingEnabled = true; g.drawImage(v.cv, 0, r0, v.bw, v.bh - r0, v.x, v.y + r0 * v.ry, v.w, v.h - r0 * v.ry); }
     const list = [], margin = 80;   // everything standing in the world, far to near
     const add = (x, y, kind, o) => { const P = proj(v, cam, x, y); if (!P || P.fz > 75 || P.X < v.x - margin - P.s * 3 || P.X > v.x + v.w + margin + P.s * 3) return; list.push({ P, kind, o }); };
     for (const t of T.trees) add(t.x, t.y, 'tree', t);
@@ -2538,12 +2693,7 @@ function makeKart(opts) {
           g.strokeStyle = '#C2453A'; g.lineWidth = Math.max(1, R * 0.03); g.beginPath(); g.moveTo(hx, hy); g.lineTo(ex, ey); g.stroke(); }
         g.fillStyle = '#8A5A3A'; g.beginPath(); g.arc(hx, hy, Math.max(1.5, R * 0.07), 0, TAU); g.fill();
       }
-      else if (it.kind === 'tree') {
-        const sp = sprite(it.o.k), sz = it.o.s, w = sp.wu * s * sz, h = sp.hu * s * sz, fa = clamp((P.fz - 22) / 46, 0, 0.82);
-        g.fillStyle = 'rgba(25,40,30,.16)'; g.beginPath(); g.ellipse(P.X + w * 0.08, P.Y, w * 0.34, w * 0.09, 0, 0, TAU); g.fill();   // where it meets the ground
-        g.drawImage(sp.c, P.X - w / 2, P.Y - h, w, h);
-        if (fa > 0.03) { g.globalAlpha = fa; g.drawImage(fogSprite(it.o.k, th.fog), P.X - w / 2, P.Y - h, w, h); g.globalAlpha = 1; }   // further off, more of the air in front of it
-      }
+      else if (it.kind === 'tree') drawTree(g, it.o.k, P.X, P.Y, sprite(it.o.k).hu * s * it.o.s, clamp((P.fz - 22) / 46, 0, 0.82));   // its shadow, the tree and (further off) more of the air in front of it: one picture (treeLevel)
       else if (it.kind === 'sign') { const sp = sprite(it.o.dir > 0 ? 'signR' : 'signL'), w = sp.wu * s, h = sp.hu * s; g.drawImage(sp.c, P.X - w / 2, P.Y - h, w, h); }
       else if (it.kind === 'box') { const bob = REDUCE ? 0 : Math.sin(G.t * 3 + it.o.x) * 0.25; g.fillStyle = 'rgba(20,20,30,.22)'; g.beginPath(); g.ellipse(P.X, P.Y, s * 0.8, s * 0.2, 0, 0, TAU); g.fill(); drawGiftCube(g, P.X, P.Y - s * (0.45 + bob), s * 1.3, REDUCE ? 0.5 : G.t * 1.6 + it.o.x); }
       else if (it.kind === 'heart') { const turn = REDUCE ? 1 : Math.abs(Math.cos(G.t * 3 + it.o.x)), w = heartSp.wu * s * Math.max(0.15, turn), h = heartSp.hu * s; g.fillStyle = 'rgba(20,20,30,.18)'; g.beginPath(); g.ellipse(P.X, P.Y, s * 0.45, s * 0.12, 0, 0, TAU); g.fill(); g.drawImage(heartSp.c, P.X - w / 2, P.Y - h - s * 0.45, w, h); }
@@ -2587,7 +2737,7 @@ function makeKart(opts) {
         const hgt = s * 1.4, hop = REDUCE ? 0 : Math.abs(Math.sin(G.t * (G.state === 'count' || G.t < 4 ? 7 : 3.5) + it.n)) * s * 0.35;
         g.fillStyle = 'rgba(20,20,30,.2)'; g.beginPath(); g.ellipse(P.X, P.Y, hgt * 0.32, hgt * 0.1, 0, 0, TAU); g.fill();
         if (!H3) { g.drawImage(rastImg('pet_' + it.id, hgt, hgt), P.X - hgt / 2, P.Y - hgt - hop, hgt, hgt); continue; }
-        const ps = petSprite(it.id, 0, hgt), hb = sizeStep(hgt), k2 = hgt / hb; g.drawImage(ps, P.X - PET_U.ox * hb / 100 * k2, P.Y - hop - PET_U.oy * hb / 100 * k2, ps.width / DPR * k2, ps.height / DPR * k2);   // cheering, in 3D
+        const L = Math.round(ladder(hgt) * DPR), ps = H3.petSprite(it.id, 0, L, 1), hb = sizeStep(L), k2 = hgt / hb; g.drawImage(ps, P.X - PET_U.ox * hb / 100 * k2, P.Y - hop - PET_U.oy * hb / 100 * k2, ps.width * k2, ps.height * k2);   // cheering, in 3D
         if (!REDUCE && Math.sin(G.t * 1.3 + it.n * 2) > 0.7) drawEmo(g, '💗', P.X + hgt * 0.3, P.Y - hgt * 1.15 - hop, hgt * 0.32);
       }
       else if (it.kind === 'ghost') {   // see-through, with a name over it
@@ -2602,19 +2752,19 @@ function makeKart(opts) {
           col.forEach((c2, i) => gr.addColorStop(i / (col.length - 1), c2));
           g.globalAlpha = 0.16 + (REDUCE ? 0 : 0.08 * Math.sin(G.t * 4)); g.fillStyle = gr; g.beginPath(); g.moveTo(a1[0], a1[1] + h1); g.lineTo(a2[0], a2[1] + h2); g.lineTo(B.X, B.Y); g.lineTo(A.X, A.Y); g.closePath(); g.fill(); g.globalAlpha = 1;
           g.fillStyle = gr; g.beginPath(); g.moveTo(a1[0], a1[1]); g.lineTo(a2[0], a2[1]); g.lineTo(a2[0], a2[1] + h2); g.lineTo(a1[0], a1[1] + h1); g.closePath(); g.fill();
-          const fs = Math.round((h1 + h2) / 2 * 0.55 / 2) * 2; if (fs > 7) textC(g, label, (a1[0] + a2[0]) / 2, (a1[1] + a2[1]) / 2 + (h1 + h2) / 4, fs, '#FFFFFF', { lw: Math.max(2, Math.round(fs * 0.14)), stroke: 'rgba(40,20,60,.65)' });
+          const fs = Math.round((h1 + h2) / 2 * 0.55 / 2) * 2; if (fs > 7) textC(g, label, (a1[0] + a2[0]) / 2, (a1[1] + a2[1]) / 2 + (h1 + h2) / 4, fs, '#FFFFFF', { lw: Math.max(2, Math.round(fs * 0.14)), stroke: 'rgba(40,20,60,.65)', fit: 1 });
         };
         if (trip.state === 0) { arch(it.L, it.M, `${trip.opts[0].icon} ${trip.opts[0].name}`, PORTAL[trip.opts[0].id]); arch(it.M, it.R, `${trip.opts[1].icon} ${trip.opts[1].name}`, PORTAL[trip.opts[1].id]); }
         else arch(it.L, it.R, '🏠 回家', ['#FFD0DF', '#FF8FB8', '#FFE0B0']);
       }
-      else if (it.kind === 'cloud') { const w = s * 2.6, top = P.Y - s * 4.4; if (it.o.rain) { g.strokeStyle = 'rgba(120,180,255,.85)'; g.lineWidth = Math.max(1, s * 0.06); for (let i = 0; i < 7; i++) { const rx = P.X + (i - 3) * s * 0.3, ry = top + s * 0.6 + ((G.t * 6 + i * 0.37) % 1) * s * 2.6; g.beginPath(); g.moveTo(rx, ry); g.lineTo(rx - s * 0.08, ry + s * 0.35); g.stroke(); } } const wb = sizeStep(w); g.drawImage(puffSprite('#A3A8C9', 'grump', wb, wb * 70 / 124), P.X - w / 2, top, w, w * 70 / 124); }   // 小雨云: the lit puff
+      else if (it.kind === 'cloud') { const w = s * 2.6, top = P.Y - s * 4.4; if (it.o.rain) { g.strokeStyle = 'rgba(120,180,255,.85)'; g.lineWidth = Math.max(1, s * 0.06); for (let i = 0; i < 7; i++) { const rx = P.X + (i - 3) * s * 0.3, ry = top + s * 0.6 + ((G.t * 6 + i * 0.37) % 1) * s * 2.6; g.beginPath(); g.moveTo(rx, ry); g.lineTo(rx - s * 0.08, ry + s * 0.35); g.stroke(); } } const wb = sizeStep(ladder(w)); g.drawImage(puffSprite('#A3A8C9', 'grump', wb, wb * 70 / 124), P.X - w / 2, top, w, w * 70 / 124); }   // 小雨云: the lit puff
       else if (it.kind === 'gate') {   // the start arch: two striped posts and a banner
         const { P1, P2 } = it, Hh = 4.8;
         for (const Q of [P1, P2]) { const pw = 0.5 * Q.s; g.fillStyle = 'rgba(20,20,30,.22)'; g.beginPath(); g.ellipse(Q.X, Q.Y, pw * 1.2, pw * 0.35, 0, 0, TAU); g.fill(); for (let kk = 0; kk < 6; kk++) { g.fillStyle = kk % 2 ? '#FF6FA0' : '#FFFFFF'; g.fillRect(Q.X - pw / 2, Q.Y - Hh * Q.s * (kk + 1) / 6, pw, Hh * Q.s / 6 + 1); } }
         const a1 = [P1.X, P1.Y - Hh * P1.s], a2 = [P2.X, P2.Y - Hh * P2.s], h1 = 1.4 * P1.s, h2 = 1.4 * P2.s;
         g.fillStyle = '#E8508F'; g.beginPath(); g.moveTo(a1[0], a1[1]); g.lineTo(a2[0], a2[1]); g.lineTo(a2[0], a2[1] + h2); g.lineTo(a1[0], a1[1] + h1); g.closePath(); g.fill();
         g.fillStyle = 'rgba(255,255,255,.25)'; g.beginPath(); g.moveTo(a1[0], a1[1]); g.lineTo(a2[0], a2[1]); g.lineTo(a2[0], a2[1] + h2 * 0.25); g.lineTo(a1[0], a1[1] + h1 * 0.25); g.closePath(); g.fill();
-        const fs = Math.round((h1 + h2) / 2 * 0.62 / 2) * 2; if (fs > 7) textC(g, '一起回家', (a1[0] + a2[0]) / 2, (a1[1] + a2[1]) / 2 + (h1 + h2) / 4, fs, '#FFFFFF', { lw: 0 });
+        const fs = Math.round((h1 + h2) / 2 * 0.62 / 2) * 2; if (fs > 7) textC(g, '一起回家', (a1[0] + a2[0]) / 2, (a1[1] + a2[1]) / 2 + (h1 + h2) / 4, fs, '#FFFFFF', { lw: 0, fit: 1 });
         {   // the starting lights hang under the banner: red one by one as the count goes, all green to go
           const hm = (h1 + h2) / 2, bw2 = hm * 2.1, bh2 = hm * 0.78, cx = (a1[0] + a2[0]) / 2, cy = (a1[1] + a2[1]) / 2 + hm * 1.35;
           if (hm > 6 && (G.state === 'count' || (G.state === 'race' && G.t < 3))) {
@@ -2652,13 +2802,13 @@ function makeKart(opts) {
       for (let i = 0; i < 14; i++) { const y = v.y + v.h * (0.2 + ((i * 0.618) % 1) * 0.6), ph = ((G.t * 1.6 + i * 0.37) % 1), x = v.x + (wd > 0 ? ph : 1 - ph) * v.w, l = v.w * 0.08; g.beginPath(); g.moveTo(x, y); g.lineTo(x - wd * l, y + 2); g.stroke(); }
       g.fillStyle = 'rgba(255,236,160,.8)'; for (let i = 0; i < 10; i++) { const ph = ((G.t * 1.1 + i * 0.29) % 1), x = v.x + (wd > 0 ? ph : 1 - ph) * v.w, y = v.y + v.h * (0.45 + 0.4 * ((i * 0.37) % 1)) + Math.sin(G.t * 6 + i) * 6; g.fillRect(x, y, 3, 1.5); }
     }
-    { const r0 = Math.max(v.w, v.h), vg = g.createRadialGradient(v.x + v.w / 2, v.y + v.h * 0.6, r0 * 0.3, v.x + v.w / 2, v.y + v.h * 0.6, r0 * 0.85);   // a soft vignette, like a camera's
+    if (preview) { const r0 = Math.max(v.w, v.h), vg = g.createRadialGradient(v.x + v.w / 2, v.y + v.h * 0.6, r0 * 0.3, v.x + v.w / 2, v.y + v.h * 0.6, r0 * 0.85);   // a soft vignette, like a camera's (in a race it is the #vig layer: kartVig)
       vg.addColorStop(0, th.night ? 'rgba(10,8,30,0)' : 'rgba(30,35,60,0)'); vg.addColorStop(1, th.night ? 'rgba(10,8,30,.45)' : 'rgba(30,35,60,.2)'); g.fillStyle = vg;
       g.beginPath(); g.rect(v.x, v.y, v.w, v.h); g.arc(v.x + v.w / 2, v.y + v.h * 0.6, r0 * 0.3, 0, TAU, true); g.fill('evenodd'); }   // (its clear middle left out: 60% fewer pixels a frame)
     if (G.rwFx > 0) { g.fillStyle = `rgba(120,140,255,${G.rwFx * 0.45})`; g.fillRect(v.x, v.y, v.w, v.h); g.fillStyle = `rgba(255,255,255,${G.rwFx * 0.22})`; for (let y = v.y; y < v.y + v.h; y += 6) g.fillRect(v.x, y, v.w, 1.5); }   // ⏪
     if (G.worldFx > 0) { g.fillStyle = `rgba(255,255,255,${Math.min(1, G.worldFx / 0.7) * (REDUCE ? 0.45 : 0.85)})`; g.fillRect(v.x, v.y, v.w, v.h); }   // through a gate: a flash of light, and another place
     for (const c of G.confetti) if (c.p === v.p) { g.fillStyle = c.c; g.save(); g.translate(v.x + c.x * v.w, v.y + c.y * v.h); g.rotate(c.w); g.fillRect(-4, -2, 8, 4); g.restore(); }
-    if (!preview) {   // the words go on their own layer at full sharpness, turned and clipped with the view
+    if (G.hudNow) {   // the words go on their own layer at full sharpness, turned and clipped with the view (when they changed: hudDue)
       const hg = hctx; hg.save(); hg.setTransform(DPRH, 0, 0, DPRH, 0, 0);
       if (v.rot) { const cx = v.x + v.w / 2, cy = v.y + v.h / 2; hg.translate(cx, cy); hg.rotate(Math.PI); hg.translate(-cx, -cy); }
       hg.beginPath(); hg.rect(v.x, v.y, v.w, v.h); hg.clip(); hudView(hg, v, k); hg.restore();
@@ -2714,9 +2864,35 @@ function makeKart(opts) {
     if (sub) { g.globalAlpha = sub[3] ?? 1; bigText(g, sub[0], mid, by + big * (main ? 0.14 : 0.04), Math.max(13, big * sub[1]), sub[2]); g.globalAlpha = 1; }
     if (k.hurtT > 0) { const a = k.hurtT * 0.9, vg = g.createRadialGradient(mid, v.y + v.h / 2, Math.min(v.w, v.h) * 0.3, mid, v.y + v.h / 2, Math.max(v.w, v.h) * 0.75); vg.addColorStop(0, 'rgba(255,60,90,0)'); vg.addColorStop(1, `rgba(255,60,90,${a})`); g.fillStyle = vg; g.fillRect(v.x, v.y, v.w, v.h); }
   }
+  // the words layer is drawn again only when something on it changes, and at least 15 times a second for the clock and the
+  // little map: clearing and redrawing a full-sharpness layer every frame (and handing all of it to the screen again) cost a
+  // slow phone a good part of its frame for words that mostly stand still
+  function hudDue() {
+    let key = `${UI.cvh.width}x${UI.cvh.height}|${G.state}|${G.trip ? G.trip.state : ''}`;
+    for (const v of G.views) {
+      const k = G.karts.find((x) => x.k === v.p), [m, s] = centerMsg(k), pop = G.t - (k.plT ?? -9) < 0.36;
+      key += `|${k.item || ''}${k.roll > 0 ? Math.floor(G.t * 12) : ''}|${k.coins}|${k.lap}${k.owe ? '-' : ''}${k.done ? '!' : ''}|${k.place}${pop ? G.t : ''}|${k.hurtT > 0 ? G.t : ''}|${m ? m[0] : ''}|${s ? s[0] + (s[3] ?? 1).toFixed(2) : ''}`;
+    }
+    const now = performance.now();
+    if (key === G.hudK && now - (G.hudAt || 0) < 66) return false;
+    G.hudK = key; G.hudAt = now; return true;
+  }
+  // the soft vignette, like a camera's, one per view: a layer over the world and under the words (#vig), laid on by the GPU.
+  // Painted into the canvas it was a radial gradient over most of the screen every frame.
+  function kartVig() {
+    const night = !!T.th.night, key = 'k' + (night ? 'n' : 'd') + G.views.map((v) => `${v.x},${v.y},${v.w},${v.h},${v.rot ? 1 : 0}`).join(';');
+    if (UI.vig.dataset.k === key) return;
+    UI.vig.dataset.k = key; UI.vig.style.opacity = '1';
+    const c0 = night ? 'rgba(10,8,30,0)' : 'rgba(30,35,60,0)', c1 = night ? 'rgba(10,8,30,.45)' : 'rgba(30,35,60,.2)';
+    UI.vig.style.background = G.views.map((v) => { const r0 = Math.max(v.w, v.h), cy = v.rot ? v.h * 0.4 : v.h * 0.6; return `radial-gradient(circle at ${v.w / 2}px ${cy}px, ${c0} ${(r0 * 0.3).toFixed(1)}px, ${c1} ${(r0 * 0.85).toFixed(1)}px) ${v.x}px ${v.y}px / ${v.w}px ${v.h}px no-repeat`; }).join(', ');
+  }
   G.render = (g, w = W, h = H) => {
-    g.fillStyle = '#1E1A36'; g.fillRect(0, 0, w, h);
-    if (!preview) { hctx.setTransform(1, 0, 0, 1, 0, 0); hctx.clearRect(0, 0, UI.cvh.width, UI.cvh.height); }
+    if (G.views.length > 1 || preview) { g.fillStyle = '#1E1A36'; g.fillRect(0, 0, w, h); }   // one view covers the whole screen: nothing under it to clear
+    if (!preview) kartVig();
+    G.nearMade = 0;
+    if (G.warm.length && G.state !== 'race') warmUp(6);   // (in the race, anything not made yet is made when it is first wanted)
+    G.hudNow = !preview && hudDue();
+    if (G.hudNow) { hctx.setTransform(1, 0, 0, 1, 0, 0); hctx.clearRect(0, 0, UI.cvh.width, UI.cvh.height); }
     for (const v of G.views) drawView(g, v);
     if (G.twd) { const me = G.karts.find((q) => q.human); G.twd.style.transform = `rotate(${Math.round(me.st * 80)}deg)`; }
   };

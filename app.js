@@ -40,7 +40,10 @@ const App = (() => {
     sub: '很快就好，等一下再来看看吧',
   };
 
-  const APP_VERSION = 'v2026.11.29-99';  // bump on each deploy — shown in ⚙️设置 + console
+  const APP_VERSION = 'v2026.11.29-100';  // bump on each deploy — shown in ⚙️设置 + console
+  const APP_BUILT = '2026-11-29 12:01';   // when this version went live, Singapore time — bump WITH APP_VERSION (设置 shows it)
+  // which version this is, as people say it: 'v-100', and when it went live: '11月29日 10:30'
+  const appVer = () => { const n = (APP_VERSION.match(/-(\d+)$/) || [])[1], m = /^\d{4}-(\d\d)-(\d\d) (\d\d:\d\d)/.exec(APP_BUILT); return { n: n ? 'v-' + n : APP_VERSION, when: m ? `${+m[1]}月${+m[2]}日 ${m[3]}` : '' }; };
 
   /* ── Theme (light / dark / follow device) ──
      Device-local preference in localStorage — deliberately NOT synced to SN,
@@ -315,10 +318,18 @@ const App = (() => {
   // Called once the session is up (both login paths + a resumed session).
   function flushWeather() {
     if (!S.usingSN) return;
+    noteUpdate();
     try { Live.sync(); } catch (e) {}   // a show that started before login can go live now
     if (_wxPending) publishWeather(_wxPending);
     else refreshWeather().catch(() => {});   // warm cache → publishes, no refetch
     try { renderPartnerWeather(); } catch (e) {}
+  }
+
+  // After an update reaches this phone, say so once: 「已更新到 v-100 · 11月29日 10:30」. A phone opening the app for
+  // the first time only remembers the version, quietly. Per phone, like the 小窝's NEW badges.
+  function noteUpdate() {
+    let seen = null; try { seen = localStorage.getItem('app_seen_ver'); localStorage.setItem('app_seen_ver', APP_VERSION); } catch (e) { return; }
+    if (seen && seen !== APP_VERSION) setTimeout(() => { const v = appVer(); showToast(`已更新到 ${v.n}${v.when ? ' · ' + v.when : ''}`); }, 1500);
   }
 
   function partnerWeather() {
@@ -9815,7 +9826,13 @@ html[data-theme="dark"] .bdf-warn{background:#33240F;color:#F3C27A}
     _lastDay = todayStr();
     console.log('%c恋爱积分簿 ' + APP_VERSION, 'color:#5B9BD5;font-weight:bold');
     const vTag = document.getElementById('app-version-tag');
-    if (vTag) vTag.textContent = '版本 ' + APP_VERSION;
+    if (vTag) {   // which version this phone runs and when it went live, readable at a glance (the full name under it)
+      vTag.textContent = '';
+      const a = document.createElement('div'), b = document.createElement('div');
+      const v = appVer(); a.textContent = `版本 ${v.n}${v.when ? ` · ${v.when} 更新` : ''}`; b.textContent = APP_VERSION;
+      a.style.cssText = 'font-size:13px;font-weight:700;color:var(--sub-ink, var(--sub))'; b.style.cssText = 'font-size:11px;margin-top:2px;color:var(--sub-ink, var(--sub))';
+      vTag.style.opacity = '1'; vTag.append(a, b);
+    }
     const savedKey = localStorage.getItem('sn_api_key');
 
     if (MAINTENANCE.on && !_maintBypass) {
@@ -10388,6 +10405,7 @@ html[data-theme="dark"] .bdf-warn{background:#33240F;color:#F3C27A}
     _coordsTest: () => guessCoords(),
     _wxModeTest: () => wxMode(),
     _flushWeatherTest: () => flushWeather(),
+    _noteUpdateTest: () => noteUpdate(),   // (tools/version-test.js: the 「已更新到」 note without signing in)
     // host lets a test point snFetch at a mockable origin — demo mode leaves
     // snInstance as 'localhost (Demo)', which makes an unparseable URL, so
     // fetch throws before the request is ever interceptable.

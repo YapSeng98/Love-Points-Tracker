@@ -12,6 +12,17 @@ message. They are written to explain the reasoning, not just the diff.
 
 ---
 
+## 2026-11-29 — 卡丁车 smooth on slow phones, and which version you have
+
+卡丁车 runs smoothly on a slow phone now: on the slow-phone test it went from 24–34 frames a second to 57–60 on every
+track, held sideways or upright. Nothing about how it looks changed. The sky all the way round is drawn once and turned
+as you turn, trees, karts, drivers and pets are drawn once at a handful of sizes and reused, the words and numbers are
+only redrawn when they change, and the pictures a race needs are made during the countdown instead of in the middle of
+the race. A phone that still can't keep up draws the world a little softer, never the words.
+
+设置 now says which version your phone has and when it went live — 「版本 v-100 · 11月29日 10:30 更新」 — and the first
+time you open the app after an update it says 「已更新到 v-100 · …」 once.
+
 ## 2026-11-29 (late) — the same 3D CS and YY in every game
 
 CS and YY are 3D in all three games now. In 一起回家 they turn to face where they walk,
