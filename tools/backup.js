@@ -44,6 +44,7 @@ const TABLES = [
   'matches', 'profiles', 'config', 'categories', 'rewards', 'punishments',
   'shop', 'monthly', 'entries', 'letters', 'photos', 'bag', 'anniv_notes', 'surprises',
   'game_saves',   // 我们的家: the garden, the album, where each of you stood
+  'songs',        // 我们的家 🔊: your own songs (the files themselves are pulled in below, like the photos)
 ];
 
 function serviceKey() {
@@ -83,9 +84,9 @@ async function table(name, key) {
   }
 }
 
-async function signedUrls(paths, key) {
+async function signedUrls(paths, key, bucket = BUCKET) {
   if (!paths.length) return {};
-  const res = await fetch(`${SB_URL}/storage/v1/object/sign/${BUCKET}`, {
+  const res = await fetch(`${SB_URL}/storage/v1/object/sign/${bucket}`, {
     method: 'POST',
     headers: { apikey: key, Authorization: `Bearer ${key}`, 'Content-Type': 'application/json' },
     body: JSON.stringify({ expiresIn: 1800, paths }),
@@ -101,7 +102,8 @@ async function run() {
   console.log('  pulling every table…');
   const data = {};
   for (const t of TABLES) {
-    data[t] = await table(t, key);
+    // (songs came later, 2026-11-30: a backup must not stop before the table exists)
+    try { data[t] = await table(t, key); } catch (e) { if (t !== 'songs') throw e; data[t] = []; }
     process.stdout.write(`\r    ${t}: ${data[t].length}          `);
   }
   console.log('\r' + ' '.repeat(40));
@@ -130,6 +132,22 @@ async function run() {
     if (ok < data.photos.length) {
       console.warn('  ⚠️  some photos did not download — this snapshot is incomplete.');
     }
+  }
+
+  // your own songs, the same way: the bytes, not a link that expires
+  if (data.songs && data.songs.length) {
+    console.log(`  downloading ${data.songs.length} songs…`);
+    const urls = await signedUrls(data.songs.map((s) => s.path).filter(Boolean), key, 'songs');
+    let ok = 0;
+    for (const s of data.songs) {
+      try {
+        const u = urls[s.path]; if (!u) throw new Error('no signed url');
+        const r = await fetch(u.startsWith('http') ? u : `${SB_URL}/storage/v1${u}`);
+        if (!r.ok) throw new Error('HTTP ' + r.status);
+        s.fileBase64 = `data:${r.headers.get('content-type') || 'audio/mpeg'};base64,${Buffer.from(await r.arrayBuffer()).toString('base64')}`; ok++;
+      } catch (e) { s.fileBase64 = ''; console.warn(`    ⚠️  song ${s.id} failed: ${e.message}`); }
+    }
+    console.log(`  ${ok}/${data.songs.length} song files embedded`);
   }
 
   const snap = {

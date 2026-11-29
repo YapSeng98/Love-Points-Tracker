@@ -14,6 +14,7 @@
 // walks leading, walking round the furniture instead of through it, and the house's own life (birds by day,
 // fireflies at night, butterflies in spring, a clock that keeps the phone's time, none of it under reduced motion). §14 is the
 // night sky: stars that twinkle, the real moon, 流星 worked out the same on both phones, the real meteor showers, a wish.
+// §15 is 🔊 小音箱 · 💻 小电脑 · 🎹 小钢琴: the songs, where you stand, the music box, the computer's screen, the keys.
 // Two phones are tools/home-live-test.js. BROWSER=webkit runs it all in WebKit (the iPhone's engine).
 
 const { chromium, webkit } = require(process.env.PLAYWRIGHT_CORE || '/Users/ycs/.npm/_npx/e41f203b7505f1fb/node_modules/playwright-core');
@@ -706,8 +707,8 @@ const go = async (p, where) => { await sheet(p, 'garden'); await p.click(`.hm-sh
     ok(await btn(), 'next to her: 💞 互动 is there');
     // the menu: four things, big enough for a thumb, closed again by its own button
     await p.click('[data-r="hug"]'); await sleep(200);
-    const menu = await p.evaluate(() => { const m = document.querySelector('.hm-acts'); return { open: !m.hidden, n: m.querySelectorAll('.hm-actb').length, words: [...m.querySelectorAll('.hm-actb span')].map(e => e.textContent).join(' '), small: [...m.querySelectorAll('.hm-actb')].filter(b => b.getBoundingClientRect().height < 40).length, exp: document.querySelector('[data-r="hug"]').getAttribute('aria-expanded') }; });
-    ok(menu.open && menu.n === 4 && menu.words === '抱抱 亲亲 击掌 牵手' && !menu.small && menu.exp === 'true', `💞 opens 「${menu.words}」, each ≥ 40px tall`);
+    const menu = await p.evaluate(() => { const m = document.querySelector('.hm-acts'); return { open: !m.hidden, n: m.querySelectorAll('.hm-actb:not([hidden])').length, words: [...m.querySelectorAll('.hm-actb:not([hidden]) span')].map(e => e.textContent).join(' '), small: [...m.querySelectorAll('.hm-actb:not([hidden])')].filter(b => b.getBoundingClientRect().height < 40).length, exp: document.querySelector('[data-r="hug"]').getAttribute('aria-expanded') }; });
+    ok(menu.open && menu.n === 4 && menu.words === '抱抱 亲亲 击掌 牵手' && !menu.small && menu.exp === 'true', `💞 opens 「${menu.words}」, each ≥ 40px tall (跳舞 only while a song plays, §15)`);
     await p.click('[data-r="hug"]'); await sleep(150);
     ok(await p.evaluate(() => document.querySelector('.hm-acts').hidden), '…and its own button closes it again');
     // 抱抱: CS walks up to her, they face each other and lean in, hearts
@@ -834,8 +835,8 @@ const go = async (p, where) => { await sheet(p, 'garden'); await p.click(`.hm-sh
       const cls = [...new Set(ks.flatMap((k) => (D[k].art.match(/class="([^"]+)"/g) || []).map((c) => c.slice(7, -1))))];
       return { n: ks.length, by: ['garden', 'room', 'wall'].map((c) => ks.filter((k) => D[k].cat === c).length), bad: ks.filter((k) => !D[k].art || !(D[k].price > 0) || !D[k].w || !D[k].max || !D[k].e), cls,
         copies: [T.dzDef('hm_d_bush_3') && T.dzDef('hm_d_bush_3').n, T.dzDef('hm_d_bush_4'), T.dzDef('hm_d_piano_2'), T.dzDef('hm_x'), T.dzDef('hm_rabbit~2') && T.dzDef('hm_rabbit~2').n] }; });
-    ok(cat.n === 35 && cat.by.join() === '14,13,8' && !cat.bad.length, `35 pieces: ${cat.by.join(' / ')} for the garden, the rooms and the walls, each with a drawing, a price and a size${cat.bad.length ? ' — missing: ' + cat.bad : ''}`);
-    ok(cat.cls.every((c) => /^hm-dz-|^hm-bulbglass$/.test(c)), `their drawings' classes are their own (${cat.cls.join(' ')}) — the pinwheel's first one was the pet's .hm-pin`);
+    ok(cat.n === 37 && cat.by.join() === '14,15,8' && !cat.bad.length, `37 pieces (the 35 and the 小音箱 / 小电脑): ${cat.by.join(' / ')} for the garden, the rooms and the walls, each with a drawing, a price and a size${cat.bad.length ? ' — missing: ' + cat.bad : ''}`);
+    ok(cat.cls.every((c) => /^hm-dz-|^hm-av-|^hm-bulbglass$/.test(c)), `their drawings' classes are their own (${cat.cls.join(' ')}) — the pinwheel's first one was the pet's .hm-pin`);
     ok(cat.copies[0] === '圆圆灌木 3' && cat.copies[1] === null && cat.copies[2] === null && cat.copies[3] === null && cat.copies[4] === '小兔子灯', `copies have their own ids, up to each piece's limit (${JSON.stringify(cat.copies)})`);
     // the shop
     await sheet(p, 'shop');
@@ -848,8 +849,8 @@ const go = async (p, where) => { await sheet(p, 'garden'); await p.click(`.hm-sh
     const hr = await p.evaluate(() => ({ cards: document.querySelectorAll('.hm-sheet .hm-dz-it').length, piano: !!document.querySelector('.hm-sheet [data-buy="hm_d_piano"]'), bush: !!document.querySelector('.hm-sheet [data-buy="hm_d_bush"]'), how: document.querySelector('.hm-sheet .hm-how').textContent }));
     await p.click('.hm-sheet [data-house-tab="wall"]'); await sleep(150);
     const hw = await p.evaluate(() => document.querySelectorAll('.hm-sheet .hm-dz-it').length);
-    ok(hs.tabs.join('|') === '房子|屋里 13|墙上 8' && hs.on === 'lv' && hs.lvs === 3 && hs.arr, `🏠 房子 has 房子 / 屋里 / 墙上, opening on the house itself (${hs.tabs.join(' ')})`);
-    ok(hr.cards === 13 && hr.piano && !hr.bush && hw === 8 && /🎁 小店/.test(hr.how), `屋里 sells the 13 room pieces and 墙上 the 8 wall pieces — no garden piece, and it says where those are (${hr.cards} / ${hw})`);
+    ok(hs.tabs.join('|') === '房子|屋里 15|墙上 8' && hs.on === 'lv' && hs.lvs === 3 && hs.arr, `🏠 房子 has 房子 / 屋里 / 墙上, opening on the house itself (${hs.tabs.join(' ')})`);
+    ok(hr.cards === 15 && hr.piano && !hr.bush && hw === 8 && /🎁 小店/.test(hr.how), `屋里 sells the 15 room pieces and 墙上 the 8 wall pieces — no garden piece, and it says where those are (${hr.cards} / ${hw})`);
     const shopHasRoom = await p.evaluate(async () => { document.querySelector('[data-sheet="shop"]').click(); await new Promise((r) => setTimeout(r, 150)); return !!document.querySelector('.hm-sheet [data-buy="hm_d_piano"], .hm-sheet [data-buy="hm_d_picture"]'); });
     ok(!shopHasRoom, 'and the 小店 sells no room or wall piece');
     const c0 = await p.evaluate(() => App.coinsTest ? App.coinsTest() : null);
@@ -1105,6 +1106,115 @@ const go = async (p, where) => { await sheet(p, 'garden'); await p.click(`.hm-sh
       return { ...HomeGame.test.sky(), r0: r0 && [r0.left, r0.top], r1: r1 && [r1.left, r1.top], sky: [sky.left, sky.top, sky.right, sky.bottom], over: document.documentElement.scrollWidth - innerWidth }; });
     const inSky = d.r0 && d.r1 && [d.r0, d.r1].every(([x, y]) => x >= d.sky[0] - 2 && x <= d.sky[2] + 2 && y >= d.sky[1] - 2 && y <= d.sky[3] + 2);
     ok(d.moon && d.stars === 30 && inSky && d.over <= 0, `${w}×${h} ${theme}: the moon and the stars, and a 流星 from the far side stays in the sky from start to end (${JSON.stringify({ r0: d.r0 && d.r0.map(Math.round), r1: d.r1 && d.r1.map(Math.round), sky: d.sky.map(Math.round) })})`);
+    ok(!errs.length, 'no page errors ' + errs.join(' | '));
+    await ctx.close();
+  }
+  }
+
+  if (want(15)) {
+  console.log('\n15. 🔊 小音箱 · 💻 小电脑 · 🎹 小钢琴 (asked 2026-11-30)');
+  const AV = ['hm_lv2', 'hm_lv3', 'hm_d_speaker', 'hm_d_computer', 'hm_d_piano'];
+  const DECO_AT = { hm_d_computer: [48, 80.6, 0], hm_d_speaker: [70, 80.4, 0], hm_d_piano: [62, 48.5, 0] };
+  const avSave = (deco = DECO_AT) => ({ data: { v: 1, pots: [], picked: 0, album: {}, log: [], pos: { char1: { x: 60, y: 87, f: 0 } }, deco }, rev: 1 });
+  const av = (p) => p.evaluate(() => HomeGame.test.av());
+  {
+    const { p, ctx, errs } = await open(browser, { data: seed({ owned: AV, save: avSave(), entries: POINTS(3000) }) });
+    await enter(p); await sleep(400);
+    // the catalog and the shop: both in 🏠 房子 › 屋里; the 小书桌 has no computer of its own any more
+    const cat = await p.evaluate(() => { const D = HomeGame.test.DECO; return { sp: D.speaker && D.speaker.price, cp: D.computer && D.computer.price, desk: /<rect x="34" y="30" width="28" height="19"/.test(D.desk.art) }; });
+    ok(cat.sp === 120 && cat.cp === 200 && !cat.desk, `the 小音箱 (🪙 ${cat.sp}) and the 小电脑 (🪙 ${cat.cp}) are for sale, and the 小书桌 lost its dead monitor`);
+    await sheet(p, 'house'); await p.click('.hm-sheet [data-house-tab="room"]'); await sleep(150);
+    const inShop = await p.evaluate(() => ({ sp: !!document.querySelector('.hm-sheet [data-dz-go="hm_d_speaker"]'), cp: !!document.querySelector('.hm-sheet [data-dz-go="hm_d_computer"]') }));
+    ok(inShop.sp && inShop.cp, 'both are in 🏠 房子 › 屋里 (owned here: 去摆)');
+    await p.click('.hm-sheet [data-a="close-sheet"]'); await sleep(150);
+    // the room: the pieces take a tap; nothing plays before anyone asks
+    const s0 = await av(p);
+    ok(s0.list.length >= 10 && s0.list[0] === 'f_rhw' && s0.list.includes('t_star') && !s0.list.includes('t_bells') && !(s0.mu && s0.mu.on), `the list: the app's 4 songs, then the music box (${s0.list.length}; 铃儿响叮当 only at 圣诞); nothing playing yet`);
+    const tunes = await p.evaluate(() => HomeGame.test.TUNES.map((t) => ({ id: t.id, ...HomeGame.test.tuneOf(t.id) })));
+    ok(tunes.every((t) => t.n > 10 && t.loop > 8 && t.d >= t.loop && Math.abs(t.bassLen - t.loop) < .01), `every music-box tune has a melody and a bass the same length (${tunes.map((t) => t.id.slice(2) + ' ' + t.loop.toFixed(0) + 's').join(', ')})`);
+    // the speaker: a tap walks you over and starts the first song; the speaker lights; the app's own song waits
+    await settle(p);
+    const sp = await p.evaluate(() => { const r = document.querySelector('.hm-dz-item[data-av="speaker"]').getBoundingClientRect(); return [r.left + r.width / 2, r.top + r.height * .5]; });
+    await p.mouse.click(sp[0], sp[1]);
+    await p.waitForFunction(() => { const a = HomeGame.test.av(); return a.mu && a.mu.on; }, null, { timeout: 8000 }).catch(() => {});
+    await sleep(700);
+    const s1 = await av(p);
+    ok(s1.mu && s1.mu.on && s1.now.id === 'f_rhw' && s1.src && s1.src.k === 'speaker', `a tap on the 小音箱 walks you to it and plays the first song from it (${s1.now && s1.now.id})`);
+    ok(s1.au.ctx && s1.au.unlocked && /Right%20Here|Right Here/.test(s1.au.url) && s1.au.held, `through the phone's sound (Web Audio), the file is the app's own; the app's ♫ waits (${s1.au.url})`);
+    const lit = await p.evaluate(() => ({ on: document.querySelector('.hm-dz-item[data-av="speaker"]').classList.contains('hm-av-on'), scr: document.querySelector('.hm-dz-item[data-av="computer"] .hm-av-scr').dataset.k, pill: !document.querySelector('.hm-av-now').hidden && document.querySelector('.hm-av-now .hm-av-t').textContent, pet: document.querySelector('.hm-pet') ? document.querySelector('.hm-pet').classList.contains('hm-groove') : null }));
+    ok(lit.on && lit.scr === 'music' && /Right Here Waiting/.test(lit.pill || ''), `the speaker lights up, the computer's screen shows the music, the bar under the menus says what is on (「${lit.pill}」)`);
+    ok(lit.pet === null || lit.pet === true, 'the pet sways to it');
+    // where you stand: loud by it, a wall, a floor, the garden — and left / right
+    const h = await p.evaluate(() => { const T = HomeGame.test; return { near: T.avHear(68, 87, 0), far: T.avHear(46, 89, 0), kit: T.avHear(122, 87, 0), up: T.avHear(66, 52, 1), out: T.avHear(18, 90, 0) }; });
+    ok(h.near.g > h.far.g && h.far.g > h.kit.g && h.kit.g > h.up.g * .9 && h.out.g < h.kit.g, `louder near it: ${['near', 'far', 'kit', 'up', 'out'].map((k) => k + ' ' + Math.round(h[k].g * 100) + '%').join(' · ')}`);
+    ok(h.near.lp >= 20000 && h.kit.lp === 1500 && h.up.lp === 950 && h.out.lp === 650 && h.near.why === 'room' && h.kit.why === 'wall' && h.up.why === 'floor' && h.out.why === 'out', 'a wall muffles it, a floor more, outside most');
+    ok(h.far.pan > 0 && h.kit.pan < 0, `it comes from where the speaker is: on your right from the far end of the room (${h.far.pan.toFixed(2)}), on your left from the kitchen (${h.kit.pan.toFixed(2)})`);
+    // the music box: the phone plays it itself
+    await p.evaluate(() => HomeGame.test.avPlay('t_star')); await sleep(600);
+    const box = await av(p);
+    ok(box.now.id === 't_star' && box.au.synth === 't_star' && box.au.paused, `a music-box tune is played by the phone itself, the file paused (${box.au.synth})`);
+    // the computer: tap → its screen, four tabs; ✕ closes it and the music goes on
+    await p.evaluate(() => HomeGame.test.avUse('computer')); await sleep(400);
+    const scr = await p.evaluate(() => ({ open: !document.querySelector('.hm-av-mon').hidden, tabs: [...document.querySelectorAll('.hm-av-tab')].map((b) => b.textContent), rows: document.querySelectorAll('.hm-av-pane [data-song]').length, add: !!document.querySelector('.hm-av-pane [data-a="av-add"]') }));
+    ok(scr.open && scr.tabs.join('|') === '🎵 音乐|🖼️ 相册|🎬 小电影|📺 一起看' && scr.rows >= 10, `the computer opens its screen: ${scr.tabs.join(' ')} (${scr.rows} songs)`);
+    ok(scr.add, 'demo mode can add a song (＋ 加一首)');
+    await p.click('.hm-av-pane [data-song="f_aty"]'); await sleep(500);
+    ok((await av(p)).now.id === 'f_aty', 'a song tapped on the screen plays');
+    await p.click('[data-avtab="photo"]'); await sleep(400);
+    const ph = await p.evaluate(() => document.querySelector('.hm-av-pane').textContent);
+    ok(/还没有照片/.test(ph), 'no photos yet: 相册 says how to get some');
+    await p.click('[data-avtab="film"]'); await sleep(500);
+    const fl = await p.evaluate(() => [...document.querySelectorAll('.hm-av-film b')].map((b) => b.textContent));
+    ok(fl.length >= 1, `小电影 lists the films (${fl.join(' / ')})`);
+    await p.click('[data-avtab="watch"]'); await sleep(300);
+    const ids = await p.evaluate(() => ['https://www.youtube.com/watch?v=dQw4w9WgXcQ&t=10', 'https://youtu.be/dQw4w9WgXcQ', 'youtube.com/shorts/dQw4w9WgXcQ', 'https://m.youtube.com/watch?v=dQw4w9WgXcQ', 'https://example.com/x', 'hello'].map((u) => HomeGame.test.ytId(u)));
+    ok(ids.slice(0, 4).every((x) => x === 'dQw4w9WgXcQ') && !ids[4] && !ids[5], `YouTube links in every shape are read; anything else is refused (${ids.join(',')})`);
+    await p.keyboard.press('Escape'); await sleep(200);
+    const after = await av(p);
+    ok(!after.open && after.mu.on, 'Esc closes the screen; the music goes on');
+    // pause, mute, the next song (deterministic: both phones work out the same one)
+    await p.evaluate(() => HomeGame.test.avToggle()); await sleep(300);
+    const pz = await av(p);
+    ok(!pz.mu.on && pz.au.paused && !pz.au.held, 'pause: the music stops, and the app\'s ♫ may play again');
+    const nx = await p.evaluate(() => [HomeGame.test.songAfter('f_rhw', 'list', 1), HomeGame.test.songAfter('t_star', 'one', 1), HomeGame.test.songAfter('f_rhw', 'shuf', 12345), HomeGame.test.songAfter('f_rhw', 'shuf', 12345)]);
+    ok(nx[0] === 'f_aty' && nx[1] === 't_star' && nx[2] === nx[3] && nx[2] !== 'f_rhw', `after a song: the next / the same / a shuffle both phones pick alike (${nx.join(', ')})`);
+    // 💃 跳舞 only while a song plays
+    const dance0 = await p.evaluate(() => { const b = document.querySelector('.hm-acts [data-act="dance"]'); return b ? b.hidden : null; });
+    ok(dance0 === true, '💞 互动\'s 跳舞 is hidden while nothing plays');
+    // 🎹 the piano: keys, a note through the piano's own place
+    await p.evaluate(() => HomeGame.test.avUse('piano')); await sleep(300);
+    const kb = await p.evaluate(() => ({ open: !document.querySelector('.hm-piano').hidden, w: document.querySelectorAll('.hm-piano .hm-kw').length, b: document.querySelectorAll('.hm-piano .hm-kb').length }));
+    ok(kb.open && kb.w === 10 && kb.b === 7, `the 小钢琴 opens ten white keys and their black keys (${kb.w} + ${kb.b})`);
+    const key = await p.evaluate(() => { const r = document.querySelector('.hm-piano .hm-kw[data-pk="64"]').getBoundingClientRect(); return [r.left + r.width / 2, r.top + r.height * .8]; });
+    await p.evaluate(() => { window.__notes = 0; new MutationObserver((ms) => { for (const m of ms) for (const n of m.addedNodes) if (n.classList && n.classList.contains('hm-av-note') && n.parentElement && n.parentElement.dataset.av === 'piano') window.__notes++; }).observe(document.querySelector('.hm-props'), { childList: true, subtree: true }); });
+    if (process.env.DBG) console.log('under the key:', await p.evaluate(([x, y]) => { const e = document.elementFromPoint(x, y); return e && (e.className + ' ' + (e.dataset.pk || '')); }, key), key);
+    await p.mouse.click(key[0], key[1]); await sleep(250);
+    const note = await p.evaluate(() => window.__notes);
+    ok(note >= 1, 'a key played: a note rises from the piano');
+    await p.keyboard.press('Escape'); await sleep(150);
+    ok(!(await av(p)).keys, 'Esc puts the keys away');
+    ok(!errs.length, 'no page errors ' + errs.join(' | '));
+    await ctx.close();
+  }
+  // nothing to play from: no speaker and no computer out
+  {
+    const { p, ctx, errs } = await open(browser, { data: seed({ owned: AV, save: avSave({ hm_d_piano: [62, 48.5, 0] }), entries: POINTS(3000) }) });
+    await enter(p); await sleep(300);
+    await p.evaluate(() => HomeGame.test.avPlay('f_rhw')); await sleep(300);
+    ok(!(await av(p)).mu.on && /摆出来/.test(await toast(p)), `with neither out, nothing plays and it says to put one out (「${await toast(p)}」)`);
+    ok(!errs.length, 'no page errors ' + errs.join(' | '));
+    await ctx.close();
+  }
+  // reduced motion; the screen at 360 / 844×390 / 1280 in both themes
+  for (const [w, h, theme, reduced] of [[360, 740, 'light', false], [844, 390, 'dark', false], [1280, 800, 'dark', true]]) {
+    const { p, ctx, errs } = await open(browser, { w, h, theme, reduced, data: seed({ owned: AV, save: avSave(), entries: POINTS(3000) }) });
+    await enter(p); await sleep(300);
+    await p.evaluate(() => { HomeGame.test.avPlay('t_joy'); HomeGame.test.avOpen('music'); }); await sleep(500);
+    const m = await p.evaluate(() => { const f = document.querySelector('.hm-av-bez').getBoundingClientRect(), x = document.querySelector('.hm-av-x').getBoundingClientRect();
+      return { inX: f.left >= 0 && f.right <= innerWidth, inY: f.top >= 0 && f.bottom <= innerHeight + 1, x: x.width >= 30 && x.top >= 0, over: document.documentElement.scrollWidth - innerWidth,
+        anim: getComputedStyle(document.querySelector('.hm-dz-item[data-av="speaker"] .hm-av-woof')).animationName }; });
+    ok(m.inX && m.inY && m.x && m.over <= 0, `${w}×${h} ${theme}: the computer's screen fits, ✕ on screen (${JSON.stringify({ inX: m.inX, inY: m.inY })})`);
+    if (reduced) ok(m.anim === 'none', `reduced motion: the speaker doesn't pulse (${m.anim})`);
     ok(!errs.length, 'no page errors ' + errs.join(' | '));
     await ctx.close();
   }

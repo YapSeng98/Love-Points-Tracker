@@ -2815,6 +2815,74 @@ html[data-theme="dark"] .pz-size[aria-pressed="true"]{background:linear-gradient
     Prog.sync();
   }
   let _kbSong = false;
+  // 我们的家 🔊: while the house plays a song, the app's own one waits (like a game's) and comes back after
+  let _homeSong = false;
+  function _homeSongHold() { const bg = document.getElementById('bg-audio'); if (bg && !bg.paused) { bg.pause(); _homeSong = true; } }
+  function _homeSongFree() { if (!_homeSong) return; _homeSong = false; const bg = document.getElementById('bg-audio'); if (bg) bg.play().catch(() => {}); }
+  /* 我们的家 🔊: your own songs (the songs function, a private bucket). Each phone downloads a song once and keeps it
+     (Cache Storage, keyed by the song), so a song costs its size once per phone. Demo mode keeps them in memory. Until
+     the function exists (a 404) the house hides ＋ 加一首. */
+  let _songsOk;
+  const _demoSongs = [];
+  const _songKey = (id) => new Request(location.origin + '/__hm-songs/' + encodeURIComponent(id));
+  const _homeSongs = {
+    ok: () => (S.usingSN ? _songsOk !== false : true),
+    async list() {
+      if (!S.usingSN) return _demoSongs.map(({ blob, ...r }) => r);
+      try { const r = await snFetch('/songs'); _songsOk = true; return Array.isArray(r) ? r : []; }
+      catch (e) { if (/SN 404/.test(e.message || '')) _songsOk = false; throw e; }
+    },
+    async add(file, title, duration, onPct) {
+      if (!S.usingSN) { _demoSongs.push({ id: 'd' + Date.now(), char: _me(), title, duration, size: file.size, at: new Date().toISOString(), blob: file }); return true; }
+      const type = (file.type || '').toLowerCase() || (/\.m4a$/i.test(file.name) ? 'audio/mp4' : /\.wav$/i.test(file.name) ? 'audio/wav' : 'audio/mpeg');
+      const st = await snFetch('/songs', { method: 'POST', body: JSON.stringify({ action: 'start', title, duration, size: file.size, type }) });
+      await new Promise((res, rej) => {
+        const x = new XMLHttpRequest(); x.open('PUT', st.url); x.setRequestHeader('content-type', type); x.setRequestHeader('x-upsert', 'false');
+        x.upload.onprogress = (e) => { if (e.lengthComputable && onPct) onPct(Math.round(e.loaded / e.total * 100)); };
+        x.onload = () => (x.status < 300 ? res() : rej(new Error('upload ' + x.status))); x.onerror = () => rej(new Error('upload')); x.send(file);
+      });
+      return snFetch('/songs', { method: 'POST', body: JSON.stringify({ action: 'done', path: st.path, title, duration }) });
+    },
+    async blob(id) {
+      if (!S.usingSN) { const q = _demoSongs.find(x => x.id === id); return q ? q.blob : null; }
+      try { const c = await caches.open('hm-songs-v1'), hit = await c.match(_songKey(id)); if (hit) return await hit.blob(); } catch (e) {}
+      const { url } = await snFetch('/songs?id=' + encodeURIComponent(id) + '&url=1');
+      const r = await fetch(url); if (!r.ok) throw new Error('song ' + r.status);
+      const b = await r.blob();
+      try { const c = await caches.open('hm-songs-v1'); await c.put(_songKey(id), new Response(b, { headers: { 'content-type': b.type || 'audio/mpeg' } })); } catch (e) {}
+      return b;
+    },
+    async remove(id) {
+      if (!S.usingSN) { const i = _demoSongs.findIndex(x => x.id === id); if (i >= 0) _demoSongs.splice(i, 1); return true; }
+      await snFetch('/songs?id=' + encodeURIComponent(id), { method: 'DELETE' });
+      try { const c = await caches.open('hm-songs-v1'); await c.delete(_songKey(id)); } catch (e) {}
+      return true;
+    },
+  };
+  // 我们的家 💻 🎬: the films you have opened before (the latest 周年 film, the 生日 surprises you received), and the next
+  // 周年 still locked; and playing one over the house
+  async function _homeFilms() {
+    const out = [], occ = _annivLatest();
+    if (occ) out.push({ k: 'anniv', id: occ.key || '', n: `${occ.label} · 小电影`, sub: `${occ.key || ''} · 那一年的照片和 TA 写的话`, ok: true });
+    let list = []; try { list = (await Data.listSurprises()) || []; } catch (e) {}
+    for (const r of list) if (r && /^\d{4}-\d{2}-\d{2}$/.test(r.openOn || '')) out.push({ k: 'bday', id: r.openOn, n: `${+r.openOn.slice(0, 4)} 年 · 收到的生日惊喜`, sub: r.openOn, ok: true });
+    if (S.startDate) {
+      const t = now();
+      for (let i = 1; i <= 400; i++) { const d = new Date(t.getFullYear(), t.getMonth(), t.getDate() + i), o = annivOccasion(d); if (o) { out.push({ k: 'anniv', id: '', n: `${o.label} · 小电影`, sub: '那天第一次打开', ok: false, lock: `还有 ${i} 天` }); break; } }
+    }
+    return out;
+  }
+  async function _homePlayFilm(k, id) {
+    if (k === 'anniv') { const o = _annivLatest(); if (!o) return false; openAnniversary(o); return true; }
+    if (k === 'bday' && /^\d{4}-\d{2}-\d{2}$/.test(id || '')) {
+      let data = null; try { data = await Data.getSurprise(id); } catch (e) {}
+      if (!data || !data.theirs) return false;
+      const y = _bdayParse(_bdayOf(_me()))?.y || 0;
+      openBirthdayFilm({ who: charDisplayName(_me()), from: charDisplayName(_otherOf(_me())), age: y ? +id.slice(0, 4) - y : 0, data: data.theirs, real: false, openOn: id });
+      return true;
+    }
+    return false;
+  }
   function closeKB() {
     const root = document.querySelector('body > .kb-root');
     if (root) { try { root._kbOff && root._kbOff(); } catch (e) {} root.remove(); }
@@ -3071,6 +3139,12 @@ html[data-theme="dark"] .pz-size[aria-pressed="true"]{background:linear-gradient
       today: () => todayStr(),
       // tonight's moon as it really is (§7.15): the house draws the same one the home sky does
       moon: () => ({ svg: moonSvg(), ...moonInfo() }),
+      // 🔊 💻 🎹 (2026-11-30): the app's song waits while the house plays; your photos (loaded once, §5); the films;
+      // your own songs
+      song: { hold: _homeSongHold, free: _homeSongFree },
+      photos: async () => { if (!S.photos || !S.photos.length) { try { S.photos = await Data.getPhotos(); } catch (e) {} } return (S.photos || []).filter(p => p && p.image).map(p => ({ id: p.id, image: p.image, date: p.date || '', caption: p.caption || '' })); },
+      films: _homeFilms, playFilm: _homePlayFilm, filmOpen: () => !!(document.getElementById('anv-root') || document.querySelector('.bdf-root')),
+      songs: _homeSongs,
       toast: showToast,
       openNest: () => { showPetHome(); },
       onClose: () => { try { Live.want('home', false); _homeCard(); renderPetBanner(); } catch (e) {} _gameCover(); },

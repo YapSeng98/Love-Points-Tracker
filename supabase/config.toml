@@ -361,3 +361,9 @@ enabled = true
 verify_jwt = false
 import_map = "./functions/game-save/deno.json"
 entrypoint = "./functions/game-save/index.ts"
+
+[functions.songs]
+enabled = true
+verify_jwt = false
+import_map = "./functions/songs/deno.json"
+entrypoint = "./functions/songs/index.ts"

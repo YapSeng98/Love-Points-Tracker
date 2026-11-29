@@ -25,7 +25,7 @@ const dnum = (d) => { const [y, m, dd] = d.split('-').map(Number); return Date.U
 const dayDiff = (a, b) => Math.round(dnum(b) - dnum(a));
 const addDays = (d, n) => { const t = new Date((dnum(d) + n) * 86400000); return t.toISOString().slice(0, 10); };
 
-const HOME_V = 3;            // the live messages' version: a phone on another one is asked to reopen the app (2: depth too; 3: 🎨 布置)
+const HOME_V = 4;            // the live messages' version: a phone on another one is asked to reopen the app (2: depth too; 3: 🎨 布置; 4: 🔊 the music, 📺, 🎹)
 // 2026-11-26 (「make it can move up and down also and make it more 3D」): each floor is a strip with depth, drawn in
 // perspective — `back` is where the back wall meets it, `front` its front edge (in % of the scene's height) — and you
 // walk anywhere on it, a little smaller the further back. G0 / G1 are the middle of the ground floor and of upstairs:
@@ -307,13 +307,12 @@ const DECO = {
     <circle cx="28" cy="70" r="1.8" fill="#C9A98A"/><circle cx="28" cy="80" r="1.8" fill="#C9A98A"/><circle cx="72" cy="70" r="1.8" fill="#C9A98A"/><circle cx="72" cy="80" r="1.8" fill="#C9A98A"/>
     <rect x="72" y="40" width="7" height="10" rx="2" fill="#FFB3CB" stroke="#E0508F" stroke-width="1.6"/><circle cx="75.5" cy="38" r="2" fill="#FFD6E2"/>
     <path d="M22 50V44M20 46q2 -6 4 0" stroke="#5DB565" stroke-width="1.6" fill="none"/><circle cx="22" cy="42" r="2.6" fill="#FF8FB3"/>` },
-  desk: { n: '小书桌', e: '💻', foot: [.44, 1.4], max: 1, cat: 'room', price: 100, w: 10, tip: '一台电脑、一盏台灯、一摞书', art:
-    `${SH}<rect x="8" y="52" width="84" height="8" rx="3" fill="#D6AE86" stroke="#9A6F4A" stroke-width="3"/>
-    <rect x="12" y="60" width="6" height="32" fill="#B98A5E"/><rect x="82" y="60" width="6" height="32" fill="#B98A5E"/><rect x="58" y="60" width="22" height="18" rx="2" fill="#C99B74" stroke="#9A6F4A" stroke-width="2"/><rect x="66" y="67" width="6" height="2.4" rx="1" fill="#9A6F4A"/>
-    <rect x="34" y="30" width="28" height="19" rx="2" fill="#5A5568" stroke="#3A3548" stroke-width="2.4"/><rect x="37" y="33" width="22" height="13" fill="#BFE3F5"/><path d="M30 52H66L62 49H34Z" fill="#9AA6B8"/>
-    <path d="M76 52V36L84 30" stroke="#5A5568" stroke-width="2.4" fill="none"/><path class="hm-bulbglass" d="M80 26L92 32L86 38Z" fill="#FFE9A8" stroke="#D9B45C" stroke-width="2"/>
-    <rect x="12" y="42" width="16" height="4" rx="1" fill="#7FB2EC"/><rect x="13" y="46" width="15" height="3.5" rx="1" fill="#FF8FB3"/><rect x="12" y="38.5" width="14" height="3.5" rx="1" fill="#9FE09A"/>
-    ${dzHL('M12 54H30')}` },
+  desk: { n: '小书桌', e: '📚', foot: [.44, 1.4], max: 1, cat: 'room', price: 100, w: 10, tip: '一盏台灯、一摞书、一盆小花', art:
+    `<ellipse cx="50" cy="94" rx="42" ry="5.5" fill="rgba(60,30,20,.2)"/><rect x="8" y="52" width="84" height="8" rx="3" fill="#D6AE86" stroke="#9A6F4A" stroke-width="3"/><rect x="12" y="60" width="6" height="32" fill="#B98A5E"/><rect x="82" y="60" width="6" height="32" fill="#B98A5E"/><rect x="58" y="60" width="22" height="18" rx="2" fill="#C99B74" stroke="#9A6F4A" stroke-width="2"/><rect x="66" y="67" width="6" height="2.4" rx="1" fill="#9A6F4A"/><path d="M36 50.5Q43 46.5 49 49.5Q55 46.5 62 50.5V52H36Z" fill="#FFFDF6" stroke="#C9B79A" stroke-width="1.6" stroke-linejoin="round"/><path d="M49 49.5V52" stroke="#C9B79A" stroke-width="1.2"/><path d="M39.5 50h6M52.5 50h6" stroke="#D9CBB4" stroke-width="1"/><rect x="63.5" y="44" width="6" height="8" rx="1.4" fill="#8FB8FF" stroke="#5E86C8" stroke-width="1.5"/><path d="M65 44V38.5M67 44V37M68.6 44V39.5" stroke="#FFB84D" stroke-width="1.4" stroke-linecap="round"/><path d="M76 52V36L84 30" stroke="#5A5568" stroke-width="2.4" fill="none"/><path class="hm-bulbglass" d="M80 26L92 32L86 38Z" fill="#FFE9A8" stroke="#D9B45C" stroke-width="2"/><rect x="12" y="42" width="16" height="4" rx="1" fill="#7FB2EC"/><rect x="13" y="46" width="15" height="3.5" rx="1" fill="#FF8FB3"/><rect x="12" y="38.5" width="14" height="3.5" rx="1" fill="#9FE09A"/><rect x="29.5" y="45" width="5.5" height="7" rx="1.2" fill="#E9A07A" stroke="#B9724F" stroke-width="1.4"/><ellipse cx="32.2" cy="41.6" rx="2.6" ry="4" fill="#7CC27F" stroke="#3F8F4F" stroke-width="1.2"/><path d="M12 54H30" stroke="#fff" stroke-width="2.5" fill="none" stroke-linecap="round" opacity=".7"/>` },
+  speaker: { n: '小音箱', e: '🔊', foot: [.26, .6], max: 1, cat: 'room', price: 120, w: 6.6, tip: '放歌的时候声音从这里出来：走得越近越大声', art:
+    `<ellipse cx="50" cy="94" rx="24" ry="3.1" fill="rgba(60,30,20,.2)"/><rect x="24" y="12" width="52" height="80" rx="10" fill="#E2B27C" stroke="#9A6F4A" stroke-width="3"/><rect x="30" y="18" width="40" height="68" rx="7" fill="#6B5A80" stroke="#463A5A" stroke-width="2"/><path d="M33 24H67" stroke="#5E4F72" stroke-width=".8" opacity=".55"/><path d="M33 28H67" stroke="#5E4F72" stroke-width=".8" opacity=".55"/><path d="M33 32H67" stroke="#5E4F72" stroke-width=".8" opacity=".55"/><path d="M33 36H67" stroke="#5E4F72" stroke-width=".8" opacity=".55"/><path d="M33 40H67" stroke="#5E4F72" stroke-width=".8" opacity=".55"/><path d="M33 44H67" stroke="#5E4F72" stroke-width=".8" opacity=".55"/><path d="M33 48H67" stroke="#5E4F72" stroke-width=".8" opacity=".55"/><path d="M33 52H67" stroke="#5E4F72" stroke-width=".8" opacity=".55"/><path d="M33 56H67" stroke="#5E4F72" stroke-width=".8" opacity=".55"/><path d="M33 60H67" stroke="#5E4F72" stroke-width=".8" opacity=".55"/><path d="M33 64H67" stroke="#5E4F72" stroke-width=".8" opacity=".55"/><path d="M33 68H67" stroke="#5E4F72" stroke-width=".8" opacity=".55"/><path d="M33 72H67" stroke="#5E4F72" stroke-width=".8" opacity=".55"/><path d="M33 76H67" stroke="#5E4F72" stroke-width=".8" opacity=".55"/><path d="M33 80H67" stroke="#5E4F72" stroke-width=".8" opacity=".55"/><circle cx="50" cy="33" r="8" fill="#85739C" stroke="#463A5A" stroke-width="2"/><circle cx="50" cy="33" r="3.4" fill="#E3D8F2"/><g class="hm-av-woof"><circle cx="50" cy="61" r="16" fill="#85739C" stroke="#463A5A" stroke-width="2.4"/><circle cx="50" cy="61" r="10.5" fill="#9786AE"/><circle cx="50" cy="61" r="5" fill="#E3D8F2"/></g><path transform="translate(50 80.5) scale(0.9)" d="M0 4.6C-2.6 2.7-4.6 1-3.5-.9c.9-1.4 2.9-1.2 3.5.3.6-1.5 2.6-1.7 3.5-.3C4.6 1 2.6 2.7 0 4.6z" fill="#FF8FB3"/><circle class="hm-av-led" cx="65.5" cy="22.5" r="2" fill="#B9B0C8"/><rect x="28" y="91" width="7" height="3" rx="1.2" fill="#9A6F4A"/><rect x="65" y="91" width="7" height="3" rx="1.2" fill="#9A6F4A"/><path d="M29 16H45" stroke="#fff" stroke-width="2.5" fill="none" stroke-linecap="round" opacity=".7"/>` },
+  computer: { n: '小电脑', e: '💻', foot: [.44, 1.4], max: 1, cat: 'room', price: 200, w: 12.5, tip: '听歌、放你们的照片、重看小电影、一起看视频', art:
+    `<defs><linearGradient id="hmavsv" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#FFC9DC"/><stop offset="1" stop-color="#C8C2F5"/></linearGradient></defs><ellipse cx="50" cy="94" rx="42" ry="5.5" fill="rgba(60,30,20,.2)"/><path d="M15 66V92M85 66V92" stroke="#A7B1C2" stroke-width="4" stroke-linecap="round"/><rect x="60" y="66" width="21" height="12" rx="2" fill="#F1F4F8" stroke="#A7B1C2" stroke-width="2"/><rect x="67.5" y="71" width="6" height="2" rx="1" fill="#A7B1C2"/><rect x="8" y="59.5" width="84" height="7" rx="3" fill="#FFFFFF" stroke="#A7B1C2" stroke-width="2.6"/><path d="M45 50h10l2 6h-14z" fill="#E58AAB"/><rect x="40" y="55" width="20" height="2.6" rx="1.2" fill="#D9739A"/><rect x="19" y="10" width="62" height="42" rx="7" fill="#F8B7CC" stroke="#E58AAB" stroke-width="3"/><g class="hm-av-scr" data-k="saver"><rect x="24" y="15" width="52" height="32" rx="3" fill="url(#hmavsv)"/><path transform="translate(50 28) scale(2.1)" d="M0 4.6C-2.6 2.7-4.6 1-3.5-.9c.9-1.4 2.9-1.2 3.5.3.6-1.5 2.6-1.7 3.5-.3C4.6 1 2.6 2.7 0 4.6z" fill="#FF6F9F"/><circle cx="32" cy="21" r="1.2" fill="#fff"/><circle cx="68" cy="23" r="1" fill="#fff"/><circle cx="62" cy="40" r="1.1" fill="#fff"/><circle cx="35" cy="39" r=".9" fill="#fff"/></g><rect x="23" y="55.6" width="27" height="4.2" rx="1.6" fill="#EEF2F7" stroke="#A7B1C2" stroke-width="1.3"/><path d="M26 57.7h21" stroke="#C9D3E2" stroke-width="1.2" stroke-dasharray="1.8 1.2"/><ellipse cx="63" cy="57.6" rx="3.3" ry="2.3" fill="#EEF2F7" stroke="#A7B1C2" stroke-width="1.3"/><rect x="74" y="49" width="9" height="10.4" rx="2" fill="#FFF3D6" stroke="#D9B45C" stroke-width="1.8"/><path d="M83 52.5q3.6 0 3.6 2.6t-3.6 2.6" fill="none" stroke="#D9B45C" stroke-width="1.8"/><path d="M77 46q-1.4-2 0-4M80 46.5q-1.4-2 0-4" stroke="#C9D3E2" stroke-width="1.2" fill="none" stroke-linecap="round"/><rect x="11" y="51" width="7" height="8.4" rx="1.6" fill="#E9A07A" stroke="#B9724F" stroke-width="1.6"/><ellipse cx="14.5" cy="47" rx="3" ry="5" fill="#7CC27F" stroke="#3F8F4F" stroke-width="1.4"/><path d="M24 13.5H40" stroke="#fff" stroke-width="2.5" fill="none" stroke-linecap="round" opacity=".7"/>` },
   rocker: { n: '摇椅', e: '🪑', foot: [.4, 1.2], max: 1, cat: 'room', price: 80, w: 7, tip: '坐上去会慢慢摇', art:
     `${dzSH(34)}<path d="M14 88Q50 98 86 86" stroke="#9A6F4A" stroke-width="5" fill="none" stroke-linecap="round"/>
     <path d="M24 90L28 62M70 90L66 62M30 30L26 62M30 30L66 30" stroke="#B98A5E" stroke-width="4.5" stroke-linecap="round"/>
@@ -557,7 +556,8 @@ function dzHtml(p) {
     const topPx = G.top + (y - def.w * s * def.ar * 4 / 3) / 100 * G.H, below = topPx < (G.hudB || 0) + 64;
     tool = `<div class="hm-dz-tool${below ? ' hm-dz-below' : ''}"><button type="button" data-a="arr-flip">↔ 翻转</button><button type="button" data-a="arr-stow">${FEST_PIECES[p.id] ? '↶ 放回原处' : '↶ 收起'}</button></div>`;
   }
-  return `<div class="hm-abs hm-thing hm-dz-item${def.glow ? ' hm-glows' : ''}${def.cls ? ' ' + def.cls : ''}${sel ? ' hm-dz-sel' : ''}" data-dz="${p.id}" style="left:${x}%;top:${y}%;width:${(def.w * s).toFixed(2)}%;z-index:${z}">${p.fl ? `<div class="hm-dz-fl">${def.svg}</div>` : def.svg}${tool}</div>`;
+  const av = avKind(p.id);
+  return `<div class="hm-abs hm-thing hm-dz-item${def.glow ? ' hm-glows' : ''}${def.cls ? ' ' + def.cls : ''}${sel ? ' hm-dz-sel' : ''}" data-dz="${p.id}"${av ? ` data-av="${av}"` : ''} style="left:${x}%;top:${y}%;width:${(def.w * s).toFixed(2)}%;z-index:${z}">${p.fl ? `<div class="hm-dz-fl">${def.svg}</div>` : def.svg}${tool}</div>`;
 }
 function renderDeco() {
   if (!UI.props) return;
@@ -567,6 +567,7 @@ function renderDeco() {
   UI.props.insertAdjacentHTML('beforeend', dzPieces().map(p => (D && D.moved && p.id === D.id ? { ...p, x: D.x, y: D.y } : p)).map(dzHtml).join(''));
   G.dzSig = dzSig();
   if (G.arr) arrTray();
+  avPaint(); auPlace(true);
 }
 
 /* ── 🎨 布置 mode: the walking buttons give way to a tray of your pieces; tap one in the house to pick it up, drag it,
@@ -788,7 +789,8 @@ function norm(d) {
   const b = blank();
   if (!d || typeof d !== 'object') return b;
   return { ...b, ...d, pots: Array.isArray(d.pots) ? d.pots.slice(0, 6) : [], album: d.album && typeof d.album === 'object' ? d.album : {},
-    log: Array.isArray(d.log) ? d.log : [], pos: d.pos && typeof d.pos === 'object' ? d.pos : {}, picked: Number.isInteger(d.picked) && d.picked >= 0 ? d.picked : 0, deco: dzNorm(d.deco) };
+    log: Array.isArray(d.log) ? d.log : [], pos: d.pos && typeof d.pos === 'object' ? d.pos : {}, picked: Number.isInteger(d.picked) && d.picked >= 0 ? d.picked : 0, deco: dzNorm(d.deco),
+    tv: Array.isArray(d.tv) ? d.tv.filter(q => q && /^[A-Za-z0-9_-]{11}$/.test(q.v || '')).slice(-30) : [] };
 }
 // How far a planting has got, from its waterings alone — derived, so two phones can never disagree.
 // One of you watering = one step, both of you the same day = two. A growing plant left WILT days droops;
@@ -847,6 +849,19 @@ function apply(data, op) {
   if (op.t === 'stow') {
     if (!d.deco[op.k]) return null;
     const n = { ...d.deco }; delete n[op.k]; d.deco = n;
+    return d;
+  }
+  // 📺 我们的片单: the videos you have watched together, newest last, thirty at most
+  if (op.t === 'tvadd') {
+    if (!/^[A-Za-z0-9_-]{11}$/.test(op.v || '') || !BIT[op.who]) return null;
+    const L = (d.tv || []).filter(q => q.v !== op.v);
+    L.push({ v: op.v, n: String(op.n || op.v).slice(0, 60), by: op.who, at: +op.at || 0 });
+    d.tv = L.slice(-30);
+    return d;
+  }
+  if (op.t === 'tvdel') {
+    if (!(d.tv || []).some(q => q.v === op.v)) return null;
+    d.tv = d.tv.filter(q => q.v !== op.v);
     return d;
   }
   return null;
@@ -1898,6 +1913,8 @@ function onScenePointer(e) {
   if (e.target.closest('.hm-hint')) return;
   const potEl = e.target.closest('.hm-pot');
   if (potEl) { e.preventDefault(); return potAction(+potEl.dataset.i); }
+  const avEl = e.target.closest('.hm-dz-item[data-av]');
+  if (avEl) { e.preventDefault(); return avTap(avEl); }
   const [tx, ty] = sceneXY(e), hit = nearPot(tx, ty);
   if (hit >= 0) { e.preventDefault(); return potAction(hit); }
   const edge = e.target.closest('.hm-edge');
@@ -1934,11 +1951,13 @@ const ACTS = {
   kiss: { e: '😘', n: '亲亲', say: 'mua～', gap: 2.8 },
   five: { e: '✋', n: '击掌', say: '耶！', gap: 4.4 },
   hand: { e: '🤝', n: '牵手', say: '走吧～', gap: 3.6 },
+  dance: { e: '💃', n: '跳舞', say: '一起跳～', gap: 4.2 },
 };
 const HAND_GAP = 3.6;
 function interact(kind) {
   if (!Object.prototype.hasOwnProperty.call(ACTS, kind)) return;
   closeActs();
+  if (kind === 'dance' && !(G.mu && G.mu.on && muSource())) { say('先放一首歌，才能一起跳舞'); return; }
   if (kind === 'hand' && G.hand) { letGo(true); return; }
   if (!near()) { say(G.partner.on ? `走到 ${nameOf(peerK())} 身边才能${ACTS[kind].n}` : `${nameOf(peerK())} 不在家，等 TA 回来再${ACTS[kind].n}`); return; }
   const a = P[meK()], b = P[peerK()], side = a.x <= b.x ? -1 : 1;
@@ -1961,6 +1980,7 @@ function playAct(kind, by) {
   else if (kind === 'kiss') { pose('hm-kiss', 1500); other.el.classList.add('hm-blush'); setTimeout(() => other.el.classList.remove('hm-blush'), 2600); fx(mx, my + 2, '💋'); setTimeout(() => hearts(mx, my, 3), 450); }
   else if (kind === 'five') { pose('hm-five', 900); setTimeout(() => { fx(mx, my + 4, '✨'); bubble(other, '啪！'); }, 260); }
   else if (kind === 'hand') { G.hand = { order: left ? 'cs' : 'yy' }; for (const p of [a, b]) p.el.classList.add('hm-holding'); hearts(mx, my + 6, 1); actsButton(); }
+  else if (kind === 'dance') { pose('hm-dance', 6200); if (!REDUCE) for (let i = 0; i < 4; i++) setTimeout(() => fx(mx + (i % 2 ? 3 : -3), my + 2, i % 2 ? '♫' : '♪'), 700 + i * 1300); setTimeout(() => hearts(mx, my, 3), 6000); }
 }
 function letGo(tell) {
   if (!G.hand) return;
@@ -1999,13 +2019,680 @@ function actsButton() {
   UI.hug.disabled = UI.hug.hidden = !on;
   if (!on) closeActs();
   if (UI.acts) { const b = UI.acts.querySelector('[data-act="hand"]'); if (b) b.innerHTML = G.hand ? '<i>👐</i><span>放手</span>' : '<i>🤝</i><span>牵手</span>'; }
+  if (UI.acts) { const d = UI.acts.querySelector('[data-act="dance"]'); if (d) d.hidden = !(G.mu && G.mu.on && muSource()); }   // dancing needs a song
 }
 function openActs() { if (!UI.acts) return; if (!UI.acts.hidden) return closeActs(); actsButton(); UI.acts.hidden = false; UI.hug.setAttribute('aria-expanded', 'true'); const f = UI.acts.querySelector('button'); if (f) f.focus({ preventScroll: true }); }
 function closeActs() { if (UI.acts && !UI.acts.hidden) { UI.acts.hidden = true; if (UI.hug) UI.hug.setAttribute('aria-expanded', 'false'); } }
 
+/* ── 🔊 音箱 · 💻 电脑 · 🎹 小钢琴 (2026-11-30: 「in the house can buy speaker and computer, speaker to come out with sound,
+   then the computer can display video or music」, and 「小钢琴也能弹」) ──
+   The house has one sound: a song playing from the 小音箱 (or, with no speaker out, the 电脑's own little speaker), and
+   whatever someone plays on the 小钢琴. It is heard from where it stands: near it is loud, a wall muffles it, a floor more,
+   the garden is faint, and it comes from your left or right (Web Audio — iOS ignores <audio>.volume, so nothing here sets
+   it). Both phones play the same song from the same second: what is playing is a song and the moment it started
+   (`G.mu`, on the live channel as `mu`), and each phone works out where in it to be; a song that ends moves to the next on
+   both phones by the same rule, with nothing sent. Nobody home, nothing playing: the last one out takes the music along.
+   The app's own ♫ waits while the house plays (API.song), as it does for a game. */
+const AV_KINDS = { speaker: 1, computer: 1, piano: 1 };
+const avKind = (id) => { const m = /^hm_d_(speaker|computer|piano)(?:_\d)?$/.exec(id || ''); return m ? m[1] : ''; };
+// the app's own songs (durations as the browsers decode them, so both phones move to the next one together)
+const SONG_FILES = [
+  { id: 'f_rhw', n: 'Right Here Waiting', sub: '钢琴版', src: 'Right Here Waiting (Piano Version).mp3', d: 163.51 },
+  { id: 'f_aty', n: 'A Thousand Years', sub: '钢琴版', src: 'A Thousand Years (Piano).mp3', d: 265.87 },
+  { id: 'f_hbd', n: '生日快乐', sub: '八音盒', src: 'happy-birthday-musicbox.m4a', d: 56.47 },
+  { id: 'f_poc', n: 'Pochacco 小曲', sub: '', src: 'no-copyright-music-pochacco-lulu.mp3', d: 70.79 },
+];
+/* The music box: tunes old enough to be nobody's (each a few hundred years old), played by the phone itself — no
+   recording, nothing to download. NOTE:BEATS, R a rest; `bass` keeps time with the tune and loops with it. */
+const TUNES = [
+  { id: 't_star', n: '小星星', bpm: 100, mel: 'C5:1 C5:1 G5:1 G5:1 A5:1 A5:1 G5:2 F5:1 F5:1 E5:1 E5:1 D5:1 D5:1 C5:2 G5:1 G5:1 F5:1 F5:1 E5:1 E5:1 D5:2 G5:1 G5:1 F5:1 F5:1 E5:1 E5:1 D5:2 C5:1 C5:1 G5:1 G5:1 A5:1 A5:1 G5:2 F5:1 F5:1 E5:1 E5:1 D5:1 D5:1 C5:2',
+    bass: 'C4:2 C4:2 F4:2 C4:2 F4:2 C4:2 G3:2 C4:2 C4:2 F4:2 C4:2 G3:2 C4:2 F4:2 C4:2 G3:2 C4:2 C4:2 F4:2 C4:2 F4:2 C4:2 G3:2 C4:2' },
+  { id: 't_joy', n: '欢乐颂', bpm: 112, mel: 'E5:1 E5:1 F5:1 G5:1 G5:1 F5:1 E5:1 D5:1 C5:1 C5:1 D5:1 E5:1 E5:1.5 D5:.5 D5:2 E5:1 E5:1 F5:1 G5:1 G5:1 F5:1 E5:1 D5:1 C5:1 C5:1 D5:1 E5:1 D5:1.5 C5:.5 C5:2 D5:1 D5:1 E5:1 C5:1 D5:1 E5:.5 F5:.5 E5:1 C5:1 D5:1 E5:.5 F5:.5 E5:1 D5:1 C5:1 D5:1 G4:2 E5:1 E5:1 F5:1 G5:1 G5:1 F5:1 E5:1 D5:1 C5:1 C5:1 D5:1 E5:1 D5:1.5 C5:.5 C5:2',
+    bass: 'C4:2 C4:2 G3:2 G3:2 C4:2 C4:2 G3:2 G3:2 C4:2 C4:2 G3:2 G3:2 C4:2 C4:2 G3:2 C4:2 G3:4 G3:2 C4:2 G3:2 C4:2 G3:4 C4:2 C4:2 G3:2 G3:2 C4:2 C4:2 G3:2 C4:2' },
+  { id: 't_elise', n: '致爱丽丝', bpm: 330, mel: 'E5:1 D#5:1 E5:1 D#5:1 E5:1 B4:1 D5:1 C5:1 A4:2 R:1 C4:1 E4:1 A4:1 B4:2 R:1 E4:1 G#4:1 B4:1 C5:2 R:1 E4:1 E5:1 D#5:1 E5:1 D#5:1 E5:1 B4:1 D5:1 C5:1 A4:2 R:1 C4:1 E4:1 A4:1 B4:2 R:1 E4:1 C5:1 B4:1 A4:2 R:4',
+    bass: 'R:2 R:6 A3:6 E3:6 A3:6 R:6 A3:6 E3:6 A3:6' },
+  { id: 't_green', n: '绿袖子', bpm: 116, mel: 'A4:1 C5:2 D5:1 E5:1.5 F5:.5 E5:1 D5:2 B4:1 G4:1.5 A4:.5 B4:1 C5:2 A4:1 A4:1.5 G#4:.5 A4:1 B4:2 G#4:1 E4:2 A4:1 C5:2 D5:1 E5:1.5 F5:.5 E5:1 D5:2 B4:1 G4:1.5 A4:.5 B4:1 C5:1.5 B4:.5 A4:1 G#4:1.5 F#4:.5 G#4:1 A4:3 R:3 G5:3 G5:1.5 F#5:.5 E5:1 D5:2 B4:1 G4:1.5 A4:.5 B4:1 C5:2 A4:1 A4:1.5 G#4:.5 A4:1 B4:2 G#4:1 E4:3 G5:3 G5:1.5 F#5:.5 E5:1 D5:2 B4:1 G4:1.5 A4:.5 B4:1 C5:1.5 B4:.5 A4:1 G#4:1.5 F#4:.5 G#4:1 A4:3 A4:2',
+    bass: 'R:1 A3:3 C4:3 G3:3 E3:3 A3:3 A3:3 E3:3 E3:3 A3:3 C4:3 G3:3 E3:3 A3:3 E3:3 A3:3 A3:3 C4:3 C4:3 G3:3 E3:3 A3:3 A3:3 E3:3 E3:3 C4:3 C4:3 G3:3 E3:3 A3:3 E3:3 A3:3 A3:2' },
+  { id: 't_canon', n: '卡农', bpm: 64, mel: 'F#5:2 E5:2 D5:2 C#5:2 B4:2 A4:2 B4:2 C#5:2 D5:2 C#5:2 B4:2 A4:2 G4:2 F#4:2 G4:2 E4:2 D5:1 F#5:1 A5:1 G5:1 F#5:1 D5:1 F#5:1 E5:1 D5:1 B4:1 D5:1 A5:1 G5:1 B5:1 A5:1 G5:1',
+    bass: 'D4:2 A3:2 B3:2 F#3:2 G3:2 D3:2 G3:2 A3:2 D4:2 A3:2 B3:2 F#3:2 G3:2 D3:2 G3:2 A3:2 D4:2 A3:2 B3:2 F#3:2 G3:2 D3:2 G3:2 A3:2' },
+  { id: 't_auld', n: '友谊地久天长', bpm: 88, mel: 'G4:1 C5:1.5 C5:.5 C5:1 E5:1 D5:1.5 C5:.5 D5:1 E5:1 C5:1.5 C5:.5 E5:1 G5:1 A5:3 A5:1 G5:1.5 E5:.5 E5:1 C5:1 D5:1.5 C5:.5 D5:1 E5:1 C5:1.5 A4:.5 A4:1 G4:1 C5:3',
+    bass: 'R:1 C4:4 G3:4 C4:4 F3:4 C4:4 G3:4 F3:2 G3:2 C4:3' },
+  { id: 't_bells', n: '铃儿响叮当', bpm: 120, fest: 'xmas', mel: 'E5:1 E5:1 E5:2 E5:1 E5:1 E5:2 E5:1 G5:1 C5:1.5 D5:.5 E5:4 F5:1 F5:1 F5:1.5 F5:.5 F5:1 E5:1 E5:1 E5:.5 E5:.5 E5:1 D5:1 D5:1 E5:1 D5:2 G5:2 E5:1 E5:1 E5:2 E5:1 E5:1 E5:2 E5:1 G5:1 C5:1.5 D5:.5 E5:4 F5:1 F5:1 F5:1 F5:1 F5:1 E5:1 E5:1 E5:.5 E5:.5 G5:1 G5:1 F5:1 D5:1 C5:4',
+    bass: 'C4:4 C4:4 C4:4 C4:4 F3:4 C4:4 G3:4 G3:4 C4:4 C4:4 C4:4 C4:4 F3:4 C4:4 G3:4 C4:4' },
+];
+const NOTE_I = { C: 0, D: 2, E: 4, F: 5, G: 7, A: 9, B: 11 };
+const midiOf = (s) => { const m = /^([A-G])([#b]?)(-?\d)$/.exec(s); return m ? 12 * (+m[3] + 1) + NOTE_I[m[1]] + (m[2] === '#' ? 1 : m[2] === 'b' ? -1 : 0) : null; };
+// a voice as [start, midi | null, length] in seconds, and its whole length
+function voiceOf(str, bpm) {
+  const sec = 60 / bpm, out = []; let t = 0;
+  for (const tok of str.trim().split(/\s+/)) { const [n, b] = tok.split(':'); const d = +b * sec; out.push([t, n === 'R' ? null : midiOf(n), d]); t += d; }
+  return { notes: out.filter(q => q[1] != null), len: t };
+}
+const tuneCache = new Map();
+function tuneOf(id) {
+  if (tuneCache.has(id)) return tuneCache.get(id);
+  const t = TUNES.find(q => q.id === id); if (!t) return null;
+  const mel = voiceOf(t.mel, t.bpm), bass = voiceOf(t.bass, t.bpm), reps = Math.max(1, Math.min(3, Math.ceil(55 / mel.len)));
+  const r = { ...t, mel, bass, loop: mel.len, d: +(mel.len * reps).toFixed(2), sub: '八音盒' };
+  tuneCache.set(id, r); return r;
+}
+// the whole list, in the order both phones play it: the app's songs, yours, then the music box (a festival's tune only in its days)
+function songList() {
+  const up = (G.songs || []).map(s => ({ id: 'u_' + s.id, n: s.title, sub: `${nameOf(KEY[s.char] || 'cs')} 加的`, up: s, d: +s.duration || 0 })).filter(s => s.d > 0);
+  const tunes = TUNES.filter(t => !t.fest || (G.fests && G.fests.has(t.fest))).map(t => tuneOf(t.id));
+  return [...SONG_FILES, ...up, ...tunes];
+}
+const songById = (id) => songList().find(s => s.id === id) || null;
+// what plays after a song: the next one, the same one, or one the shuffle picks — from the song and when it started, so
+// both phones pick the same one without asking each other
+function songAfter(id, mode, at) {
+  const L = songList(), i = L.findIndex(s => s.id === id);
+  if (!L.length) return null;
+  if (mode === 'one' && i >= 0) return L[i];
+  if (mode === 'shuf' && L.length > 1) { const r = skyRng('mu:' + at)(); let j = Math.floor(r * (L.length - 1)); if (j >= i && i >= 0) j++; return L[j]; }
+  return L[(i + 1) % L.length];
+}
+// where the song is now: walking forward from the one that started, one song after another, as both phones do
+function muNow(now = Date.now()) {
+  const m = G.mu; if (!m || !m.id) return null;
+  if (!m.on) { const s = songById(m.id); return s ? { s, pos: Math.max(0, m.pos || 0), at: m.at } : null; }
+  let s = songById(m.id), at = m.at, n = 0;
+  if (!s) return null;
+  while (s.d > 0 && now - at >= s.d * 1000 && n < 500) { at += s.d * 1000; s = songAfter(s.id, m.mode, at) || s; n++; }
+  return { s, pos: (now - at) / 1000, at };
+}
+
+/* the sound graph: one <audio> for files (through Web Audio), the music box and the piano into the same chain */
+const AU = { ctx: null, el: null, src: null, bus: null, vol: null, lp: null, pan: null, master: null, key: null, unlocked: false, url: '', synth: null, timer: 0, held: false };
+const SILENT = 'data:audio/wav;base64,UklGRiQAAABXQVZFZm10IBAAAAABAAEAQB8AAEAfAAABAAgAZGF0YQAAAAA=';
+function auInit() {
+  if (AU.ctx) return true;
+  const AC = window.AudioContext || window.webkitAudioContext; if (!AC) return false;
+  try {
+    const c = AU.ctx = new AC();
+    AU.el = new Audio(); AU.el.preload = 'auto'; AU.el.crossOrigin = 'anonymous'; AU.el.playsInline = true; AU.el.setAttribute('playsinline', '');
+    AU.src = c.createMediaElementSource(AU.el);
+    AU.bus = c.createGain(); AU.vol = c.createGain(); AU.lp = c.createBiquadFilter(); AU.lp.type = 'lowpass'; AU.lp.frequency.value = 20000;
+    AU.master = c.createGain(); AU.master.gain.value = store.get('hm_mute', 0) ? 0 : 1;
+    AU.key = c.createGain();   // the piano, which stands somewhere else: its own place
+    AU.keyLp = c.createBiquadFilter(); AU.keyLp.type = 'lowpass'; AU.keyLp.frequency.value = 20000;
+    AU.src.connect(AU.bus); AU.bus.connect(AU.vol).connect(AU.lp);
+    if (c.createStereoPanner) { AU.pan = c.createStereoPanner(); AU.keyPan = c.createStereoPanner(); AU.lp.connect(AU.pan).connect(AU.master); AU.key.connect(AU.keyLp).connect(AU.keyPan).connect(AU.master); }
+    else { AU.lp.connect(AU.master); AU.key.connect(AU.keyLp).connect(AU.master); }
+    AU.master.connect(c.destination);
+    AU.el.addEventListener('ended', () => { AU.ended = AU.url; if (G.open) later(muApply, 60); });
+    return true;
+  } catch (e) { AU.ctx = null; return false; }
+}
+// sound on a phone needs a tap: the first one in the house starts the sound and lets the <audio> play from then on
+function auUnlock() {
+  if (!auInit()) return;
+  try { if (AU.ctx.state === 'suspended') AU.ctx.resume(); } catch (e) {}
+  if (AU.unlocked) return;
+  AU.unlocked = true;
+  try { if (!AU.url) { const el = AU.el; el.src = SILENT; const p = el.play(); if (p && p.then) p.then(() => { if (!AU.url) el.pause(); }, () => { AU.unlocked = false; }); } } catch (e) { AU.unlocked = false; }
+  later(muApply, 30);
+}
+// what the house sounds like from where you stand (the speaker, or the computer, or the piano at x, y on floor f)
+function hearFrom(src, me) {
+  if (!src || !me) return { g: 0, lp: 20000, pan: 0, why: '' };
+  const L = LVS[G.lv], fi = me.fi < 0 ? 0 : me.fi, inRoom = (x, f) => L.rooms.find(r => r.f === f && x >= r.x0 && x < r.x1) || null;
+  const out = me.x < Math.min(...L.rooms.map(r => r.x0)), mine = out ? null : inRoom(me.x, fi), theirs = inRoom(src.x, src.f);
+  const other = !!(mine && theirs && mine.id !== theirs.id), floors = !out && fi !== src.f;
+  const dist = Math.hypot(me.x - src.x, (me.y - src.y) * 1.6) + (floors ? 18 : 0);
+  let g = clamp(1.08 - dist / 90, .15, 1), lp = 20000;
+  if (out) { g *= .42; lp = 650; } else if (floors) { g *= .6; lp = 950; } else if (other) { g *= .72; lp = 1500; }
+  return { g, lp, pan: clamp((src.x - me.x) / 35, -.8, .8), why: out ? 'out' : floors ? 'floor' : other ? 'wall' : 'room' };
+}
+// where the music comes from: the speaker if it is out, else the computer (quieter: its own little speaker)
+function avPiece(kind) { const p = dzPieces().find(q => avKind(q.id) === kind && q.placed !== false); return p ? { x: p.x, y: p.y, f: floorOfY(p.y), id: p.id } : null; }
+function muSource() { const s = avPiece('speaker'); if (s) return { ...s, k: 'speaker', g: 1 }; const c = avPiece('computer'); return c ? { ...c, k: 'computer', g: .55 } : null; }
+let auLast = '';
+function auPlace(force) {
+  if (!AU.ctx || !G.open) return;
+  const me = P[meK()]; if (!me) return;
+  const src = muSource(), key = `${me.x.toFixed(1)}|${me.y.toFixed(1)}|${me.fi}|${src ? src.x + ',' + src.y : '-'}`;
+  if (!force && key === auLast) return; auLast = key;
+  const t = AU.ctx.currentTime, h = hearFrom(src, me);
+  AU.vol.gain.setTargetAtTime(h.g * (src ? src.g : 0) * .95, t, .08); AU.lp.frequency.setTargetAtTime(h.lp, t, .08); if (AU.pan) AU.pan.pan.setTargetAtTime(h.pan, t, .08);
+  G.auHear = h;
+  const pi = avPiece('piano');
+  if (pi) { const k = hearFrom(pi, me); AU.key.gain.setTargetAtTime(k.g * .9, t, .05); AU.keyLp.frequency.setTargetAtTime(k.lp, t, .05); if (AU.keyPan) AU.keyPan.pan.setTargetAtTime(k.pan, t, .05); }
+}
+// one plucked note: the music box is a sine with a few bright overtones that rings and dies away; the piano is rounder
+function pluck(m, t, vol, len, kind, dest) {
+  const c = AU.ctx, g = c.createGain(), f = 440 * Math.pow(2, (m - 69) / 12);
+  g.gain.setValueAtTime(.0001, t); g.gain.exponentialRampToValueAtTime(vol, t + (kind === 'piano' ? .008 : .005)); g.gain.exponentialRampToValueAtTime(.0001, t + len);
+  g.connect(dest);
+  const parts = kind === 'piano' ? [[1, 1, 'triangle'], [2, .35, 'sine'], [3, .12, 'sine'], [4.01, .05, 'sine']] : [[1, 1, 'sine'], [2, .28, 'sine'], [3.01, .09, 'sine'], [4.2, .03, 'sine']];
+  for (const [mul, a, type] of parts) { const o = c.createOscillator(), og = c.createGain(); o.type = type; o.frequency.value = f * mul; og.gain.value = a; o.connect(og).connect(g); o.start(t); o.stop(t + len + .05); }
+}
+// the music box, from a point in its song: notes scheduled a moment ahead on the audio clock (no drift), only while on
+function synthStart(tune, pos) {
+  synthStop();
+  const c = AU.ctx, lp = tune.loop, into = ((pos % lp) + lp) % lp;
+  const S = AU.synth = { tune, base: c.currentTime - into, idx: [0, 0], voices: [tune.mel.notes, tune.bass.notes] };
+  S.voices.forEach((v, k) => { let i = 0; while (i < v.length && v[i][0] < into - .01) i++; S.idx[k] = i; });
+  const tick = () => {
+    if (AU.synth !== S) return;
+    const ahead = c.currentTime + .3;
+    for (let guard = 0; guard < 64; guard++) {
+      let best = -1, bt = Infinity;
+      S.voices.forEach((v, k) => { if (S.idx[k] < v.length) { const at = S.base + v[S.idx[k]][0]; if (at < bt) { bt = at; best = k; } } });
+      if (best < 0) { S.base += lp; S.idx = [0, 0]; continue; }
+      if (bt > ahead) break;
+      const n = S.voices[best][S.idx[best]++];
+      if (bt >= c.currentTime - .02) pluck(n[1], Math.max(bt, c.currentTime), best ? .1 : .2, best ? 2.2 : Math.min(1.8, .6 + n[2] * 2), 'box', AU.bus);
+    }
+  };
+  tick(); AU.timer = setInterval(tick, 60);
+}
+function synthStop() { clearInterval(AU.timer); AU.timer = 0; AU.synth = null; }
+// what each phone does every quarter second: be where the song is (the right song, at the right second), quietly fix drift
+function muApply() {
+  if (!G.open) return;
+  const now = muNow(), audible = !!(now && G.mu.on && muSource());
+  if (audible && !AU.held) { AU.held = true; try { API.song && API.song.hold(); } catch (e) {} }
+  if (!audible && AU.held) { AU.held = false; try { API.song && API.song.free(); } catch (e) {} }
+  if (!AU.ctx || !AU.unlocked) { avPaint(); return; }
+  if (!audible) { if (!AU.el.paused) AU.el.pause(); synthStop(); avPaint(); return; }
+  const s = now.s;
+  if (s.mel) {   // the music box
+    if (!AU.el.paused) AU.el.pause();
+    const cur = AU.synth ? (((AU.ctx.currentTime - AU.synth.base) % s.loop) + s.loop) % s.loop : 0, want = ((now.pos % s.loop) + s.loop) % s.loop, off = Math.abs(cur - want);
+    if (!AU.synth || AU.synth.tune.id !== s.id || Math.min(off, s.loop - off) > .35) synthStart(s, now.pos);
+  } else {
+    synthStop();
+    const url = s.src ? encodeURI(s.src) : (s.up && G.songUrl[s.up.id]) || '';
+    if (!url) { if (s.up) songFetch(s.up); avPaint(); return; }
+    const el = AU.el;
+    if (AU.url !== url) { AU.url = url; AU.ended = ''; el.src = url; el.load(); el.addEventListener('loadedmetadata', () => { if (AU.url === url) { const n2 = muNow(); if (n2 && n2.s.id === s.id) { try { el.currentTime = Math.min(n2.pos, s.d - .05); } catch (e) {} } el.play().catch(() => {}); } }, { once: true }); avPaint(); return; }
+    if (now.pos >= s.d - .05 || AU.ended === url) { avPaint(); return; }   // its end: wait for the next song, never start it over
+    if (el.readyState >= 1 && Math.abs(el.currentTime - now.pos) > .45) { try { el.currentTime = now.pos; } catch (e) {} }
+    if (el.paused) el.play().catch(() => {});
+  }
+  avPaint();
+}
+// the house's music, changed here: tell the partner, then be it here too. rev orders changes; a tie goes to CS.
+function muSet(next, quiet) {
+  G.mu = { ...next, rev: (G.mu.rev || 0) + 1, by: CHAR[meK()] };
+  if (!quiet) send('mu', { mu: G.mu });
+  muApply(); avScreenRender();
+}
+function muHeard(m) {
+  const x = m && m.mu;
+  if (!x || typeof x !== 'object' || typeof x.id !== 'string' || x.id.length > 40 || !Number.isFinite(x.at) || !Number.isInteger(x.rev)) return;
+  const mode = ['list', 'one', 'shuf'].includes(x.mode) ? x.mode : 'list';
+  const mine = G.mu.rev || 0;
+  if (x.rev < mine || (x.rev === mine && G.me === 'cs' && x.by !== 'char1')) return;
+  const was = G.mu.on;
+  G.mu = { id: x.id, at: x.at, on: !!x.on, pos: Number.isFinite(x.pos) ? x.pos : 0, mode, rev: x.rev, by: x.by === 'char2' ? 'char2' : 'char1' };
+  if (x.on && !was) { const s = songById(x.id); say(`🎵 ${nameOf(peerK())} 放了「${s ? s.n : '一首歌'}」`); if (!AU.unlocked) avNudge(); }
+  muApply(); avScreenRender();
+}
+function muPlay(id) {
+  const s = songById(id); if (!s) return;
+  auUnlock();
+  if (!muSource()) { say('先在 🎨 布置 里把小音箱或电脑摆出来'); return; }
+  if (G.tv && G.tv.on) tvSet({ ...G.tv, on: false, t: tvTime() });
+  muSet({ id, at: Date.now(), on: true, pos: 0, mode: G.mu.mode || 'list' });
+}
+function muToggle() {
+  auUnlock();
+  const n = muNow();
+  if (!n) { const L = songList(); if (L.length) muPlay(L[0].id); return; }
+  if (G.mu.on) muSet({ ...G.mu, id: n.s.id, at: n.at, on: false, pos: n.pos });
+  else { if (!muSource()) { say('先在 🎨 布置 里把小音箱或电脑摆出来'); return; } muSet({ ...G.mu, id: n.s.id, at: Date.now() - n.pos * 1000, on: true }); }
+}
+function muSkip(dir) {
+  const n = muNow(), L = songList(); if (!L.length) return;
+  const i = n ? L.findIndex(s => s.id === n.s.id) : -1, s = dir < 0 ? L[(i - 1 + L.length) % L.length] : (n ? songAfter(n.s.id, G.mu.mode === 'one' ? 'list' : G.mu.mode, Date.now()) : L[0]);
+  muPlay(s.id);
+}
+function muMode() { const order = ['list', 'shuf', 'one'], m = order[(order.indexOf(G.mu.mode || 'list') + 1) % 3], n = muNow(); muSet({ ...G.mu, mode: m, ...(n ? { id: n.s.id, at: n.at } : {}) }); say(m === 'shuf' ? '🔀 随机播放' : m === 'one' ? '🔂 单曲循环' : '🔁 按顺序放'); }
+function muStopLocal() { synthStop(); if (AU.el) { try { AU.el.pause(); } catch (e) {} } if (AU.held) { AU.held = false; try { API.song && API.song.free(); } catch (e) {} } }
+function muMute() {
+  const m = store.get('hm_mute', 0) ? 0 : 1; store.set('hm_mute', m);
+  if (AU.ctx) AU.master.gain.setTargetAtTime(m ? 0 : 1, AU.ctx.currentTime, .05);
+  say(m ? '🔇 这部手机先不出声（TA 那边照常）' : '🔊 有声音了'); avPaint();
+}
+// a song started on the partner's phone before this one had a tap: say so, and the next tap anywhere starts the sound
+function avNudge() { if (UI.avNow) UI.avNow.classList.add('hm-av-tap'); }
+
+/* the room: the speaker lights up and pulses, notes rise from it, the computer's screen shows what is on, the pet sways */
+const SCR = {
+  off: '<rect x="24" y="15" width="52" height="32" rx="3" fill="#2E3448"/><path d="M30 15L44 15L30 33Z" fill="#fff" opacity=".07"/>',
+  saver: '<rect x="24" y="15" width="52" height="32" rx="3" fill="url(#hmavsv)"/><path transform="translate(50 28) scale(2.1)" d="M0 4.6C-2.6 2.7-4.6 1-3.5-.9c.9-1.4 2.9-1.2 3.5.3.6-1.5 2.6-1.7 3.5-.3C4.6 1 2.6 2.7 0 4.6z" fill="#FF6F9F"/><circle cx="32" cy="21" r="1.2" fill="#fff"/><circle cx="68" cy="23" r="1" fill="#fff"/><circle cx="62" cy="40" r="1.1" fill="#fff"/><circle cx="35" cy="39" r=".9" fill="#fff"/>',
+  music: '<rect x="24" y="15" width="52" height="32" rx="3" fill="#3C2F5C"/><rect x="28" y="19" width="17" height="17" rx="2.5" fill="#FF9EC0"/><circle cx="36.5" cy="27.5" r="6.2" fill="#2E2A3C"/><circle cx="36.5" cy="27.5" r="2.2" fill="#FFE27A"/><g class="hm-av-bars">' + [[49, 9], [53, 15], [57, 6], [61, 12], [65, 17], [69, 8]].map(([x, h], i) => `<rect x="${x}" y="${36 - h}" width="2.6" height="${h}" rx="1" fill="#8FE3FF" style="--i:${i}"/>`).join('') + '</g><rect x="28" y="40.5" width="44" height="2" rx="1" fill="#5D4E85"/><rect x="28" y="40.5" width="18" height="2" rx="1" fill="#FF8FB3"/>',
+  video: '<rect x="24" y="15" width="52" height="32" rx="3" fill="#24324A"/><path d="M24 40Q40 30 52 37T76 33V47H24Z" fill="#2F4A5E"/><circle cx="50" cy="29" r="7" fill="#fff" opacity=".9"/><path d="M47.6 25.4V32.6L53.6 29Z" fill="#E0508F"/>',
+};
+function avPaint() {
+  if (!UI.props || !G.open) return;
+  const on = !!(G.mu && G.mu.on && muNow()), src = muSource(), s = on ? muNow().s : null, beat = s && s.bpm ? 60 / s.bpm : .55;
+  UI.root.style.setProperty('--hm-beat', beat.toFixed(3) + 's');
+  for (const el of UI.props.querySelectorAll('.hm-dz-item[data-av]')) {
+    const k = el.dataset.av, live = on && src && src.id === el.dataset.dz;
+    el.classList.toggle('hm-av-on', !!live);
+    if (k === 'computer') {
+      const want = G.tv && G.tv.on ? 'video' : G.avShow && G.avShow.on ? 'photo' : on ? 'music' : 'saver', g = el.querySelector('.hm-av-scr');
+      if (g && g.dataset.k !== want + (want === 'photo' ? G.avShow.i : '')) {
+        g.dataset.k = want + (want === 'photo' ? G.avShow.i : '');
+        if (want === 'photo') { const ph = (G.avPhotos || [])[G.avShow.i]; g.innerHTML = ph ? `<rect x="24" y="15" width="52" height="32" rx="3" fill="#fff"/><image href="${esc(ph.image)}" x="25.5" y="16.5" width="49" height="29" preserveAspectRatio="xMidYMid slice"/>` : SCR.saver; }
+        else if (want === 'video' && G.tv.v) g.innerHTML = `<rect x="24" y="15" width="52" height="32" rx="3" fill="#24324A"/><image href="https://i.ytimg.com/vi/${encodeURIComponent(G.tv.v)}/mqdefault.jpg" x="24" y="15" width="52" height="32" preserveAspectRatio="xMidYMid slice"/><circle cx="50" cy="31" r="5.5" fill="#fff" opacity=".85"/><path d="M48.2 28.2V33.8L52.8 31Z" fill="#E0508F"/>`;
+        else g.innerHTML = SCR[want];
+      }
+    }
+  }
+  if (pet && pet.el) pet.el.classList.toggle('hm-groove', on && !!src && !REDUCE);
+  if (UI.avNow) {
+    UI.avNow.hidden = !on && !(G.tv && G.tv.on && !G.avOpen);
+    if (!UI.avNow.hidden) {
+      if (G.avTop) UI.avNow.style.top = (!G.avTop[2] && UI.todo && !UI.todo.hidden ? G.avTop[1] : G.avTop[0]) + 'px';
+      const tvOn = G.tv && G.tv.on && !on;
+      UI.avNow.querySelector('.hm-av-t').textContent = tvOn ? `📺 ${G.tv.by === CHAR[meK()] ? '你' : nameOf(peerK())}在放「${G.tv.n || '一个视频'}」· 一起看` : `🎵 ${s.n}${s.sub ? ' · ' + s.sub : ''}`;
+      UI.avNow.querySelector('[data-a="av-mute"]').textContent = store.get('hm_mute', 0) ? '🔇' : '🔊';
+      const pp = UI.avNow.querySelector('[data-a="av-pp"]'); pp.hidden = tvOn; pp.textContent = on ? '⏸' : '▶'; pp.setAttribute('aria-label', on ? '暂停' : '放');
+      UI.avNow.classList.toggle('hm-av-tv', !!tvOn);
+    }
+  }
+  actsButton();
+}
+// notes rising from the speaker while it plays (one every two beats; none under reduced motion)
+function avNotes() {
+  if (REDUCE || !G.open || !UI.props) return;
+  const el = UI.props.querySelector('.hm-dz-item.hm-av-on[data-av="speaker"]'); if (!el) return;
+  const n = document.createElement('i'); n.className = 'hm-av-note'; n.textContent = Math.random() < .5 ? '♪' : '♫';
+  n.style.left = (20 + Math.random() * 50) + '%'; n.style.color = ['#FF8FB3', '#8FE3FF', '#FFE27A', '#B9A7F2'][Math.floor(Math.random() * 4)];
+  el.appendChild(n); setTimeout(() => n.remove(), 2300);
+}
+// every quarter second while the house is open: where the song is, where you are, the clock on the screen
+function avTick() {
+  if (!G.open) return;
+  if (G.mu && G.mu.on) {
+    const n = muNow();
+    // a song that ended moves on: CS (or whoever is home alone) says so, the other phone already did the same sum
+    if (n && G.mu.id !== n.s.id && (G.me === 'cs' || !G.partner.on)) { G.mu = { ...G.mu, id: n.s.id, at: n.at, rev: (G.mu.rev || 0) + 1, by: CHAR[meK()] }; send('mu', { mu: G.mu }); }
+    muApply();
+    if ((G.avBeat = (G.avBeat || 0) + 1) % 5 === 0) avNotes();
+  }
+  auPlace();
+  avScreenTick();
+}
+
+/* the computer's big screen: 🎵 音乐 · 🖼️ 相册 · 🎬 小电影 · 📺 一起看. Open by walking up to the computer and tapping it;
+   ✕ / Esc closes it and the music goes on. Every list item is a button, every value from a person goes through esc(). */
+const AV_TABS = [['music', '🎵 音乐'], ['photo', '🖼️ 相册'], ['film', '🎬 小电影'], ['watch', '📺 一起看']];
+const fmtT = (s) => { s = Math.max(0, Math.floor(s || 0)); return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`; };
+function avScreenOpen(tab) {
+  if (!UI.avMon) return;
+  auUnlock();
+  G.avOpen = true; G.avTab = tab || G.avTab || 'music';
+  UI.avMon.hidden = false; UI.root.classList.add('hm-av-open');
+  closeSheet(); closeActs(); keysClose();
+  if (G.avTab === 'photo') phLoad().then(() => avScreenRender());
+  if (G.avTab === 'film') filmsLoad();
+  avScreenRender(true);
+  const f = UI.avMon.querySelector('.hm-av-tab.on'); if (f) f.focus({ preventScroll: true });
+}
+function avScreenClose() {
+  if (!G.avOpen) return;
+  G.avOpen = false; if (UI.avMon) UI.avMon.hidden = true; UI.root.classList.remove('hm-av-open');
+  ytDrop();   // a video is never left playing where nobody can see it (and YouTube asks for that too)
+  avPaint();
+}
+function avScreenRender(force) {
+  if (!UI.avMon || !G.avOpen) return;
+  const tab = G.avTab;
+  if (force || UI.avMon.dataset.tab !== tab) {
+    UI.avMon.dataset.tab = tab;
+    UI.avTabs.innerHTML = AV_TABS.map(([k, n]) => `<button type="button" role="tab" class="hm-av-tab${k === tab ? ' on' : ''}" aria-selected="${k === tab}" data-avtab="${k}">${n}</button>`).join('');
+  }
+  UI.avPane.innerHTML = tab === 'music' ? musicHtml() : tab === 'photo' ? photoHtml() : tab === 'film' ? filmHtml() : watchHtml();
+  if (tab === 'watch') ytMount();
+  avScreenTick();
+}
+// the bits that move every quarter second: the clock and the bar on the music screen, the photo that is up
+function avScreenTick() {
+  if (!G.avOpen || !UI.avPane) return;
+  if (G.avTab === 'music') {
+    const n = muNow(), bar = UI.avPane.querySelector('.hm-av-bar i'), t = UI.avPane.querySelector('.hm-av-pos');
+    if (n && bar) { bar.style.width = (100 * Math.min(1, n.pos / (n.s.d || 1))).toFixed(1) + '%'; if (t) t.textContent = fmtT(n.pos); }
+    const cur = UI.avPane.dataset.song || '', id = n ? n.s.id + (G.mu.on ? '1' : '0') : '';
+    if (cur !== id) { UI.avPane.dataset.song = id; UI.avPane.innerHTML = musicHtml(); }
+  }
+  if (G.avTab === 'photo') { const i = phIndex(); if (UI.avPane.dataset.ph !== String(i)) { UI.avPane.innerHTML = photoHtml(); } }
+  if (G.avTab === 'watch') tvSync();
+}
+
+/* 🎵 */
+function musicHtml() {
+  const n = muNow(), cur = n ? n.s : null, on = !!(G.mu && G.mu.on), src = muSource(), mode = G.mu.mode || 'list';
+  const row = (s, i) => {
+    const mine = s.up && s.up.char === CHAR[meK()], playing = cur && cur.id === s.id;
+    return `<div class="hm-av-row${playing ? ' on' : ''}"><button type="button" data-song="${esc(s.id)}" aria-pressed="${!!playing}"><span class="hm-av-i">${playing && on ? '🔊' : i}</span><b>${esc(s.n)}</b><small>${esc(s.sub || '')}</small><small class="hm-av-d">${fmtT(s.d)}</small></button>${mine ? `<button type="button" class="hm-av-del" data-del="${esc(s.up.id)}" aria-label="删掉${esc(s.n)}">🗑</button>` : ''}</div>`;
+  };
+  const L = songList(), ours = L.filter(s => !s.mel), box = L.filter(s => s.mel);
+  const canAdd = !!(API.songs && API.songs.ok && API.songs.ok());
+  return `<div class="hm-av-now2"><div class="hm-av-cover" aria-hidden="true">${VINYL}</div><div class="hm-av-tt"><b>${cur ? esc(cur.n) : '还没放歌'}</b><small>${cur ? esc(cur.sub || '') : '点下面的歌开始放'}</small>
+    <div class="hm-av-bar"><i></i></div><div class="hm-av-times"><span class="hm-av-pos">${fmtT(n ? n.pos : 0)}</span><span>${fmtT(cur ? cur.d : 0)}</span></div></div></div>
+    <div class="hm-av-ctl"><button type="button" data-a="av-prev" aria-label="上一首">⏮</button><button type="button" class="big" data-a="av-pp" aria-label="${on ? '暂停' : '放'}">${on ? '⏸' : '▶'}</button><button type="button" data-a="av-next" aria-label="下一首">⏭</button><button type="button" data-a="av-mode" aria-label="播放方式">${mode === 'shuf' ? '🔀' : mode === 'one' ? '🔂' : '🔁'}</button><button type="button" data-a="av-mute" aria-label="这部手机静音">${store.get('hm_mute', 0) ? '🔇' : '🔊'}</button></div>
+    <div class="hm-av-chips"><span class="hm-av-chip">${src ? (src.k === 'speaker' ? '🔊 从小音箱放出来' : '💻 电脑自己的小喇叭 · 摆一个小音箱更好听') : '先在 🎨 布置 里把小音箱或电脑摆出来'}</span>${G.partner.on ? `<span class="hm-av-chip p">💞 ${esc(nameOf(peerK()))} 也在家 · 听到的是同一秒</span>` : ''}</div>
+    <div class="hm-av-h"><span>我们的歌</span>${canAdd ? '<button type="button" class="hm-av-add" data-a="av-add">＋ 加一首</button>' : ''}</div>
+    ${G.avUp ? upHtml() : ''}
+    <div class="hm-av-list">${ours.map((s, i) => row(s, i + 1)).join('')}</div>
+    <div class="hm-av-h"><span>八音盒 · 手机自己弹的老曲子</span></div>
+    <div class="hm-av-list">${box.map((s, i) => row(s, ours.length + i + 1)).join('')}</div>
+    <p class="hm-av-note2">想加一首老曲子？告诉 Claude 曲名就好。</p>`;
+}
+const VINYL = '<svg viewBox="0 0 64 64"><rect width="64" height="64" rx="12" fill="#FF9EC0"/><circle cx="32" cy="32" r="23" fill="#2E2A3C"/><circle cx="32" cy="32" r="16" fill="none" stroke="#4A4560" stroke-width="1"/><circle cx="32" cy="32" r="8.5" fill="#FFE27A"/><path d="M32 36.2c-2.4-1.8-4.2-3.3-3.2-5 .8-1.3 2.6-1.1 3.2.3.6-1.4 2.4-1.6 3.2-.3 1 1.7-.8 3.2-3.2 5z" fill="#FF6F9F"/></svg>';
+
+/* ＋ 加一首: a file from the phone or the laptop, into the couple's own private storage (API.songs), on both phones */
+const UP_MAX = 10 * 1024 * 1024, UP_N = 20;
+function upHtml() {
+  const u = G.avUp;
+  if (u.busy) return `<div class="hm-av-upf"><b>正在上传「${esc(u.title)}」…</b><small>${u.pct ? u.pct + '%' : ''} 别关掉家</small></div>`;
+  return `<form class="hm-av-upf" data-a="av-upform" onsubmit="return false"><label><span>歌名</span><input type="text" maxlength="40" value="${esc(u.title)}" data-r2="uptitle" aria-label="歌名"></label>
+    <small>${fmtT(u.d)} · ${(u.file.size / 1048576).toFixed(1)} MB</small><div class="hm-av-upb"><button type="button" data-a="av-upgo" class="hm-av-go">上传</button><button type="button" data-a="av-upno">取消</button></div></form>`;
+}
+function upPick() {
+  if (!(API.songs && API.songs.ok && API.songs.ok())) return;
+  if ((G.songs || []).length >= UP_N) { say(`歌单里最多放 ${UP_N} 首自己的歌，先删掉一首`); return; }
+  const inp = document.createElement('input'); inp.type = 'file'; inp.accept = 'audio/*,.mp3,.m4a,.aac,.wav';
+  inp.onchange = () => {
+    const f = inp.files && inp.files[0]; if (!f) return;
+    if (f.size > UP_MAX) { say('这首太大了：一首歌要在 10 MB 以内'); return; }
+    const a = new Audio(), url = URL.createObjectURL(f);
+    a.preload = 'metadata'; a.src = url;
+    a.onloadedmetadata = () => { const d = a.duration; URL.revokeObjectURL(url); if (!Number.isFinite(d) || d < 1) { say('这个文件放不了，换一个 mp3 / m4a 试试'); return; } G.avUp = { file: f, d: Math.round(d * 100) / 100, title: f.name.replace(/\.[^.]+$/, '').slice(0, 40) || '我们的歌' }; avScreenRender(); };
+    a.onerror = () => { URL.revokeObjectURL(url); say('这个文件放不了，换一个 mp3 / m4a 试试'); };
+  };
+  inp.click();
+}
+async function upGo() {
+  const u = G.avUp; if (!u || u.busy) return;
+  const t = UI.avPane.querySelector('[data-r2="uptitle"]'), title = (t ? t.value : u.title).trim().slice(0, 40) || '我们的歌';
+  u.title = title; u.busy = true; avScreenRender();
+  try {
+    await API.songs.add(u.file, title, u.d, (p) => { u.pct = p; const b = UI.avPane && UI.avPane.querySelector('.hm-av-upf small'); if (b) b.textContent = p + '% 别关掉家'; });
+    G.avUp = null; await songsLoad(); send('songs', {}); say(`🎵 「${title}」加好了，${G.partner.on ? nameOf(peerK()) + '那边也有了' : '两个人的歌单里都有'}`);
+  } catch (e) { u.busy = false; say(/full/.test(e && e.message) ? `歌单里最多放 ${UP_N} 首自己的歌` : /big/.test(e && e.message) ? '这首太大了：一首歌要在 10 MB 以内' : '没传上去，网络好像不太好，再试一次'); }
+  avScreenRender();
+}
+async function upDel(id) {
+  const s = (G.songs || []).find(q => q.id === id); if (!s) return;
+  if (G.avDel !== id) { G.avDel = id; say(`再点一次 🗑 就删掉「${s.title}」`); later(() => { if (G.avDel === id) G.avDel = null; }, 4000); return; }
+  G.avDel = null;
+  try { await API.songs.remove(id); } catch (e) { say('没删掉，等会儿再试'); return; }
+  if (G.mu.id === 'u_' + id) muSet({ ...G.mu, on: false, pos: 0 });
+  await songsLoad(); send('songs', {}); avScreenRender();
+}
+async function songsLoad() {
+  if (!(API.songs && API.songs.ok && API.songs.ok())) { G.songs = []; return; }
+  try { G.songs = (await API.songs.list()) || []; } catch (e) { G.songs = G.songs || []; }
+  if (G.avOpen) avScreenRender();
+}
+// a song of yours is downloaded once on each phone (API.songs keeps it), then played from the phone itself
+async function songFetch(up) {
+  if (!up || G.songUrl[up.id] || G.songGet[up.id]) return;
+  G.songGet[up.id] = true;
+  try { const b = await API.songs.blob(up.id); if (b) G.songUrl[up.id] = URL.createObjectURL(b); } catch (e) {}
+  G.songGet[up.id] = false;
+  if (G.open) muApply();
+}
+
+/* 🖼️ your photos from 我们的时光, one every five seconds, the same one on both phones (shared like the music: `ph`) */
+const PH_MS = 5000;
+async function phLoad() { if (G.avPhotos) return G.avPhotos; try { G.avPhotos = (await API.photos()) || []; } catch (e) { G.avPhotos = []; } return G.avPhotos; }
+function phIndex() { const s = G.avShow, n = (G.avPhotos || []).length; if (!s || !n) return 0; if (!s.on) return ((s.i % n) + n) % n; return (((s.i + Math.floor((Date.now() - s.at) / PH_MS)) % n) + n) % n; }
+function phSet(next) { G.avShow = { ...next, rev: ((G.avShow && G.avShow.rev) || 0) + 1, by: CHAR[meK()] }; send('ph', { show: G.avShow }); avPaint(); if (G.avOpen) avScreenRender(); }
+function phHeard(m) {
+  const x = m && m.show; if (!x || !Number.isInteger(x.i) || !Number.isFinite(x.at) || !Number.isInteger(x.rev)) return;
+  const mine = (G.avShow && G.avShow.rev) || 0; if (x.rev < mine || (x.rev === mine && G.me === 'cs')) return;
+  G.avShow = { on: !!x.on, i: x.i, at: x.at, rev: x.rev, by: x.by };
+  phLoad().then(() => { avPaint(); if (G.avOpen) avScreenRender(); });
+}
+function photoHtml() {
+  const L = G.avPhotos;
+  if (!L) return '<p class="hm-av-empty">正在拿照片…</p>';
+  if (!L.length) return '<p class="hm-av-empty">「我们的时光」里还没有照片。放几张进去，这里就能一张一张放给你们看。</p>';
+  const i = phIndex(), ph = L[i], on = !!(G.avShow && G.avShow.on), n = muNow();
+  UI.avPane && (UI.avPane.dataset.ph = String(i));
+  return `<div class="hm-av-photo"><img src="${esc(ph.image)}" alt="${esc(ph.caption || '我们的照片')}" onerror="this.closest('.hm-av-photo').classList.add('hm-av-dead')"><span>照片暂时打不开</span></div>
+    <div class="hm-av-cap">${esc(ph.date || '')}${ph.caption ? ' · ' + esc(ph.caption) : ''} · 第 ${i + 1} 张 / 共 ${L.length} 张</div>
+    <div class="hm-av-ctl"><button type="button" data-a="ph-prev" aria-label="上一张">⏮</button><button type="button" class="big" data-a="ph-pp" aria-label="${on ? '停' : '放'}">${on ? '⏸' : '▶'}</button><button type="button" data-a="ph-next" aria-label="下一张">⏭</button></div>
+    <div class="hm-av-chips">${n && G.mu.on ? `<span class="hm-av-chip">🎵 配乐：${esc(n.s.n)}</span>` : '<span class="hm-av-chip">🎵 想要配乐，在「音乐」里放一首</span>'}${G.partner.on ? `<span class="hm-av-chip p">👀 ${esc(nameOf(peerK()))} 那边是同一张</span>` : ''}<span class="hm-av-chip">💻 屋里的小电脑也在放</span></div>`;
+}
+
+/* 🎬 the films you have opened before: the latest 周年 film and your 生日 surprises; the ones still to come stay locked */
+async function filmsLoad() { try { G.avFilms = (await API.films()) || []; } catch (e) { G.avFilms = []; } if (G.avOpen && G.avTab === 'film') avScreenRender(); }
+function filmHtml() {
+  const L = G.avFilms;
+  if (!L) return '<p class="hm-av-empty">正在找小电影…</p>';
+  if (!L.length) return '<p class="hm-av-empty">还没有小电影。周年和生日那天打开过的，以后都能在这里重看。</p>';
+  return L.map(f => `<div class="hm-av-film"><span class="ic" aria-hidden="true">${f.k === 'anniv' ? '🎞️' : '🎂'}</span><div><b>${esc(f.n)}</b><small>${esc(f.sub || '')}</small></div>${f.ok ? `<button type="button" class="hm-av-go" data-film="${esc(f.k)}|${esc(f.id || '')}">▶ 重看</button>` : `<span class="hm-av-lock">🔒 ${esc(f.lock || '到了那天')}</span>`}</div>`).join('');
+}
+async function filmPlay(k, id) {
+  muStopLocal(); G.filmOn = true;
+  let ok = false; try { ok = await API.playFilm(k, id); } catch (e) {}
+  if (!ok) { G.filmOn = false; say('暂时打不开，等会儿再试'); muApply(); return; }
+  // back to the house's music once the film is closed
+  const wait = () => { if (!G.open) return; if (API.filmOpen && API.filmOpen()) { later(wait, 600); return; } G.filmOn = false; muApply(); };
+  later(wait, 1500);
+}
+
+/* 📺 一起看: a YouTube link, both phones on the same second. YouTube's own player (youtube-nocookie), never hidden, at
+   least 200 px each way; what travels is the video, the second, and whether it is playing (`tv`), and reactions (`rx`). */
+const RX = ['❤️', '😂', '😮', '😭', '👏'];
+function ytId(s) {
+  s = String(s || '').trim();
+  if (/^[A-Za-z0-9_-]{11}$/.test(s)) return s;
+  try {
+    const u = new URL(/^https?:/i.test(s) ? s : 'https://' + s), h = u.hostname.replace(/^(www|m|music)\./, '');
+    let id = '';
+    if (h === 'youtu.be') id = u.pathname.slice(1, 12);
+    else if (h === 'youtube.com' || h === 'youtube-nocookie.com') { id = (u.searchParams.get('v') || '').slice(0, 11); if (!id) { const m = /\/(?:shorts|embed|live|v)\/([A-Za-z0-9_-]{11})/.exec(u.pathname); if (m) id = m[1]; } }
+    return /^[A-Za-z0-9_-]{11}$/.test(id) ? id : '';
+  } catch (e) { return ''; }
+}
+const tvTime = () => (G.tv ? (G.tv.on ? G.tv.t + (Date.now() - G.tv.at) / 1000 : G.tv.t) : 0);
+function watchHtml() {
+  const tv = G.tv, list = (G.view.tv || []).slice().reverse();
+  return `<form class="hm-av-url" data-a="tv-form" onsubmit="return false"><input type="url" inputmode="url" placeholder="贴一个 YouTube 链接…" aria-label="YouTube 链接" data-r2="tvurl"><button type="button" class="hm-av-go" data-a="tv-go">放</button></form>
+    <div class="hm-av-vid"><div class="hm-av-yt" data-r2="yt"></div>${tv && tv.v ? '' : '<p class="hm-av-empty">贴一个链接，两个人一起看。一边暂停两边都停，一边拖进度两边都跳过去。</p>'}<div class="hm-av-rxfly" aria-hidden="true"></div></div>
+    ${tv && tv.v ? `<div class="hm-av-rx">${RX.map(e => `<button type="button" data-rx="${e}" aria-label="发一个 ${e}">${e}</button>`).join('')}</div>` : ''}
+    <div class="hm-av-chips">${G.partner.on ? `<span class="hm-av-chip p">💞 ${esc(nameOf(peerK()))} ${G.tvPeer ? '也在看' : '在家 · 放了 TA 就能一起看'}</span>` : `<span class="hm-av-chip">${esc(nameOf(peerK()))} 回家以后，放的是同一个画面</span>`}</div>
+    ${list.length ? `<div class="hm-av-h"><span>我们的片单</span></div><div class="hm-av-list">${list.map(q => `<div class="hm-av-row${tv && tv.v === q.v ? ' on' : ''}"><button type="button" data-tv="${esc(q.v)}"><span class="hm-av-i">▶</span><b>${esc(q.n || q.v)}</b><small>${esc(nameOf(KEY[q.by] || 'cs'))} 加的</small></button><button type="button" class="hm-av-del" data-tvdel="${esc(q.v)}" aria-label="从片单里拿掉">✕</button></div>`).join('')}</div>` : ''}`;
+}
+function ytLoad() {
+  if (window.YT && window.YT.Player) return Promise.resolve();
+  if (G.ytP) return G.ytP;
+  G.ytP = new Promise((res, rej) => {
+    const prev = window.onYouTubeIframeAPIReady;
+    window.onYouTubeIframeAPIReady = () => { try { if (prev) prev(); } catch (e) {} res(); };
+    const s = document.createElement('script'); s.src = 'https://www.youtube.com/iframe_api'; s.async = true;
+    s.onerror = () => { G.ytP = null; rej(new Error('yt')); };
+    document.head.appendChild(s);
+    setTimeout(() => { if (!(window.YT && window.YT.Player)) { G.ytP = null; rej(new Error('yt-timeout')); } }, 15000);
+  });
+  return G.ytP;
+}
+function ytMount() {
+  const box = UI.avPane && UI.avPane.querySelector('[data-r2="yt"]');
+  if (!box || !G.tv || !G.tv.v) return;
+  ytLoad().then(() => {
+    if (!G.avOpen || G.avTab !== 'watch' || !box.isConnected) return;
+    G.yt = new window.YT.Player(box, {
+      host: 'https://www.youtube-nocookie.com', videoId: G.tv.v, width: '100%', height: '100%',
+      playerVars: { playsinline: 1, rel: 0, modestbranding: 1, start: Math.floor(tvTime()) },
+      events: { onReady: () => { G.ytReady = true; tvSync(true); }, onStateChange: (e) => ytState(e.data) },
+    });
+  }, () => say('YouTube 打不开，网络好像不太好'));
+}
+function ytDrop() { if (G.yt) { try { G.yt.destroy(); } catch (e) {} } G.yt = null; G.ytReady = false; }
+// the player told us something: if it was the person here (not us following the partner), everyone follows them
+function ytState(s) {
+  if (!G.yt || !G.tv || performance.now() < (G.tvMute || 0)) return;
+  let t = 0; try { t = G.yt.getCurrentTime(); } catch (e) {}
+  if (s === 1) { ytTitle(); if (!G.tv.on || Math.abs(t - tvTime()) > 1.5) tvSet({ ...G.tv, on: true, t, at: Date.now() }); }
+  else if (s === 2 && G.tv.on) tvSet({ ...G.tv, on: false, t, at: Date.now() });
+  else if (s === 0 && G.tv.on) tvSet({ ...G.tv, on: false, t, at: Date.now() });
+}
+function ytTitle() {
+  let n = ''; try { n = (G.yt.getVideoData() || {}).title || ''; } catch (e) {}
+  n = String(n).slice(0, 60);
+  if (n && G.tv.n !== n) { G.tv = { ...G.tv, n }; send('tv', { tv: G.tv }); }
+  const has = (G.view.tv || []).some(q => q.v === G.tv.v);
+  if (!has) act({ t: 'tvadd', v: G.tv.v, n: n || G.tv.v, at: Date.now() });
+  else if (n && (G.view.tv || []).some(q => q.v === G.tv.v && q.n !== n)) act({ t: 'tvadd', v: G.tv.v, n, at: Date.now() });
+}
+// follow the shared state: the right video, the right second (within 1.5 s), playing or not
+function tvSync(force) {
+  if (!G.yt || !G.ytReady || !G.tv) return;
+  const want = tvTime();
+  try {
+    const vd = (G.yt.getVideoData && G.yt.getVideoData()) || {};
+    if (vd.video_id && vd.video_id !== G.tv.v) { G.tvMute = performance.now() + 1500; G.yt.loadVideoById({ videoId: G.tv.v, startSeconds: want }); if (!G.tv.on) G.yt.pauseVideo(); return; }
+    const st = G.yt.getPlayerState(), t = G.yt.getCurrentTime();
+    if (force || Math.abs(t - want) > 1.5) { G.tvMute = performance.now() + 1200; G.yt.seekTo(want, true); }
+    if (G.tv.on && st !== 1 && st !== 3) { G.tvMute = performance.now() + 1200; G.yt.playVideo(); }
+    if (!G.tv.on && st === 1) { G.tvMute = performance.now() + 1200; G.yt.pauseVideo(); }
+  } catch (e) {}
+}
+function tvSet(next, quiet) {
+  G.tv = { v: next.v, n: next.n || '', t: Math.max(0, +next.t || 0), at: next.at || Date.now(), on: !!next.on, rev: ((G.tv && G.tv.rev) || 0) + 1, by: CHAR[meK()] };
+  if (!quiet) send('tv', { tv: G.tv });
+  if (G.tv.on && G.mu && G.mu.on) { const n = muNow(); if (n) muSet({ ...G.mu, id: n.s.id, at: n.at, on: false, pos: n.pos }); }   // the video's sound, not the music
+  tvSync(); avPaint();
+}
+function tvHeard(m) {
+  const x = m && m.tv;
+  if (!x || typeof x !== 'object' || !/^[A-Za-z0-9_-]{11}$/.test(x.v || '') || !Number.isFinite(x.t) || !Number.isFinite(x.at) || !Number.isInteger(x.rev)) return;
+  const mine = (G.tv && G.tv.rev) || 0;
+  if (x.rev < mine || (x.rev === mine && G.me === 'cs' && x.by !== 'char1')) return;
+  const was = G.tv && G.tv.on && G.tv.v === x.v;
+  G.tv = { v: x.v, n: String(x.n || '').slice(0, 60), t: Math.max(0, x.t), at: x.at, on: !!x.on, rev: x.rev, by: x.by === 'char2' ? 'char2' : 'char1' };
+  G.tvPeer = true;
+  if (x.on && !was && !(G.avOpen && G.avTab === 'watch')) say(`📺 ${nameOf(peerK())} 在放「${G.tv.n || '一个视频'}」· 点上面一起看`);
+  if (G.avOpen && G.avTab === 'watch') { if (!G.yt) avScreenRender(); else tvSync(); }
+  avPaint();
+}
+function tvGo(v) {
+  const id = ytId(v);
+  if (!id) { say('这不是 YouTube 的链接：复制视频的分享链接再贴进来'); return; }
+  ytDrop(); tvSet({ v: id, n: '', t: 0, at: Date.now(), on: true });
+  avScreenRender();
+}
+function rxFly(e, who) {
+  const box = UI.avPane && UI.avPane.querySelector('.hm-av-rxfly');
+  if (box && G.avOpen && G.avTab === 'watch') { const s = document.createElement('span'); s.textContent = e; s.style.left = (12 + Math.random() * 70) + '%'; box.appendChild(s); setTimeout(() => s.remove(), 2200); }
+  else if (who === 'peer') bubble(P[peerK()], e);
+}
+// one hook for every button the speaker, the computer and the piano add (onClick asks this first)
+function avClick(b) {
+  const d = b.dataset;
+  if (d.avtab) { G.avTab = d.avtab; if (d.avtab !== 'watch') ytDrop(); if (d.avtab === 'photo') phLoad().then(() => avScreenRender()); if (d.avtab === 'film') filmsLoad(); avScreenRender(true); const t = UI.avMon.querySelector('.hm-av-tab.on'); if (t) t.focus({ preventScroll: true }); return true; }
+  if (d.song) { muPlay(d.song); return true; }
+  if (d.del) { upDel(d.del); return true; }
+  if (d.film) { const [k, id] = d.film.split('|'); filmPlay(k, id); return true; }
+  if (d.tv) { tvGo(d.tv); return true; }
+  if (d.tvdel) { act({ t: 'tvdel', v: d.tvdel }); later(avScreenRender, 50); return true; }
+  if (d.rx) { if (RX.includes(d.rx)) { rxFly(d.rx, 'me'); send('rx', { e: d.rx }); } return true; }
+  if (d.pk != null) return true;   // the piano's keys play on pointerdown (data-pk: data-key is the keyboard hints' label)
+  switch (d.a) {
+    case 'av-open': auUnlock(); avScreenOpen(G.tv && G.tv.on && !(G.mu && G.mu.on) ? 'watch' : 'music'); return true;
+    case 'av-close': avScreenClose(); return true;
+    case 'av-pp': muToggle(); return true;
+    case 'av-prev': muSkip(-1); return true;
+    case 'av-next': muSkip(1); return true;
+    case 'av-mode': muMode(); return true;
+    case 'av-mute': auUnlock(); muMute(); if (G.avOpen) avScreenRender(); return true;
+    case 'av-add': upPick(); return true;
+    case 'av-upgo': upGo(); return true;
+    case 'av-upno': G.avUp = null; avScreenRender(); return true;
+    case 'ph-pp': { const i = phIndex(); phSet({ on: !(G.avShow && G.avShow.on), i, at: Date.now() }); return true; }
+    case 'ph-prev': case 'ph-next': { const n = (G.avPhotos || []).length; if (!n) return true; const i = (phIndex() + (d.a === 'ph-next' ? 1 : -1) + n) % n; phSet({ on: !!(G.avShow && G.avShow.on), i, at: Date.now() }); return true; }
+    case 'tv-go': { const inp = UI.avPane.querySelector('[data-r2="tvurl"]'); tvGo(inp ? inp.value : ''); return true; }
+    case 'keys-x': keysClose(); return true;
+    case 'keys-lo': keysOct(-1); return true;
+    case 'keys-hi': keysOct(1); return true;
+  }
+  return false;
+}
+
+/* 🎹 the 小钢琴 plays: walk up to it and tap it, a row of keys comes up. Each key sounds at the piano (heard from where
+   you stand, like the speaker) and travels as one tiny message (`pk`), so your partner hears what you play from wherever
+   they are in the house. Ten white keys and their black keys, an octave up or down; on a laptop A–; are the white keys,
+   W E T Y U O P the black ones. */
+const WHITE = [0, 2, 4, 5, 7, 9, 11, 12, 14, 16], BLACK = [[1, 0], [3, 1], [6, 3], [8, 4], [10, 5], [13, 7], [15, 8]];
+const KEY_W = ['a', 's', 'd', 'f', 'g', 'h', 'j', 'k', 'l', ';'], KEY_B = { w: 1, e: 3, t: 6, y: 8, u: 10, o: 13, p: 15 };
+function keysOpen() {
+  if (!UI.keys) return;
+  auUnlock(); closeSheet(); closeActs(); avScreenClose();
+  G.keysOn = true; G.keysBase = G.keysBase || 60;
+  UI.keys.hidden = false; UI.root.classList.add('hm-piano-up');
+  keysRender(); bubble(P[meK()], '🎹');
+}
+function keysClose() { if (!G.keysOn) return; G.keysOn = false; if (UI.keys) UI.keys.hidden = true; UI.root.classList.remove('hm-piano-up'); }
+function keysOct(d) { G.keysBase = clamp((G.keysBase || 60) + 12 * d, 36, 84); keysRender(); }
+function keysRender() {
+  const b = G.keysBase, n = (m) => ['C', 'C♯', 'D', 'D♯', 'E', 'F', 'F♯', 'G', 'G♯', 'A', 'A♯', 'B'][m % 12];
+  UI.keys.querySelector('.hm-piano-row').innerHTML = WHITE.map((o, i) => `<button type="button" class="hm-kw" data-pk="${b + o}" aria-label="${n(b + o)}${Math.floor((b + o) / 12) - 1}"><span>${i === 0 ? 'C' + (Math.floor(b / 12) - 1) : ''}</span></button>`).join('')
+    + BLACK.map(([o, after]) => `<button type="button" class="hm-kb" data-pk="${b + o}" style="left:calc(${(after + 1) * 10}% - 3.2%)" aria-label="${n(b + o)}${Math.floor((b + o) / 12) - 1}"></button>`).join('');
+}
+let keyAt = [];
+function keyHit(m, by) {
+  if (!Number.isInteger(m) || m < 24 || m > 108) return;
+  if (AU.ctx && AU.unlocked) { auPlace(true); pluck(m, AU.ctx.currentTime + .01, .5, 1.7, 'piano', AU.key); }
+  const el = UI.keys && UI.keys.querySelector(`[data-pk="${m}"]`); if (el && by === 'me') { el.classList.add('down'); setTimeout(() => el.classList.remove('down'), 160); }
+  const pi = UI.props && UI.props.querySelector('.hm-dz-item[data-av="piano"]');
+  if (pi && !REDUCE) { const s = document.createElement('i'); s.className = 'hm-av-note'; s.textContent = '♪'; s.style.left = (25 + Math.random() * 50) + '%'; s.style.color = by === 'me' ? '#FF8FB3' : '#8FE3FF'; pi.appendChild(s); setTimeout(() => s.remove(), 2000); }
+  if (by === 'me') {
+    const now = performance.now(); keyAt = keyAt.filter(t => now - t < 1000);
+    if (keyAt.length < 16) { keyAt.push(now); send('pk', { n: m }); }   // at most 16 a second on the wire
+  }
+}
+function keysDown(e) {
+  const k = e.target.closest('[data-pk]'); if (!k) return;
+  e.preventDefault(); keyHit(+k.dataset.pk, 'me');
+}
+// a laptop's letters, while the keys are up
+function keysKey(e) {
+  if (!G.keysOn || e.repeat) return false;
+  const k = (e.key || '').toLowerCase(), i = KEY_W.indexOf(k), b = Object.prototype.hasOwnProperty.call(KEY_B, k) ? KEY_B[k] : -1;
+  if (i < 0 && b < 0) return false;
+  e.preventDefault(); keyHit((G.keysBase || 60) + (i >= 0 ? WHITE[i] : b), 'me'); return true;
+}
+
+// a tap on the speaker, the computer or the piano: walk up to it, then use it (the speaker plays or pauses, the computer
+// opens its screen, the piano its keys)
+function avTap(el) {
+  const id = el.dataset.dz, k = el.dataset.av, p = dzPieces().find(q => q.id === id); if (!p) return;
+  auUnlock();
+  const a = P[meK()], fi = floorOfY(p.y), [, f0] = band(fi), sy = clamp(p.y + 2.6, band(fi)[0], f0);
+  if (a.fi === fi && Math.abs(a.x - p.x) < 7 && Math.abs(a.y - sy) < 4) { avUse(k); return; }
+  walkMe(p.x + (a.x < p.x ? -2 : 2), sy, fi, { av: k });
+}
+// someone just came home: whoever has something on tells them (the song from its start, so they join it mid-way)
+function avHello() {
+  const now = performance.now(); if (now - (G.avHelloAt || 0) < 400) return; G.avHelloAt = now;   // a hello repeats until the channel joins; each gets the answer
+  if (G.mu && G.mu.id) send('mu', { mu: G.mu });
+  if (G.tv && G.tv.v) send('tv', { tv: G.tv });
+  if (G.avShow) send('ph', { show: G.avShow });
+}
+// the heartbeat says which song and which video the partner's phone has: one that missed a change is sent it again
+function avBehind(m) {
+  if (Number.isInteger(m.mr) && G.mu && G.mu.id && m.mr < (G.mu.rev || 0)) send('mu', { mu: G.mu });
+  if (Number.isInteger(m.tr) && G.tv && G.tv.v && m.tr < (G.tv.rev || 0)) send('tv', { tv: G.tv });
+}
+function avUse(k) {
+  if (k === 'computer') avScreenOpen();
+  else if (k === 'piano') keysOpen();
+  else if (k === 'speaker') muToggle();
+}
+
 /* ── the live channel: where the partner is, and what they just did ───────────────────────────── */
 function send(t, data) { if (!API || !API.online || !G.open) return false; try { return API.live.send('hm', { v: HOME_V, t, who: CHAR[meK()], ...data }); } catch (e) { return false; } }
-function beat() { const a = P[meK()]; if (!a) return; const t = a.path[a.path.length - 1]; send('st', { x: r1(a.x), y: r1(a.y), f: a.fi, tx: t ? r1(t.x) : undefined, ty: t ? r1(t.y) : undefined, tf: t ? t.fi : undefined, dx: a.hv ? a.hv.x : 0, dy: a.hv ? a.hv.y : 0, lv: G.lv }); }
+function beat() { const a = P[meK()]; if (!a) return; const t = a.path[a.path.length - 1]; send('st', { x: r1(a.x), y: r1(a.y), f: a.fi, tx: t ? r1(t.x) : undefined, ty: t ? r1(t.y) : undefined, tf: t ? t.fi : undefined, dx: a.hv ? a.hv.x : 0, dy: a.hv ? a.hv.y : 0, lv: G.lv, mr: (G.mu && G.mu.rev) || 0, tr: (G.tv && G.tv.rev) || 0 }); }
 const okX = (x) => typeof x === 'number' && isFinite(x) && x >= -5 && x <= 160;
 const okY = (y) => typeof y === 'number' && isFinite(y) && y >= 0 && y <= 100;
 const dir1 = (v) => (v === 1 || v === -1 ? v : 0);
@@ -2024,8 +2711,8 @@ function onLive(m) {
   const jump = (q) => { b.x = q.x; b.y = q.y; b.fi = q.fi; b.path = []; };
   const toward = (q) => { b.path = route(b, q.x, q.y, q.fi); };
   switch (m.t) {
-    case 'hi': if (okX(m.x)) { const q = at(m.x, m.y, m.f); if (!wasOn) jump(q); else if (off(q) > 7) toward(q); } beat(); if (m.lv && m.lv !== G.lv) refreshOwned(); break;
-    case 'st': if (b.hv && !m.dx && !m.dy) b.hv = null; if (!b.path.length && !b.hv && okX(m.x)) { const q = at(m.x, m.y, m.f); if (off(q) > 7) toward(q); } if (m.lv && m.lv > G.lv) refreshOwned(); break;
+    case 'hi': avHello(); if (okX(m.x)) { const q = at(m.x, m.y, m.f); if (!wasOn) jump(q); else if (off(q) > 7) toward(q); } beat(); if (m.lv && m.lv !== G.lv) refreshOwned(); break;
+    case 'st': if (b.hv && !m.dx && !m.dy) b.hv = null; if (!b.path.length && !b.hv && okX(m.x)) { const q = at(m.x, m.y, m.f); if (off(q) > 7) toward(q); } if (m.lv && m.lv > G.lv) refreshOwned(); avBehind(m); break;
     case 'go': standUp(b); if (okX(m.tx)) { if (okX(m.x)) { const q = at(m.x, m.y, m.f); if (off(q) > 10) jump(q); } b.hv = null; toward(at(m.tx, m.ty, m.tf)); G.lead = 'peer'; } break;
     case 'hold': { standUp(b); const v = { x: dir1(m.dx), y: dir1(m.dy) }; if (okX(m.x)) { const q = at(m.x, m.y, m.f); if (off(q) > 4) jump(q); } b.path = []; b.hv = v.x || v.y ? v : null; G.lead = 'peer'; break; }
     case 'stop': b.hv = null; if (okX(m.x)) toward(at(m.x, m.y, m.f)); break;
@@ -2041,7 +2728,14 @@ function onLive(m) {
     case 'hand': if (!m.on) letGo(false); break;
     case 'wave': fx(b.x, b.y - 17, '👋'); handWave(b); say(`👋 ${nameOf(peerK())} 在跟你招手`); break;
     case 'wish': if (Number.isInteger(m.id) && m.id >= 0) wish('peer', m.id); break;
+    case 'mu': muHeard(m); break;
+    case 'tv': tvHeard(m); break;
+    case 'ph': phHeard(m); break;
+    case 'rx': if (RX.includes(m.e)) rxFly(m.e, 'peer'); break;
+    case 'pk': if (Number.isInteger(m.n)) keyHit(m.n, 'peer'); break;
+    case 'songs': songsLoad(); break;
     case 'op': if (m.op && typeof m.op === 'object' && (m.op.t === 'place' || m.op.t === 'stow')) { dzHeardOp(m.op); break; }
+      if (m.op && typeof m.op === 'object' && (m.op.t === 'tvadd' || m.op.t === 'tvdel') && m.op.who === CHAR[peerK()]) { const op = { t: m.op.t, v: String(m.op.v || ''), n: String(m.op.n || '').slice(0, 60), at: +m.op.at || 0, who: m.op.who, id: String(m.op.id || '').slice(0, 24), date: G.today }; if (apply(G.view, op)) { G.remote.push({ op, at: Date.now() }); recompute(); if (G.avOpen && G.avTab === 'watch') avScreenRender(); } break; }
       if (m.op && typeof m.op === 'object' && ['plant', 'water', 'pick'].includes(m.op.t) && m.op.who === CHAR[peerK()] && Number.isInteger(m.op.pot) && m.op.pot >= 0 && m.op.pot < 6) {
         const op = { t: m.op.t, pot: m.op.pot, id: String(m.op.id || '').slice(0, 24), seed: m.op.seed, who: m.op.who, date: /^\d{4}-\d{2}-\d{2}$/.test(m.op.date || '') ? m.op.date : G.today };
         if (apply(G.view, op)) {
@@ -2183,6 +2877,7 @@ function frame(t) {
       if (af.op) act(af.op);
       if (af.sit != null && G.seats && G.seats[af.sit]) { a.sit = af.sit; poseSit(a); send('sit', { s: af.sit, x: r1(a.x) }); together(); }
       if (af.act && near()) { playAct(af.act, meK()); send('act', { k: af.act, x: r1(a.x), y: r1(a.y), f: a.fi }); }
+      if (af.av) avUse(af.av);
     }
     // the partner sits once their walk to the seat is done
     if (k === peerK() && a.sitWant >= 0 && !a.path.length) { a.sit = a.sitWant; a.sitWant = -1; poseSit(a); together(); }
@@ -2456,6 +3151,112 @@ html[data-theme="dark"] .hm-root{--hm-ink:#F0EAF8;--hm-sub:#CFC5E6;--hm-line:rgb
 .hm-cloud::before{width:42%;aspect-ratio:1;left:14%;bottom:30%}
 .hm-cloud::after{width:30%;aspect-ratio:1;left:50%;bottom:25%}
 .hm-night .hm-cloud{background:rgba(160,170,220,.22)}
+/* 🔊 音箱 · 💻 电脑 · 🎹 小钢琴 (every class hm-av- / hm-piano-, §1.1) */
+.hm-dz-item[data-av]{pointer-events:auto;cursor:pointer}
+.hm-dz-on .hm-dz-item[data-av]{cursor:grab}
+.hm-av-on .hm-av-led{fill:#FF6FA8;filter:drop-shadow(0 0 2px #FF6FA8)}
+.hm-av-note{position:absolute;bottom:62%;font-style:normal;font-weight:900;font-size:calc(var(--hm-u,4px)*4);line-height:1;pointer-events:none;text-shadow:0 0 6px rgba(255,255,255,.7);opacity:0}
+.hm-dz-item[data-av]{overflow:visible}
+@media (prefers-reduced-motion:no-preference){
+  .hm-av-on .hm-av-woof{transform-box:fill-box;transform-origin:50% 50%;animation:hm-av-beat var(--hm-beat,.55s) ease-out infinite}
+  .hm-av-note{animation:hm-av-rise 2.2s ease-out forwards}
+  .hm-pet.hm-groove:not(.hm-walk) .hm-pin>svg{transform-origin:50% 100%;animation:hm-av-groove calc(var(--hm-beat,.55s)*2) ease-in-out infinite alternate}
+  .hm-ch.hm-dance .hm-bd{animation:hm-av-dance calc(var(--hm-beat,.55s)*2) ease-in-out infinite alternate!important}
+  .hm-ch.hm-dance .hm-hr,.hm-ch.hm-dance .hm-hl{animation:hm-av-arms calc(var(--hm-beat,.55s)*2) ease-in-out infinite alternate}
+  .hm-av-bars rect{transform-box:fill-box;transform-origin:50% 100%;animation:hm-av-bar .5s ease-in-out infinite alternate;animation-delay:calc(var(--i)*-.13s)}
+}
+@keyframes hm-av-beat{0%{transform:scale(1.08)}55%,100%{transform:scale(1)}}
+@keyframes hm-av-rise{0%{opacity:0;transform:translate(0,0) rotate(-8deg)}18%{opacity:1}100%{opacity:0;transform:translate(18%,-160%) rotate(10deg)}}
+@keyframes hm-av-groove{from{transform:rotate(-7deg)}to{transform:rotate(7deg)}}
+@keyframes hm-av-dance{from{transform:translateY(0) rotate(-9deg)}to{transform:translateY(-7%) rotate(9deg)}}
+@keyframes hm-av-arms{from{transform:rotate(-40deg)}to{transform:rotate(-110deg)}}
+@keyframes hm-av-bar{from{transform:scaleY(.35)}to{transform:scaleY(1)}}
+/* what is playing, under the menus: tap it for the screen; ⏸ and 🔊 for this phone */
+.hm-av-now{position:absolute;z-index:31;left:50%;transform:translateX(-50%);display:flex;align-items:center;gap:6px;max-width:calc(100% - 24px);padding:5px 6px 5px 6px;border-radius:999px;background:rgba(43,34,69,.92);color:#F4EEFF;box-shadow:0 8px 20px -10px rgba(0,0,0,.6)}
+.hm-av-now[hidden]{display:none}
+.hm-av-now .hm-av-t{border:0;background:none;color:inherit;font-weight:600;font-size:13.5px;line-height:1.2;font-family:inherit;padding:6px 8px;min-height:34px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:62vw;text-align:left}
+.hm-av-now button:not(.hm-av-t){border:0;width:34px;height:34px;flex:none;border-radius:50%;background:rgba(255,255,255,.12);color:#fff;font-size:14px}
+.hm-av-now button[data-a="av-pp"]{background:#FF8FB3;color:#2A1020}
+.hm-av-now.hm-av-tv{background:rgba(224,80,143,.95)}
+.hm-av-now.hm-av-tap .hm-av-t::after{content:' · 点一下听';color:#FFD3E2}
+/* the computer's big screen */
+.hm-av-mon{position:absolute;inset:0;z-index:70;display:grid;align-content:center;justify-items:center;padding:calc(10px + env(safe-area-inset-top,0px)) max(12px,env(safe-area-inset-right,0px)) calc(10px + env(safe-area-inset-bottom,0px)) max(12px,env(safe-area-inset-left,0px));background:rgba(20,14,40,.55)}
+.hm-av-mon[hidden]{display:none}
+.hm-av-frame{width:min(560px,100%);display:grid;grid-template-columns:minmax(0,1fr);justify-items:center;max-height:100%;min-height:0;min-width:0}
+.hm-av-bez{width:100%;min-width:0;grid-template-columns:minmax(0,1fr);box-sizing:border-box;background:#F8B7CC;border:3px solid #E58AAB;border-radius:22px;padding:9px;box-shadow:0 18px 40px -18px rgba(60,20,60,.6),inset 0 2px 0 rgba(255,255,255,.5);min-height:0;display:grid}
+.hm-av-scrn{min-width:0;grid-template-columns:minmax(0,1fr);background:#2B2245;border-radius:13px;padding:9px 11px 12px;display:grid;grid-template-rows:auto minmax(0,1fr);gap:8px;color:#F4EEFF;min-height:0;max-height:calc(100dvh - 90px)}
+.hm-av-stand{width:22%;height:12px;background:#E58AAB;clip-path:polygon(14% 0,86% 0,100% 100%,0 100%)}
+.hm-av-base{width:40%;height:7px;border-radius:5px;background:#D9739A}
+.hm-av-top{display:flex;align-items:center;gap:6px}
+.hm-av-tabs{display:flex;gap:4px;flex:1;min-width:0;overflow-x:auto;scrollbar-width:none}
+.hm-av-tab{flex:none;border:0;border-radius:999px;padding:6px 10px;min-height:34px;font-weight:700;font-size:13px;line-height:1;font-family:inherit;background:rgba(255,255,255,.08);color:#BDB2DA;white-space:nowrap}
+.hm-av-tab.on{background:#FF8FB3;color:#2A1020}
+.hm-av-x{border:0;width:34px;height:34px;flex:none;border-radius:50%;background:rgba(255,255,255,.12);color:#F4EEFF;font-size:15px}
+.hm-av-pane{min-width:0;overflow-y:auto;overscroll-behavior:contain;display:grid;gap:9px;align-content:start;min-height:0;padding-right:2px}
+.hm-av-now2{display:grid;grid-template-columns:60px minmax(0,1fr);gap:12px;align-items:center}
+.hm-av-cover svg{width:60px;height:60px;display:block}
+.hm-av-tt b{display:block;font-size:16px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.hm-av-tt small{color:#BDB2DA;font-size:12.5px}
+.hm-av-bar{height:5px;border-radius:3px;background:rgba(255,255,255,.14);position:relative;margin-top:6px}
+.hm-av-bar i{position:absolute;left:0;top:0;bottom:0;width:0;border-radius:3px;background:#FF8FB3}
+.hm-av-times{display:flex;justify-content:space-between;font-size:11.5px;color:#BDB2DA;margin-top:3px;font-variant-numeric:tabular-nums}
+.hm-av-ctl{display:flex;justify-content:center;gap:8px}
+.hm-av-ctl button{border:0;width:40px;height:40px;border-radius:50%;display:grid;place-items:center;background:rgba(255,255,255,.1);color:#fff;font-size:16px}
+.hm-av-ctl button.big{width:48px;height:48px;background:#FF8FB3;color:#2A1020;font-size:19px}
+.hm-av-chips{display:flex;flex-wrap:wrap;gap:6px}
+.hm-av-chip{font-size:12.5px;padding:4px 10px;border-radius:999px;background:rgba(143,227,255,.12);color:#CFF4FF}
+.hm-av-chip.p{background:rgba(255,143,179,.14);color:#FFD3E2}
+.hm-av-h{display:flex;justify-content:space-between;align-items:center;font-size:12px;font-weight:700;color:#BDB2DA;letter-spacing:.04em;margin-top:2px}
+.hm-av-add{border:0;font-weight:700;font-size:12.5px;font-family:inherit;color:#2A1020;background:#FF8FB3;border-radius:999px;padding:5px 11px;min-height:30px}
+.hm-av-list{display:grid;gap:2px}
+.hm-av-row{display:flex;align-items:center;border-radius:9px}
+.hm-av-row>button:first-child{flex:1;min-width:0;display:grid;grid-template-columns:22px minmax(0,1fr) auto auto;gap:8px;align-items:center;border:0;background:none;color:inherit;font-size:14px;font-family:inherit;text-align:left;padding:8px 6px;min-height:40px}
+.hm-av-row.on{background:rgba(255,143,179,.14)}.hm-av-row.on b{color:#FF8FB3}
+.hm-av-row b{font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.hm-av-row small{color:#BDB2DA;font-size:12px;white-space:nowrap}
+.hm-av-i{color:#BDB2DA;font-size:12.5px;text-align:center}
+.hm-av-del{border:0;background:none;color:#BDB2DA;width:38px;height:38px;font-size:14px;flex:none}
+.hm-av-note2{font-size:12.5px;color:#BDB2DA;margin:2px 0 0}
+.hm-av-upf{display:grid;gap:6px;padding:10px;border-radius:12px;background:rgba(255,255,255,.07)}
+.hm-av-upf label{display:grid;gap:4px;font-size:12.5px;color:#BDB2DA}
+.hm-av-upf input{border:1.5px solid rgba(255,255,255,.2);background:rgba(0,0,0,.25);color:#fff;border-radius:10px;padding:8px 10px;font-size:15px;font-family:inherit}
+.hm-av-upf small{color:#BDB2DA;font-size:12px}
+.hm-av-upb{display:flex;gap:8px}.hm-av-upb button{border:0;border-radius:999px;padding:8px 16px;font-weight:700;font-size:14px;font-family:inherit;background:rgba(255,255,255,.12);color:#fff}
+.hm-av-go{border:0;font-weight:700;padding:8px 14px;border-radius:999px;background:#FF8FB3;color:#2A1020;font-family:inherit;font-size:13.5px;white-space:nowrap}
+.hm-av-empty{font-size:13.5px;color:#BDB2DA;text-align:center;padding:14px 6px;margin:0}
+.hm-av-photo{position:relative;border-radius:10px;overflow:hidden;border:4px solid #fff;background:#fff;aspect-ratio:4/3}
+.hm-av-photo img{display:block;width:100%;height:100%;object-fit:cover}
+.hm-av-photo span{display:none;position:absolute;inset:0;place-items:center;color:#67628A;font-size:13px;background:linear-gradient(135deg,#FFD3E2,#D9D2FF)}
+.hm-av-photo.hm-av-dead span{display:grid}
+.hm-av-cap{font-size:12.5px;color:#BDB2DA;text-align:center}
+.hm-av-film{display:grid;grid-template-columns:48px minmax(0,1fr) auto;gap:10px;align-items:center;padding:8px;border-radius:12px;background:rgba(255,255,255,.06)}
+.hm-av-film .ic{width:48px;height:48px;border-radius:10px;display:grid;place-items:center;font-size:23px;background:linear-gradient(135deg,#FFB3CB,#B9A7F2)}
+.hm-av-film b{display:block;font-size:14px}.hm-av-film small{color:#BDB2DA;font-size:12px}
+.hm-av-lock{font-size:12px;color:#BDB2DA;white-space:nowrap}
+.hm-av-url{display:flex;gap:6px}
+.hm-av-url input{flex:1;min-width:0;border:1.5px solid rgba(255,255,255,.18);background:rgba(0,0,0,.25);color:#fff;border-radius:10px;padding:8px 10px;font-size:14px;font-family:inherit}
+.hm-av-vid{position:relative;min-height:200px;aspect-ratio:16/9;border-radius:10px;overflow:hidden;background:#141024;display:grid;place-items:center}
+.hm-av-vid iframe,.hm-av-vid .hm-av-yt{position:absolute;inset:0;width:100%;height:100%;border:0}
+.hm-av-vid .hm-av-empty{position:relative;z-index:1}
+.hm-av-rxfly{position:absolute;inset:0;pointer-events:none;z-index:2}
+.hm-av-rxfly span{position:absolute;bottom:8%;font-size:26px;animation:hm-av-rx 2.1s ease-out forwards}
+@keyframes hm-av-rx{0%{opacity:0;transform:translateY(0) scale(.6)}15%{opacity:1;transform:scale(1.1)}100%{opacity:0;transform:translateY(-150px) scale(1)}}
+.hm-av-rx{display:flex;gap:8px;justify-content:center}
+.hm-av-rx button{border:0;width:42px;height:42px;border-radius:50%;background:rgba(255,255,255,.1);font-size:19px}
+.hm-short .hm-av-scrn{max-height:calc(100dvh - 40px)}
+.hm-short .hm-av-frame{width:min(640px,100%)}
+.hm-short .hm-av-stand,.hm-short .hm-av-base{display:none}
+.hm-short .hm-av-vid{min-height:200px;aspect-ratio:auto;height:200px}
+/* 🎹 the keys (hm-piano: .hm-keys is ❓ 玩法's keyboard section, hidden on a phone) */
+.hm-piano{position:absolute;z-index:60;left:50%;transform:translateX(-50%);bottom:calc(10px + env(safe-area-inset-bottom,0px));width:min(560px,calc(100% - 20px));padding:10px 10px 12px;border-radius:20px;background:var(--hm-solid);color:var(--hm-ink);box-shadow:0 -6px 24px -10px rgba(40,20,80,.45);display:grid;gap:8px}
+.hm-piano[hidden]{display:none}
+.hm-piano-top{display:flex;align-items:center;gap:8px}.hm-piano-top b{flex:1;font-size:14.5px}
+.hm-piano-top button{border:0;min-width:38px;height:38px;border-radius:999px;background:var(--hm-line);color:var(--hm-ink);font-weight:700;font-size:14px;font-family:inherit;padding:0 10px}
+.hm-piano-row{position:relative;display:grid;grid-template-columns:repeat(10,1fr);gap:3px;height:clamp(120px,22vh,170px);touch-action:none;user-select:none;-webkit-user-select:none}
+.hm-kw{border:1.5px solid #CFC6DD;border-radius:0 0 9px 9px;background:linear-gradient(#fff,#F4F0FA);display:flex;align-items:flex-end;justify-content:center;padding-bottom:6px;font-size:11px;color:#8A83A6}
+.hm-kb{position:absolute;top:0;width:6.4%;height:60%;border:0;border-radius:0 0 6px 6px;background:linear-gradient(#4A4560,#2E2A3C);z-index:1}
+.hm-kw.down{background:linear-gradient(#FFD3E2,#FFB3CB)}.hm-kb.down{background:linear-gradient(#E0508F,#B9366F)}
+.hm-piano-up .hm-ctl{display:none!important}
+.hm-av-open .hm-todo,.hm-av-open .hm-av-now,.hm-av-open .hm-ctl{visibility:hidden}
+
 /* the night sky: stars that twinkle, a faint Milky Way, the real moon, 流星 (every class hm-, §1.1) */
 .hm-star{position:absolute;width:2px;height:2px;margin:-1px 0 0 -1px;border-radius:50%;background:#FFF8DC;display:none;box-shadow:0 0 3px rgba(255,248,220,.7)}
 .hm-star.hm-st2{width:3px;height:3px;margin:-1.5px 0 0 -1.5px;box-shadow:0 0 5px 1px rgba(255,248,220,.55)}
@@ -2590,6 +3391,7 @@ html[data-theme="dark"] .hm-root{--hm-ink:#F0EAF8;--hm-sub:#CFC5E6;--hm-line:rgb
 .hm-say{position:absolute;transform:translate(-50%,-100%);background:var(--hm-solid);color:var(--hm-ink);font-weight:800;font-size:clamp(11px,calc(var(--hm-u) * 1.7),15px);line-height:1.3;padding:4px 10px;border-radius:12px;box-shadow:0 4px 12px -4px rgba(0,0,0,.4);white-space:nowrap;pointer-events:none;z-index:5001}
 .hm-say::after{content:'';position:absolute;left:50%;bottom:-5px;width:10px;height:10px;background:inherit;transform:translateX(-50%) rotate(45deg)}
 .hm-acts{position:absolute;z-index:21;right:max(12px,env(safe-area-inset-right,0px));bottom:calc(92px + env(safe-area-inset-bottom,0px));display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;padding:10px;border-radius:20px;background:var(--hm-glass);box-shadow:var(--hm-sh);width:min(220px,calc(100% - 24px));box-sizing:border-box}
+.hm-actb[hidden]{display:none}
 .hm-actb{min-height:52px;border:0;border-radius:14px;background:var(--hm-pink-soft);display:flex;align-items:center;justify-content:center;gap:6px;font-weight:800;font-size:14px}
 .hm-actb i{font-style:normal;font-size:20px}
 @media (prefers-reduced-motion:no-preference){.hm-acts:not([hidden]){animation:hm-up .18s ease-out}}
@@ -2891,6 +3693,9 @@ function build() {
       <button type="button" class="hm-act" data-a="wave" data-key="J"><i>👋</i><span>招手</span></button>
     </div>
     <div class="hm-acts" data-r="acts" role="menu" aria-label="和 TA 一起" hidden>${Object.entries(ACTS).map(([k, v]) => `<button type="button" role="menuitem" class="hm-actb" data-act="${k}"><i>${v.e}</i><span>${v.n}</span></button>`).join('')}</div>
+    <div class="hm-av-now" data-r="avNow" hidden><button type="button" class="hm-av-t" data-a="av-open"></button><button type="button" data-a="av-pp" aria-label="暂停 / 放">⏯</button><button type="button" data-a="av-mute" aria-label="这部手机静音">🔊</button></div>
+    <div class="hm-piano" data-r="keys" role="group" aria-label="小钢琴" hidden><div class="hm-piano-top"><b>🎹 小钢琴</b><button type="button" data-a="keys-lo" aria-label="低一个八度">−</button><button type="button" data-a="keys-hi" aria-label="高一个八度">＋</button><button type="button" data-a="keys-x" aria-label="不弹了">✕</button></div><div class="hm-piano-row"></div></div>
+    <div class="hm-av-mon" data-r="avMon" role="dialog" aria-label="小电脑" hidden><div class="hm-av-frame"><div class="hm-av-bez"><div class="hm-av-scrn"><div class="hm-av-top"><div class="hm-av-tabs" data-r="avTabs" role="tablist"></div><button type="button" class="hm-av-x" data-a="av-close" aria-label="关上电脑">✕</button></div><div class="hm-av-pane" data-r="avPane"></div></div></div><div class="hm-av-stand"></div><div class="hm-av-base"></div></div></div>
     <i class="hm-safeb" data-r="safeb" aria-hidden="true"></i>`;
   document.body.appendChild(root);
   UI.root = root;
@@ -2900,6 +3705,9 @@ function build() {
   for (let x = -130; x < 280; x += 55) hills += box('hm-hill', x, 66 + (Math.abs(x) % 3), 62, 40);
   UI.hills.innerHTML = hills;
   root.addEventListener('click', onClick);
+  UI.keys.addEventListener('pointerdown', keysDown);
+  UI.avMon.addEventListener('click', (e) => { if (e.target === UI.avMon) avScreenClose(); });
+  UI.avMon.addEventListener('keydown', (e) => { if (e.key === 'Enter' && e.target && e.target.dataset && e.target.dataset.r2 === 'tvurl') { e.preventDefault(); tvGo(e.target.value); } });
   UI.scene.addEventListener('click', onScenePointer);
   UI.scene.addEventListener('pointerdown', arrDown); UI.scene.addEventListener('pointermove', arrMove);
   UI.scene.addEventListener('pointerup', arrUp); UI.scene.addEventListener('pointercancel', arrUp);
@@ -2976,6 +3784,8 @@ function onResize() {
   UI.sky.style.cssText = `top:${top.toFixed(1)}px;height:${G.skyH.toFixed(1)}px`;
   UI.root.style.setProperty('--hm-u', s.toFixed(3) + 'px');
   UI.todo.style.top = short ? '' : (menuB + 4).toFixed(0) + 'px';
+  // what is playing goes under the menus — under the 「下一步」 chip too when that is up there (on a phone held sideways it is at the bottom)
+  G.avTop = [Math.round(menuB + 6), Math.round(menuB + 4 + Math.max(36, UI.todo.offsetHeight || 0) + 8), short];
   UI.toast.style.top = (top + 2).toFixed(0) + 'px';
   UI.root.classList.remove('hm-unsized');
   sizeMini();
@@ -2991,7 +3801,9 @@ const keyName = (e) => (e.key && e.key.length === 1 ? e.key.toLowerCase() : e.ke
 const KEY_V = { ArrowLeft: [-1, 0], a: [-1, 0], ArrowRight: [1, 0], d: [1, 0], ArrowUp: [0, -1], w: [0, -1], ArrowDown: [0, 1], s: [0, 1] };
 function keysV() { let x = 0, y = 0; for (const k of G.keys || []) { const v = KEY_V[k]; if (v) { x += v[0]; y += v[1]; } } return { x: clamp(x, -1, 1), y: clamp(y, -1, 1) }; }
 function onKey(e) {
-  if (e.key === 'Escape') { if (UI.acts && !UI.acts.hidden) closeActs(); else if (G.sheet) closeSheet(); else if (G.arr) arrClose(); else close(); return; }
+  if (e.key === 'Escape') { if (G.avOpen) avScreenClose(); else if (G.keysOn) keysClose(); else if (UI.acts && !UI.acts.hidden) closeActs(); else if (G.sheet) closeSheet(); else if (G.arr) arrClose(); else close(); return; }
+  if (G.avOpen) return;   // the screen has its own buttons and its own text box
+  if (keysKey(e)) return;
   if (e.ctrlKey || e.metaKey || e.altKey || (e.target && e.target.closest && e.target.closest('input, textarea, select, [contenteditable="true"]'))) return;
   if (G.arr && !G.sheet && arrKey(e)) return;
   const k = keyName(e);
@@ -3035,7 +3847,9 @@ function potHere() {
   return best;
 }
 function onClick(e) {
+  auUnlock();   // any tap in the house lets it make sound (phones need one)
   const b = e.target.closest('button'); if (!b || b.disabled) return;
+  if (avClick(b)) return;
   if (b.dataset.a === 'x') return close();
   if (b.dataset.a === 'close-sheet') return closeSheet();
   if (b.dataset.a === 'hint-ok') return hideHint();
@@ -3117,6 +3931,8 @@ function open(api) {
   G.me = api.me === 'yy' ? 'yy' : 'cs';
   G.open = true; G.last = 0; G.metLastT = 0; G.metLive = null; G.hold = null; G.keys = new Set(); G.joy = null; G.hand = null; G.closeT = 0; G.camX = 0; G.camT = null; G.camPx = null; G.lead = 'me'; G.edge = null; G.verSaid = 0; G.sheet = null; G.sheetKind = '';
   G.arr = null; G.dzSig = ''; G.dzSaidAt = 0; G.shopTab = null; G.houseTab = null;
+  G.mu = { rev: 0, mode: 'list' }; G.tv = null; G.tvPeer = false; G.avShow = null; G.avPhotos = null; G.avFilms = null; G.avOpen = false; G.avTab = 'music'; G.avUp = null; G.keysOn = false; G.filmOn = false;
+  G.songs = []; G.songUrl = G.songUrl || {}; G.songGet = {}; G.auHear = null;
   G.partner = { at: 0, on: false, x: 0, f: 0, away: false };
   G.srv = { data: blank(), rev: 0, loaded: false }; G.remote = [];
   G.pending = store.get(pendKey(), []).filter(op => op && op.t && op.who === CHAR[G.me]);
@@ -3150,6 +3966,8 @@ function open(api) {
   G.tick = setInterval(() => { if (G.open) { tickDay(); recompute(); clockTick(); } }, 60000);
   loadSave(!!api.initial);
   G.raf = requestAnimationFrame(frame);
+  G.avT = setInterval(avTick, 250);
+  songsLoad();
 }
 function close(quiet) {
   if (!G.open) return;
@@ -3160,6 +3978,8 @@ function close(quiet) {
     if (apply(G.view, op)) { G.pending.push(op); store.set(pendKey(), G.pending); flushOnClose(); }
   }
   if (a) send('bye', { x: r1(a.x), y: r1(a.y), f: a.fi }); else send('bye', {});
+  // the music goes with whoever leaves last; a partner still home keeps it playing on their phone
+  clearInterval(G.avT); avScreenClose(); keysClose(); muStopLocal();
   G.open = false; G.arr = null;
   closeSheet();
   if (G.raf) cancelAnimationFrame(G.raf); G.raf = 0;
@@ -3235,6 +4055,11 @@ window.HomeGame = {
     dzClamp: (id, x, y) => dzClamp(dzDef(id), x, y), dzFree: (id, x, y) => dzFree(dzDef(id), x, y, id), dzRect: (id, x, y) => dzRect(dzDef(id), x, y), dzSolids: (id) => dzSolids(dzDef(id), id), viewW: () => viewW(),
     sky: () => ({ stars: UI.sky ? UI.sky.querySelectorAll('.hm-star').length : 0, spk: UI.sky ? UI.sky.querySelectorAll('.hm-spk').length : 0, moon: !!(UI.sky && UI.sky.querySelector('.hm-sun.hm-moon svg')),
       shower: G.shower || '', armed: !!G.metT, next: nextMeteor(), live: metLive() ? { id: G.metLive.id, wished: { ...G.metLive.wished } } : null, flying: UI.sky ? UI.sky.querySelectorAll('.hm-meteor').length : 0 }),
+    av: () => ({ mu: G.mu ? { ...G.mu } : null, now: (() => { const n = muNow(); return n ? { id: n.s.id, pos: n.pos } : null; })(), list: songList().map(q => q.id), src: muSource(), hear: G.auHear,
+      open: !!G.avOpen, tab: G.avTab, keys: !!G.keysOn, tv: G.tv ? { ...G.tv } : null, show: G.avShow ? { ...G.avShow, i: phIndex() } : null, songs: (G.songs || []).map(q => q.id),
+      au: { ctx: !!AU.ctx, unlocked: AU.unlocked, url: AU.url, paused: AU.el ? AU.el.paused : null, synth: AU.synth ? AU.synth.tune.id : '', vol: AU.vol ? +AU.vol.gain.value.toFixed(3) : null, lp: AU.lp ? Math.round(AU.lp.frequency.value) : null, held: AU.held } }),
+    avHear: (x, y, f, k) => hearFrom(k ? avPiece(k) : muSource(), { x, y, fi: f }), avPlay: (id) => muPlay(id), avToggle: () => muToggle(), avSkip: (d) => muSkip(d), avOpen: (t) => avScreenOpen(t), avClose: () => avScreenClose(),
+    avUse: (k) => avUse(k), refreshOwned: () => refreshOwned(), keyHit: (m) => keyHit(m, 'me'), tvGo: (v) => tvGo(v), ytId: (v) => ytId(v), songAfter: (id, mode, at) => (songAfter(id, mode, at) || {}).id, TUNES, tuneOf: (id) => { const t = tuneOf(id); return t ? { d: t.d, loop: t.loop, n: t.mel.notes.length, b: t.bass.notes.length, bassLen: t.bass.len } : null; },
     meteorsIn: (slot, shower) => meteorsIn(slot, shower), showerOf: (d) => showerOf(d), nightOf: (d) => nightOf(d), fly: (m) => meteorFly(m || nextMeteor()), wish: () => wish('me'), inAir: (x, y) => inAir(x, y), STARS,
     arr: () => (G.arr ? { sel: G.arr.sel, tab: G.arr.tab, camT: G.arr.camT, dragging: !!G.arr.drag } : null), arrOpen: (id) => arrOpen(id), arrClose: () => arrClose(), arrPick: (id) => arrPick(id),
   },

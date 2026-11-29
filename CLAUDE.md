@@ -1775,6 +1775,67 @@ walk, once a 流星, the walk back after, reduced motion, 中秋, 360×740 / 844
 (首页: stars above the card, each 流星 head first and never behind the card at 360 → 1280, none by day, still under reduced
 motion).
 
+### 🔊 音箱 · 💻 电脑 · 🎹 小钢琴 — a house with sound (2026-11-30)
+
+Asked: 「in the house can buy speaker and computer, speaker to come out with sound, then the computer can display video or
+music」, then 「小钢琴也能弹」. A design preview with a listening demo came back with picks: speaker + computer (no record
+player), the app's 4 songs + a music box, songs added by upload or by asking Claude, all four screens, the same song at the
+same second, louder near the speaker, the pet sways, 💞 互动 gets 跳舞.
+
+- **Two pieces in 🏠 房子 › 屋里** (`DECO.speaker` 120, `DECO.computer` 200), placed with 🎨 布置 like any other; the 小书桌
+  lost the monitor it was drawn with (it never worked). A piece that does something carries `data-av` and takes a tap
+  outside 布置: you walk up to it (`avTap`, `after.av`), then the speaker plays or pauses, the computer opens its screen,
+  the piano its keys.
+- **The sound is heard from where it stands** (`hearFrom`): the speaker (or, with none out, the computer's own little
+  speaker at 55%); near is loud, another room on the floor ×0.72 through a 1.5 kHz lowpass, another floor ×0.6 / 950 Hz,
+  the garden ×0.42 / 650 Hz, and a StereoPanner by where it is (`auPlace`, on every move). **iOS ignores
+  `<audio>.volume`**, so the file goes through Web Audio: one `<audio>` → MediaElementSource → gain → lowpass → pan →
+  master (🔇 per phone, `hm_mute`). The piano has its own gain/lowpass/pan from where IT stands.
+- **Sound needs a tap**: the first click anywhere in the house (`onClick` → `auUnlock`) starts the AudioContext and plays
+  a silent clip through the `<audio>`, which lets it play later without one. A song the partner starts before this phone
+  had a tap shows 「· 点一下听」 on the bar.
+- **The music box is played by the phone** (`TUNES`: NOTE:BEATS strings, a melody and a bass the same length, `pluck` =
+  a sine with a few overtones that rings away, scheduled 0.3 s ahead on the audio clock). Only tunes old enough to be
+  nobody's: 小星星, 欢乐颂, 致爱丽丝, 绿袖子, 卡农, 友谊地久天长, 铃儿响叮当 (in 圣诞's days). **A melody goes in only
+  once checked note by note** — 茉莉花 and 摇篮曲 are waiting for that; a wrong 茉莉花 is worse than none.
+- **The same song, the same second, on both phones** — and nothing streams: what is playing is `G.mu = { id, at, on,
+  pos, mode, rev, by }` (`mu` on the channel; rev orders changes, a tie goes to CS). Each phone works out where to be
+  (`muNow`: walk from the song that started, one after another), and a song that ends moves on by the same rule on both
+  (`songAfter`: next / the same / a shuffle seeded by when the song started); CS (or whoever is home alone) re-announces
+  it. A partner coming home is told on every `hi` (`avHello`, throttled on `performance.now()` — a wall-clock throttle
+  never reopened under a test's fixed clock) and the heartbeat carries each phone's `mr`/`tr`, so a missed change is sent
+  again within 12 s (`avBehind`): the first two-phone run caught the song never reaching a partner who came back. The
+  last one out takes the music along. While the house plays, the app's ♫ waits (`API.song.hold/free`, like a game's).
+- **The computer's screen** (`.hm-av-mon`, inside `.hm-root` — game-cover hides body overlays): 🎵 音乐 (the list,
+  ⏮⏯⏭, 🔁/🔀/🔂, 🔇, ＋ 加一首), 🖼️ 相册 (your photos, one every 5 s, the same one on both phones — `ph`), 🎬 小电影
+  (`API.films`: the latest 周年 film and the 生日 surprises you received, replayed over the house, the next 周年 locked),
+  📺 一起看 (YouTube's own player from youtube-nocookie, ≥ 200 px each way, never hidden — closing the screen destroys it;
+  `tv` carries the video, the second and whether it plays; a local play/pause/seek is followed by both, echoes ignored for
+  1.2 s; ❤️😂😮😭👏 travel as `rx`; the list is the save's `tv`, ops `tvadd`/`tvdel`). A video stops the music. The room's
+  computer shows what is on (music bars, the photo, the video's thumbnail) — swapped in `.hm-av-scr`.
+- **Your own songs** (`songs` function, `supabase/sql/2026-11-30-songs.sql`: a `songs` table with RLS and no policies, a
+  private `songs` bucket, 20 a couple, 10 MB each): `start` hands a signed upload URL for one path, the phone PUTs the file
+  (XHR, for the progress), `done` checks the file is really there and its size, then writes the row (a resent `done`
+  gets the same row). The uploader is the session; only they can delete it. Each phone downloads a song once
+  (Cache Storage `hm-songs-v1`) and plays it from a blob URL — same-origin, so Web Audio can use it. Until the function
+  exists (404) ＋ 加一首 stays hidden. `tools/backup.js` pulls the files too.
+- **🎹** ten white keys and their black ones, an octave down / up; a laptop's A–; and W E T Y U O P. A key sounds at the
+  piano and travels as `pk` (≤ 16 a second); the partner's phone plays it from the piano's place.
+- **💃 跳舞** joins 💞 互动 only while a song plays; the pet sways to the beat. All of it still under reduced motion.
+- `HOME_V` 4.
+
+Found building it, both the §1.1 trap twice in one hour: the piano keys used **`data-key`**, which the house already
+puts on its buttons as the keyboard-hint label — every menu tap was taken for a piano key; and the piano panel was
+**`.hm-keys`**, the class of ❓ 玩法's keyboard section, which is `display:none` on a phone — the piano would never have
+shown on one. They are `data-pk` and `.hm-piano` now.
+
+`tools/home-test.js` §15 (the catalog and 屋里, the list, every tune's two voices, a tap on the speaker playing through Web
+Audio with the app's ♫ waiting, the lights and the screen, loudness and muffling and left/right from five places, the
+music box, the four screens, YouTube links, Esc, pause, the next song, 跳舞 waiting for music, the keys and a note,
+nothing to play from, 360 / 844×390 / 1280 both themes, reduced motion); `tools/home-live-test.js` §9d (the same song at the
+same second, a pause from the other phone, coming home mid-song, a piano note across, a video on both and the music
+stopping for it — YouTube's script a stand-in).
+
 ### Progress that follows you to every device (game-save 'play')
 
 Asked for the same day: 「make sure the changes got store the data, mean device
@@ -3039,8 +3100,8 @@ whoever was already signed in keeps using a half-updated build).
 | `node tools/kartbomb-live-test.js` | The same through app.js on two logged-in phones, live backend: the channel only while the page is open, finding each other by name, a race with the winner alone paid into 本月记录, a maze with both paid, leaving |
 | `node tools/coop-net-test.js` | The same two phones over a simulated phone network: how evenly the partner moves (good / 4G / poor), stacking and the box on 4G, nothing lost when a socket drops (heart, star, flag, hit, win), a locked phone pausing both through a 27 s call, a partner gone for good, simultaneous picks, 下一关/重来 with a lost request, falls, gift blocks, crumbling clouds, stomps, the same login on an iPad, token renewal and refusal, 默契拍拍 verdicts through jitter and a drop, a 90 s soak, two slow phones. `PHONE_B=webkit` for an iPhone partner |
 | `node tools/nav-test.js` | 首页 · 积分 · ＋ · 一起 · 商店 (§7.36, `ONLY=…`, `LOOK=classic`; §10: the night sky above the card, 流星 head first and never behind it): the bar in order in both looks, every page and pane and the old names landing in them, 今天's rows and each button (and YY's side), 本月 = the score card, the four tiles staying put, every 一起 tile opening its place, the shop under the bar, ＋ on top from every page, 320–1280 by day and night with nothing under the bar or off the side, keyboard, reduced motion, HTML_V = the meta |
-| `node tools/home-test.js` | 我们的家 on demo data and a faked clock (`ONLY=…` sections, `BROWSER=webkit`; §14 is the night sky: thirty stars twinkling, the real moon, 流星 the same on every phone, the meteor-shower calendar, a wish by a tap on the sky; §13 is 🎨 布置: the 35 pieces, the 小店's tabs, putting them anywhere the house's logic allows, front and back, two layouts of the tray; §12 is the two of you: 💞 互动's four actions, walking up and facing each other, hand in hand with either leading and letting go on the stairs, walking round the sofa and never through it, the clock keeping time, birds / fireflies / butterflies, reduced motion): the garden rules on their own (five waterings, two a day together, three dry days droop, the saving watering doesn't count, one flower picked once), a week of tapping through it, seeds opening with flowers and festivals, every way to move (a tap anywhere on a floor, the stick, the keys incl. diagonals, walls with doorways, smaller further back, behind and in front of the sofa) incl. stairs and the view following, upgrades and festival pieces from the one wallet, festivals by date (12-24 is both 周年 and 圣诞), a save whose answer is lost, offline actions kept across closing, the 客厅 = the 小窝, the full-screen layout at 360×740 / 390×844 / 430×932 / 844×390 / 820×1180 / 1280×800 both themes (the house under the top buttons, the bottom buttons off the floor), reduced motion, and the screen used only by its buttons: the welcome, every menu closed four ways, a whole week of gardening by the 「下一步」 chip alone, and a laptop playing it all from the keyboard (§11: held walking, blur, stairs, Space, E, H/J/K, 1–4, Esc, ⌘ left alone, the key labels — and none on a phone) |
-| `node tools/home-live-test.js` | 我们的家 on two logged-in phones, live backend (§9c: the same 流星 on both, a wish seen on the other, both on one → hearts; §9b: 🎨 布置 — a piece bought, put out, dragged, turned and put away on one phone and followed on the other): arriving and leaving, tap and hold walking mirrored, wave, 💞 互动 on both phones (a hug in the same place on both, a kiss with the right one blushing, hand in hand following on both, 放手 from either), one garden across phones, both watering at the same instant (both count), both picking one flower (picked once, the loser told who), two seeds for one pot, an upgrade built on both, watering a pot the partner planted a moment ago before their save arrives (§8a — it waits, it is not lost), sitting together, the off-screen tag walking you to your partner, where you left |
+| `node tools/home-test.js` | 我们的家 on demo data and a faked clock (`ONLY=…` sections, `BROWSER=webkit`; §15 is 🔊 音箱 · 💻 电脑 · 🎹 小钢琴: the songs, where you stand, the music box, the screens, the keys; §14 is the night sky: thirty stars twinkling, the real moon, 流星 the same on every phone, the meteor-shower calendar, a wish by a tap on the sky; §13 is 🎨 布置: the 35 pieces, the 小店's tabs, putting them anywhere the house's logic allows, front and back, two layouts of the tray; §12 is the two of you: 💞 互动's four actions, walking up and facing each other, hand in hand with either leading and letting go on the stairs, walking round the sofa and never through it, the clock keeping time, birds / fireflies / butterflies, reduced motion): the garden rules on their own (five waterings, two a day together, three dry days droop, the saving watering doesn't count, one flower picked once), a week of tapping through it, seeds opening with flowers and festivals, every way to move (a tap anywhere on a floor, the stick, the keys incl. diagonals, walls with doorways, smaller further back, behind and in front of the sofa) incl. stairs and the view following, upgrades and festival pieces from the one wallet, festivals by date (12-24 is both 周年 and 圣诞), a save whose answer is lost, offline actions kept across closing, the 客厅 = the 小窝, the full-screen layout at 360×740 / 390×844 / 430×932 / 844×390 / 820×1180 / 1280×800 both themes (the house under the top buttons, the bottom buttons off the floor), reduced motion, and the screen used only by its buttons: the welcome, every menu closed four ways, a whole week of gardening by the 「下一步」 chip alone, and a laptop playing it all from the keyboard (§11: held walking, blur, stairs, Space, E, H/J/K, 1–4, Esc, ⌘ left alone, the key labels — and none on a phone) |
+| `node tools/home-live-test.js` | 我们的家 on two logged-in phones, live backend (§9d: the same song at the same second, coming home mid-song, a piano note across, a video on both; §9c: the same 流星 on both, a wish seen on the other, both on one → hearts; §9b: 🎨 布置 — a piece bought, put out, dragged, turned and put away on one phone and followed on the other): arriving and leaving, tap and hold walking mirrored, wave, 💞 互动 on both phones (a hug in the same place on both, a kiss with the right one blushing, hand in hand following on both, 放手 from either), one garden across phones, both watering at the same instant (both count), both picking one flower (picked once, the loser told who), two seeds for one pot, an upgrade built on both, watering a pot the partner planted a moment ago before their save arrives (§8a — it waits, it is not lost), sitting together, the off-screen tag walking you to your partner, where you left |
 | `node supabase/test-games.mjs` | game-save, attacked: compare-and-set (stale writes, six rounds of simultaneous writes), the flower count that only grows, bad requests, one house save, each person's own progress slot (the partner reads, can't write), another couple, direct Postgres |
 | `node tools/sync-live-test.js` | One person on a phone and an iPad, live backend: 一起回家 levels/stars/times, paid levels and 接零食 records follow from one device to the other; a level paid on one doesn't pay on the other; separate changes merge (the faster time, every star); 卡丁车 / 烟花炸弹 records meet as the best of both and a paid track doesn't pay again on the other device; the garden is the same on both; the second device isn't taken for the partner |
 | `node tools/settle-test.js` | 月末结算 in a browser: backdated entries, 补记 rounds, the 409 stale path against a mocked server, double tap, midnight, 年度回顾 and pet EXP over multi-round months |

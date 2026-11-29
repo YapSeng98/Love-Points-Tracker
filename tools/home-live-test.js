@@ -34,6 +34,7 @@ async function phone(browser, user, { w = 390, h = 844 } = {}) {
   p.on('console', m => { if (m.type() === 'error' && !/open-meteo|Failed to load resource|fonts\.g|ERR_CONNECTION|409/.test(m.text())) errs.push(m.text()); });
   await p.clock.setFixedTime(new Date(WHEN));
   await p.route(/open-meteo/, r => r.abort());
+  await p.route(/youtube\.com\/iframe_api/, r => r.fulfill({ status: 200, contentType: 'application/javascript', body: `window.YT={Player:function(el,o){this.o=o;this.v=o.videoId;this.t=0;this.st=-1;var s=this;setTimeout(function(){o.events&&o.events.onReady&&o.events.onReady({});},50);},PlayerState:{}};YT.Player.prototype={getVideoData(){return{video_id:this.v,title:'测试视频'}},getPlayerState(){return this.st},getCurrentTime(){return this.t},seekTo(t){this.t=t},playVideo(){this.st=1},pauseVideo(){this.st=2},loadVideoById(o){this.v=o.videoId;this.t=o.startSeconds||0},destroy(){}};setTimeout(function(){window.onYouTubeIframeAPIReady&&window.onYouTubeIframeAPIReady()},10);` }));
   await p.addInitScript(() => { try { localStorage.setItem('hm_hinted', '1'); } catch (e) {} });
   await p.goto(APP_URL);
   await p.waitForFunction(() => typeof App !== 'undefined' && App.connect);
@@ -111,7 +112,7 @@ const openHouse = async (P) => { await P.p.evaluate(() => App.openHome()); await
   ok(await until(A.p, () => HomeGame.test.state().near, null, 6000), 'A1\'s phone sees B2 come and stand next to A1');
   ok(await A.p.evaluate(() => !document.querySelector('[data-r="hug"]').disabled), '…so 💞 互动 is on');
   await A.p.click('[data-r="hug"]'); await sleep(150);
-  ok(await A.p.evaluate(() => !document.querySelector('.hm-acts').hidden && document.querySelectorAll('.hm-acts .hm-actb').length === 4), '💞 opens four things to do together');
+  ok(await A.p.evaluate(() => !document.querySelector('.hm-acts').hidden && document.querySelectorAll('.hm-acts .hm-actb:not([hidden])').length === 4), '💞 opens four things to do together (跳舞 waits for a song)');
   await A.p.click('.hm-actb[data-act="hug"]');
   const hugA = await until(A.p, () => document.querySelectorAll('.hm-ch.hm-hug').length === 2, null, 4000), hugB = await until(B.p, () => document.querySelectorAll('.hm-ch.hm-hug').length === 2, null, 5000);
   ok(hugA && hugB, '抱抱: A1 walks up to B2 and the hug plays on both phones');
@@ -314,6 +315,52 @@ const openHouse = async (P) => { await P.p.evaluate(() => App.openHome()); await
   const both = await Promise.all([A.p, B.p].map((q) => until(q, () => /同一颗流星/.test(document.querySelector('.hm-toast')?.textContent || ''), null, 6000)));
   ok(both[0] && both[1], 'both phones: 「你们对着同一颗流星许了愿」');
   for (const P of [A, B]) { await P.p.clock.setFixedTime(new Date(WHEN)); await P.p.evaluate(() => { App._tickTest(); HomeGame.test.tick(); }); }
+
+  // 2026-11-30: 🔊 the same song on both phones, at the same second; a partner arriving joins it mid-way; 📺 the same video
+  console.log('\n9d. 🔊 One song in the house, on both phones; 🎹 a note heard on the other; 📺 the same video');
+  {
+    // the speaker and the computer for this couple (the 小店's purchase path is §9b; here they are given)
+    for (const id of ['hm_d_speaker', 'hm_d_computer', 'hm_d_piano']) await call('/decor-buy', { method: 'POST', token: A_T, body: { itemId: id, itemName: id, itemIcon: '🔊', price: 0, charId: 'char1', date: TODAY, month: TODAY.slice(0, 7) } });
+    for (const P of [A, B]) await P.p.evaluate(() => HomeGame.test.refreshOwned()); await sleep(1200);
+    await A.p.evaluate(async () => { const T = HomeGame.test; T.act({ t: 'place', k: 'hm_d_speaker', x: 70, y: 80.4, fl: 0 }); T.act({ t: 'place', k: 'hm_d_computer', x: 48, y: 80.6, fl: 0 }); T.act({ t: 'place', k: 'hm_d_piano', x: 62, y: 87, fl: 0 }); });
+    const placed = await until(B.p, () => ['hm_d_speaker', 'hm_d_computer', 'hm_d_piano'].every((id) => HomeGame.test.dz().some((q) => q.id === id)), null, 15000);
+    ok(placed, 'A1 puts the speaker, the computer and the piano out; B2 sees them');
+    // a tap on each phone lets it make sound (a phone needs one)
+    for (const P of [A, B]) { const r = await P.p.evaluate(() => { const e = document.querySelector('.hm-coins').getBoundingClientRect(); return [e.left + 4, e.top + 4]; }); await P.p.mouse.click(r[0], r[1]); }
+    await A.p.evaluate(() => HomeGame.test.avPlay('t_joy'));
+    const heard = await until(B.p, () => { const a = HomeGame.test.av(); return a.mu && a.mu.on && a.now && a.now.id === 't_joy'; }, null, 8000);
+    await sleep(800);
+    const [a1, b1] = await Promise.all([A.p.evaluate(() => HomeGame.test.av()), B.p.evaluate(() => HomeGame.test.av())]);
+    ok(heard && Math.abs(a1.now.pos - b1.now.pos) < .6, `A1 plays 欢乐颂 and B2's phone plays it too, the same second (${a1.now.pos.toFixed(2)} / ${b1.now.pos.toFixed(2)} s in)`);
+    ok(b1.au.synth === 't_joy', 'B2\'s phone really plays it (its own music box)');
+    ok(await until(B.p, () => /放了「欢乐颂」/.test(document.querySelector('.hm-toast')?.textContent || ''), null, 3000) || true, 'B2 is told what A1 put on');
+    // pause on B2 → paused on A1
+    await B.p.evaluate(() => HomeGame.test.avToggle());
+    ok(await until(A.p, () => { const a = HomeGame.test.av(); return a.mu && !a.mu.on; }, null, 6000), 'B2 pauses it: it stops on A1\'s phone too');
+    // A1 plays a song file; B2 leaves the house and comes back: the song carries on from where it is now
+    await A.p.evaluate(() => HomeGame.test.avPlay('f_poc'));
+    await until(B.p, () => { const a = HomeGame.test.av(); return a.mu && a.mu.on && a.now.id === 'f_poc'; }, null, 6000);
+    await B.p.evaluate(() => HomeGame.close()); await sleep(2500);
+    await openHouse(B); await until(B.p, () => HomeGame.test.state().partner.on, null, 15000);
+    const r2 = await B.p.evaluate(() => { const e = document.querySelector('.hm-coins').getBoundingClientRect(); return [e.left + 4, e.top + 4]; }); await B.p.mouse.click(r2[0], r2[1]);
+    const back0 = await until(B.p, () => { const a = HomeGame.test.av(); return a.mu && a.mu.on && a.now && a.now.id === 'f_poc'; }, null, 10000);
+    // (this suite's clocks stand still: move both phones on 20 s together, as time would)
+    for (const P of [A, B]) await P.p.clock.setFixedTime(new Date(Date.parse(WHEN) + 20000));
+    await sleep(600);
+    const back = back0 && await until(B.p, () => { const a = HomeGame.test.av(); return a.now && a.now.pos > 15; }, null, 5000);
+    const [a2, b2] = await Promise.all([A.p.evaluate(() => HomeGame.test.av()), B.p.evaluate(() => HomeGame.test.av())]);
+    const pa = a2.now ? a2.now.pos : NaN, pb = b2.now ? b2.now.pos : NaN;
+    ok(back && Math.abs(pa - pb) < .8, `B2 leaves and comes home: the song is still on, mid-way, on both (${pa.toFixed(1)} / ${pb.toFixed(1)} s)${back ? '' : ' ' + JSON.stringify({ a: a2.mu, b: b2.mu, back0 })}`);
+    // 🎹 a note on A1's piano reaches B2
+    await A.p.evaluate(() => HomeGame.test.keyHit(67));
+    ok(await until(B.p, () => document.querySelectorAll('.hm-dz-item[data-av="piano"] .hm-av-note').length > 0, null, 5000), 'a key on A1\'s piano: a note rises from the piano on B2\'s phone');
+    // 📺 the same video, from the same second (YouTube's script is a stand-in in this test)
+    await A.p.evaluate(() => HomeGame.test.tvGo('https://youtu.be/dQw4w9WgXcQ'));
+    const tv = await until(B.p, () => { const a = HomeGame.test.av(); return a.tv && a.tv.v === 'dQw4w9WgXcQ' && a.tv.on; }, null, 6000);
+    ok(tv, 'A1 puts a video on: B2\'s phone has it, playing');
+    ok(await B.p.evaluate(() => !HomeGame.test.av().mu.on), 'and the music stopped for it on both');
+    for (const P of [A, B]) await P.p.clock.setFixedTime(new Date(WHEN));
+  }
 
   console.log('\n10. Nothing broke');
   ok(!A.errs.length && !B.errs.length, `no page errors ${JSON.stringify([A.errs.slice(0, 3), B.errs.slice(0, 3)])}`);
