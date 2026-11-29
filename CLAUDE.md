@@ -1683,6 +1683,95 @@ real for the 我们的家」.
   Worst frame 90–95 ms, three runs out of three. About a third of the first frame's layout is first-use fonts (the
   800/900 CJK weights and emoji): warming them first took it from 33 to 21 ms — not done, noted.
 
+### 🎨 布置 — pieces you place yourselves (2026-11-29)
+
+Asked: 「can help add more decoration for the garden and house so can design itself」 and 「show me more items」; a design
+preview (every piece drawn, the real house before / after, mock-ups, a picks form) came back 「can add all」, then
+「make sure the placement can be logically and which front which back, can use house logic and try to improve more
+better experience」. Outside festivals the 小店 had sold one thing, the 花园小路灯, and every piece stood in a fixed place.
+
+- **35 pieces** (`DECO`, `hm_d_*`): 14 for the garden, 13 for the rooms, 8 for the walls, drawn in the house's own language
+  (100×100, soft fill, darker outline of the same hue, one highlight, `SH`), 30–180 小窝币, 2780 in all. Bought in 🎁 小店 —
+  now tabs 花园 / 屋里 / 墙上 / 节日, opening on 节日 while a festival's shop is open — through decor-buy, one wallet with
+  the 小窝. **decor-buy charges an id once**, so a small piece you may have several of has an id per copy (`hm_d_bush_2`,
+  `max`). The festival pieces bought before (`FEST_PIECES`: the lamp, 雪人, 舞狮, 信箱, two 兔子灯, two 南瓜灯) are pieces
+  too: still only out in their festival, in their old row on the lawn until you move them, and 「↶ 放回原处」 sends them back.
+- **The save:** the home save's `deco`, `{ id: [x, y, flipped] }`; a piece you own that isn't in it is 收起. Two new actions
+  on the garden's pipeline, `place` (put out, move, turn) and `stow`, so compare-and-set, replay after a refused write and
+  the partner's phone (`op`) all come for free. `dzNorm` keeps ids it doesn't know (a newer app's pieces survive an older
+  phone's save); the function needed no deploy (`norm()` keeps unknown fields).
+- **Where a piece may stand is the house's logic, not a box on the screen** (`dzRegions`, `dzClamp`, `dzFree`):
+  - garden pieces on the garden's lawn up to the house, the strip of lawn in front of the house, and the balcony; room
+    pieces on every room's floor but the stairs; wall pieces on a room's back wall, low enough to stay under the ceiling;
+  - a room's side walls lean in towards the back (`dxOf`), so its x-range is taken **at the depth the piece stands, less
+    the piece's own half-width** — a wide piano never pokes through a wall, at the front or at the back;
+  - **never inside anything:** a piece's footprint (the same one you walk round) may not overlap the house's furniture, the
+    小窝's pieces, the pots, the tree, the pet house (`G.obst`, less the walking margins), the pond, or another piece; a rug
+    may lie under things but not in the pond; a wall piece keeps clear of the windows, the clock, the 小窝's window and
+    pictures and the other wall pieces (measured from the page). `dzFree` looks outwards in rings for the nearest clear
+    spot, so a drag slides round things instead of through them, and so does a piece put out from the tray or nudged with
+    the keys. Saved places are clamped on drawing, so an upgrade that moves walls never leaves a piece inside one.
+- **Front and back, the house's own rule:** a piece is nearer the further down the scene its feet are (`z = y × 10`),
+  among the two of you, the pet and the furniture; a rug lies under everyone (z 3); a wall piece hangs behind everything
+  on the floors (z 2); the balcony's rail stays in front of what stands on the balcony. You walk round big pieces — **but
+  never across the front strip of a floor** (`passY`), where you go from room to room: a wardrobe dropped in a doorway
+  would otherwise have shut someone in.
+- **布置 mode** (`arrOpen` from 🏠 房子 or 「去摆」): the walking buttons and menus give way to a top bar and a tray of your
+  pieces. The house shrinks to stand **above** the tray (onResize reserves it), so what you drag is never under it; on a
+  phone held sideways the tray stands at the right instead (`G.viewW`, `viewW()`) and the house keeps its height — 844×390:
+  326 px against ~200 with the tray below. Tap a piece to pick it up, drag it (the view pans at the edges; a drag on empty
+  ground pans it), and where it may go glows softly while you drag (`dzZones`); ↔ 翻转, ↶ 收起, 完成. Laptop: arrows, F,
+  Delete, Esc.
+- **Two phones:** each drop is one save action; while you drag, `dz` messages (every 120 ms) move the piece on the
+  partner's phone, and 「A1 在布置家里」 says why. `HOME_V` is 3.
+
+Found building it: **`.hm-pin` was already the pet's wrapper** — the pinwheel's blades used it, the §1.1 collision again;
+every class here is `hm-dz-`. **Anything appended to the page's body is hidden while the house is open** (`game-cover`):
+overlays belong inside `.hm-root`. The demo store keeps a save as `{ data, rev }`.
+
+`tools/home-test.js` §13 (46 checks: the catalog, the shop and its ledger, 去摆, a real drag, the rules of where things go
+— beds, pots, the pond, rugs, walls, windows —, walking round, z-order, night glow, the lamp, the keyboard, festival tab,
+360–1280 both themes, reduced motion); `tools/home-live-test.js` §9b (bought in the real 小店, seen on the other phone,
+moving while dragged, the drop, the flip and 收起 followed, the server's save).
+
+### 🌠 The night sky — stars that twinkle, the real moon, 流星 (2026-11-30)
+
+Asked: 「can add some animation on the star and add 流星」. The house's night had ten static 3 px dots and a flat full
+disc whatever the date; 首页 had twinkling stars and a 流星 every 11 s that nobody on a phone could see.
+
+- **The house:** thirty stars from a seeded list (`STARS`, the same every night), three sizes, the four brightest drawn
+  four-pointed (`hm-spk`) and turning a little as they flare; each twinkles on its own length and phase (custom
+  properties on one keyframe — 30 compositor animations, nothing on the main thread); a faint Milky Way (one gradient);
+  **the moon is the app's own `moonSvg`** through `API.moon()` (§7.15 — the house drew a full moon every night). 中秋 keeps
+  its big golden disc.
+- **流星 are worked out, not sent.** Time is cut into 15 s slots; each slot's 流星 come from a generator seeded by the couple
+  (`API.matchId`) and the slot (`meteorsIn`): where, which way, how long, how fast — as fractions of the sky, so a phone and
+  a laptop agree. Both phones show the same one at the same moment and the channel carries nothing. ~2.5 a minute on an
+  ordinary night; **on a real meteor shower's peak nights 2–4 every 15 s** (`SHOWERS`: 象限仪座 01-03, 天琴座 04-22,
+  宝瓶座η 05-05, 英仙座 08-12, 猎户座 10-21, 狮子座 11-17, 双子座 12-13 — the evening the peak night begins, ±1; before 06:00
+  it is still last night, `nightOf`), and coming home on one says so once a night.
+- **They fall behind the house** (in `.hm-sky`, the back layer) and a short sky — a phone on its side — shortens the fall so
+  it ends in the sky rather than behind the roof.
+- **A wish:** while one is in the sky (and 1.8 s after), a tap on the open sky — above the roof, or well above the fence
+  beside it (`inAir`) — makes a wish instead of walking: words over you, ✨, and `wish {id}` on the channel; the partner's
+  phone shows it, and a wish from both on the same 流星 ends in hearts on both. Once a 流星 each.
+- **The wish window runs on `performance.now()`, the schedule on `Date.now()`.** The schedule must agree with the other
+  phone; the window must not — under a test's fixed clock (and a phone's frozen one) a wall-clock window never closed, and
+  every tap on the sky would have been a wish. `metLastT` keeps a stopped clock from flying the same 流星 twice.
+- **首页:** the 流星 flew tail first (bright end at the back) and down behind the cards. Now there are two (11 s from the left,
+  17 s from the right), head first, crossing the strip above the couple's card; path and tilt are both in vw, so the
+  streak points the way it flies on any screen, and from 600 px up each keeps to its own side (a tablet's strip is shallow, a
+  laptop's open sky is beside the column). Five more stars sit in that strip — on a phone it is the only sky the cards leave.
+  The reduced-motion rule names `.ss2` too: its own rule outranked the blanket one.
+- None of it by day, behind a hidden page, or under reduced motion (the stars stay, still).
+
+`tools/home-test.js` §14 (34 checks: day, thirty stars twinkling, the moon = the home sky's, the schedule the same on another
+screen, the shower calendar across a new year, a 流星 falling on its own behind the house, a wish by a real tap and not a
+walk, once a 流星, the walk back after, reduced motion, 中秋, 360×740 / 844×390 / 1280×800); `tools/home-live-test.js` §9c
+(the same next 流星 worked out on two phones, a wish seen on the other, both on one → hearts on both); `tools/nav-test.js` §10
+(首页: stars above the card, each 流星 head first and never behind the card at 360 → 1280, none by day, still under reduced
+motion).
+
 ### Progress that follows you to every device (game-save 'play')
 
 Asked for the same day: 「make sure the changes got store the data, mean device
@@ -2484,6 +2573,56 @@ What cost a round each, worth knowing next time:
   handed over). It hardly shrank at 0.8×: what was left was the number of things drawn, not their pixels.
 - A `const` used by set-up code above its line is in its temporal dead zone (the tree heights, again §7.27's trap).
 
+### Two on one phone (2026-11-29, v-101)
+
+Asked the same day, before 两周年: 「yes work before, and makesure all working logically and make it smooth」 — two on one
+phone ran 48–57 on the slow test against 57–60 for one. They race side by side, so each view has the other's kart and
+driver right beside it all race, and every view draws the whole world again.
+
+- **A picture not made yet borrows the nearest one made**, for the frame or two until its own is made: a rival's kart
+  ≤ 3 of its 128 angle steps away (about 8°) or the next size on the ladder; a driver (`driverNear`, one new driver
+  picture a frame, `G.drvMade`) the same turn with the usual face, the next of the sixteen turns, or the next size. Only
+  with nothing near is a kart drawn face by face. **Past the ladder's top** (a driver is 1.6× its kart, and a rival is
+  drawn until it is 3.4 from the camera) it borrows the top size: `LADDER.indexOf` is −1 there, and `LADDER[-1 + 1]` is
+  the SMALLEST picture, which would have been blown up into a blur for a frame. Found reading the code, not by a test.
+- **Wall pieces wholly off a view's sides are not drawn** (`mg`, before their tops are projected): half the pieces near
+  you splay out past the edges, and two views drew them twice. **Stars** were let through up to a whole view-width past
+  each edge (`pano.fov` is the view's whole width, the test treated it as half). **Bunting** is one fill per colour (the
+  flags never touch). 611 drawing calls a two-player frame → 358, pixel for pixel the same picture (checked in lockstep).
+- **Each view's words are drawn again for its own changes** (`v.hud`): both were, whenever either changed — your place
+  popping as you pass 闷闷, your item spinning. Both still redraw together 15 times a second, and the clock shows the
+  race time taken at that tick (`G.hudClk`). The first try gave each half its own schedule, half a period apart, and a
+  screenshot caught CS at 0:07.1 beside YY at 0:07.2; kartbomb-test `look` asserts the halves agree (and fails on that try).
+- **Each view's road buffer is smaller** (36 000 pixels; one view keeps 62 000): each view is half the screen. **The
+  view turned round, face to face, copies its sky without smoothing** (turned exactly 180°, every pixel still lands on a
+  pixel). **Words that grow in the world are made at √2 steps** (were 12%: a sign growing from 6 to 100 px makes about 8
+  pictures, not 25). **One more step down** (0.65×) for two on a phone that still can't keep up; one player stops at 0.8×.
+
+**A drift goes the way your hands steer** (found by D1's turn check failing now and then, in v-100 too). 自动漂移 starts a
+drift after 0.22 s of hard steering at speed, and took its direction from the steering after 辅助转向 had blended in its
+pull back from the edge: ← held into the left edge at speed drifted to the RIGHT at 50 of 85 spots round five tracks, and
+the drift's low grip slid the kart off the road anyway (35). Now a human's drift takes `k.st` (`hand`), and no drift
+starts by itself while the assist pulls you back (`help > 0.3`); a drift under way goes on. 0 of 85 the wrong way, 27 off.
+kartbomb-test `mech` puts ← and → into both edges round two tracks (it fails on v-100: 10 and 6 of 16), and D1 reads the
+wheel as well as the heading: next to the left edge on a right-hand bend the assist rightly turns you with the road.
+
+Measured on the same laptop, the versions taking turns: two on a phone, live after letting the resolution settle (18 runs
+each, `SETTLE=9000`), v-100 54.6 fps in the middle and 30.9 at worst → v-101 57.2 and 54.0, and 95% of frames on time in
+11 runs of 18 against 5; the CPU per frame on the same race (`kart-cost.js`) 4–15% less at the same resolution, 19–27% at
+the new step. One player the same or a little less (up to 7%; one track level), the same 59 fps.
+
+What cost a round each:
+- **Frame rates on a shared laptop say little.** Other programs took the load average from 3 to 150 during runs, and
+  one track swung 20 fps between two runs of the same code. `tools/kart-cost.js` counts the drawing thread's own CPU
+  time per frame (ThreadTime), which a busy laptop delays but doesn't add to: a few percent from run to run.
+- **A drawing call the clip throws away costs almost nothing.** Cutting 41% of the calls moved the cost by about 1%:
+  the painter rejects a shape outside the clip before touching a pixel. What costs is pixels covered and the JS that
+  makes the call — switching parts off one at a time (`kart-calls.js` says what is drawn; switching off says what it costs)
+  found the split: things standing in the world 55%, the road 25%, the words 12%, the sky 2%.
+- **Two copies of a race drift apart** unless the race is re-seeded every frame: the countdown's warm-up makes pictures
+  with Math.random for 6 ms of the clock a frame, so how many it made changed the race. An upright 海边 that read 16%
+  slower was two different races; re-seeded, it is 6% faster. Both new tools re-seed.
+
 ## 7.40 🔢 Which version is this?
 
 Asked 2026-11-29: 「can show the updated time and version in the app? so i can know which version ady done」. 设置's last
@@ -2886,17 +3025,19 @@ whoever was already signed in keeps using a half-updated build).
 | `node tools/coop-story-test.js` | 📖 故事模式 · 自由选关 · 一直走下去 2.0 on one phone (`ONLY=…`, `BROWSER=webkit`): the start screen, the story screen, the prologue and a chapter's opening before its first level (once), each new thing on its own (keys only for their owner, locks, a key home after a fall, a checkpoint keeping locks open, balloons, the tide and swimming from the seabed, clock buttons, the frame — not lifted by walking past it; §9: the stove and its ice, the flag keeping it, the mirrors and the booth, syrup — alone and together), all 24 levels by the bot (two on a phone and one person, real hits), a chapter through to its ending and your photo (no photos / a dead link → a drawing), the next chapter, points once, 自由选关 (worlds, random, short of stars, story levels), blessings, camps, the road of the day, events, the save merge, 360–820 both themes |
 | `node tools/coop-story-live-test.js` | The story on two logged-in phones, live backend: the comic on both and either turns the page, then the level starts on both; keys carried and locks opened across the phones; a balloon held and let go on both; a clock button holding the gate open on both and shutting it on both; the frame up on both heads, carried between the phones and opening the gate on both; the stove carried and the ice melted on both; the booth's photo opening the gate on both; stuck in syrup on both and one press popping you both; junk comics on the wire ignored |
 | `node tools/coop-live-test.js` | The same games on two logged-in phones, live backend: mirrored moves, hearts, stacking, held gates, pause, both paid on a win, the two-person box, the seesaw, the guest's stomp, 同心锁, wind, portals, the button-driven wheel, the storm, lanterns, the cannon fired from the other phone, the vents' shared clock and the partner's button putting them out, leaving, 默契拍拍's shared verdict |
-| `node tools/kartbomb-test.js` | 🏎️ 卡丁车 and 💣 烟花炸弹 themselves (sections as arguments, `KB_URL` to point elsewhere; `exit`: a way out of every start card; `touch`: fingers on the controls — lost lifts, a resize mid-touch, touchcancel, two thumbs, the stick following, 左半屏 (the left half walks, nothing on show), 💥's whole corner, the board upright; `look`: the 3D heroes facing their way, the face on the body, no SVG per frame, blocks on whole pixels, CPU-canvas fps; `move`: walking — no hitches, corners, diagonals, the flip, a wobbly-thumb route; `full`: edge to edge with an iPhone's safe areas, sideways and upright): track geometry, every kart mechanic (drift, jumps, trampolines, wind, leaf piles, falling off the sky track, season gates, rewind, ghosts), both cups, races and mazes end to end, controls (buttons, slider, tilt, stick, d-pad) held both ways up, all nine tracks and seven mazes, each maze's goal, phone → laptop sizes, frame rate, reduced motion, WebKit |
-| `node tools/kart-fps.js` | Not pass/fail unless `FAIL_UNDER=`: 卡丁车's frame rate on a slow phone (CPU-drawn canvas, CPU 4× slower, the countdown run), every track both ways up, `TWO=1` for two on a phone. Compare runs, never one (§7.39) |
+| `node tools/kartbomb-test.js` | 🏎️ 卡丁车 and 💣 烟花炸弹 themselves (sections as arguments, `KB_URL` to point elsewhere; `exit`: a way out of every start card; `touch`: fingers on the controls — lost lifts, a resize mid-touch, touchcancel, two thumbs, the stick following, 左半屏 (the left half walks, nothing on show), 💥's whole corner, the board upright; `look`: the 3D heroes facing their way, the face on the body, no SVG per frame, blocks on whole pixels, CPU-canvas fps, two on a phone: the halves' clocks always agree and a half is redrawn for its own changes; `move`: walking — no hitches, corners, diagonals, the flip, a wobbly-thumb route; `full`: edge to edge with an iPhone's safe areas, sideways and upright): track geometry, every kart mechanic (drift, jumps, trampolines, wind, leaf piles, falling off the sky track, season gates, rewind, ghosts), both cups, races and mazes end to end, controls (buttons, slider, tilt, stick, d-pad) held both ways up, all nine tracks and seven mazes, each maze's goal, phone → laptop sizes, frame rate, reduced motion, WebKit |
+| `node tools/kart-fps.js` | Not pass/fail unless `FAIL_UNDER=`: 卡丁车's frame rate on a slow phone (CPU-drawn canvas, CPU 4× slower, the countdown run), every track both ways up, `TWO=1` for two on a phone, `SETTLE=9000` to let the resolution settle first, `KB_REF=HEAD` for the committed version. Compare runs, never one — and look at the load beside them (§7.39) |
 | `node tools/kart-ab.js` | Does 卡丁车 still look the same: the committed version (or `AB_REF=`) against the working copy on the same seeded race, frame for frame; old / new / where they differ saved to `SHOTS`. `AB_MAX=1` fails over 1% clearly different |
+| `node tools/kart-cost.js` | Not pass/fail: what a 卡丁车 race frame costs the CPU, the committed version (or `KB_REF=`) against the working copy on the same re-seeded race — the drawing thread's own CPU time, so a busy laptop doesn't move it the way it moves frame rates. `RES=`, `RES2=` (a third column), `CASES=` (§7.39) |
+| `node tools/kart-calls.js` | Not pass/fail: every drawing call a 卡丁车 frame makes, by method and by the line that made it (`CASE=night:2p:844x390`, `KB_REF=`) — the list to cut from, though a call the clip throws away costs almost nothing (§7.39) |
 | `node tools/version-test.js` | 设置's version line (APP_VERSION, APP_BUILT, both themes, readable) and the 「已更新到」 note: once after an update, never on a first open, never twice |
 | `node tools/kartbomb-app-test.js` | The two games inside the app (§7.37): opening from 小游戏 full screen, never asking who you are, 倾斜 allowed, +1 for a first win / clear, nothing twice, 拿满 after three, YY's phone paying YY, the records in Prog and their merge, 今天's chip, ✕ and Esc, the app's day and night and the bands round the frame, the app's song pausing and coming back, 390 / 844×390 / 1280 / 经典, WebKit |
 | `node tools/kartbomb-net-test.js` | 🤝 卡丁车 / 烟花炸弹 on two pages of `tools/kb-harness.html` (`ONLY=kart,bomb,junk,net`, `BROWSER=webkit`): finding each other, being asked and saying no or 出发, the same track / boxes / pets on both, each drawn where they really are (timestamped, `drawGap`), a 布丁 and a 小雨云 crossing, the same finish and end card with each paid on their own phone, 再来一次 from the partner, pause, leaving; the maze: walking, monsters, a firework set down on the partner's phone going off on both, a monster's touch, a 📷, falling and being picked up, the little house, 下一关, 对战's next round; junk, our own login elsewhere, an old version; a lost 出发, a 4G line, a dropped line, ≤ 10 messages a second |
 | `node tools/kartbomb-live-test.js` | The same through app.js on two logged-in phones, live backend: the channel only while the page is open, finding each other by name, a race with the winner alone paid into 本月记录, a maze with both paid, leaving |
 | `node tools/coop-net-test.js` | The same two phones over a simulated phone network: how evenly the partner moves (good / 4G / poor), stacking and the box on 4G, nothing lost when a socket drops (heart, star, flag, hit, win), a locked phone pausing both through a 27 s call, a partner gone for good, simultaneous picks, 下一关/重来 with a lost request, falls, gift blocks, crumbling clouds, stomps, the same login on an iPad, token renewal and refusal, 默契拍拍 verdicts through jitter and a drop, a 90 s soak, two slow phones. `PHONE_B=webkit` for an iPhone partner |
-| `node tools/nav-test.js` | 首页 · 积分 · ＋ · 一起 · 商店 (§7.36, `ONLY=…`, `LOOK=classic`): the bar in order in both looks, every page and pane and the old names landing in them, 今天's rows and each button (and YY's side), 本月 = the score card, the four tiles staying put, every 一起 tile opening its place, the shop under the bar, ＋ on top from every page, 320–1280 by day and night with nothing under the bar or off the side, keyboard, reduced motion, HTML_V = the meta |
-| `node tools/home-test.js` | 我们的家 on demo data and a faked clock (`ONLY=…` sections, `BROWSER=webkit`; §12 is the two of you: 💞 互动's four actions, walking up and facing each other, hand in hand with either leading and letting go on the stairs, walking round the sofa and never through it, the clock keeping time, birds / fireflies / butterflies, reduced motion): the garden rules on their own (five waterings, two a day together, three dry days droop, the saving watering doesn't count, one flower picked once), a week of tapping through it, seeds opening with flowers and festivals, every way to move (a tap anywhere on a floor, the stick, the keys incl. diagonals, walls with doorways, smaller further back, behind and in front of the sofa) incl. stairs and the view following, upgrades and festival pieces from the one wallet, festivals by date (12-24 is both 周年 and 圣诞), a save whose answer is lost, offline actions kept across closing, the 客厅 = the 小窝, the full-screen layout at 360×740 / 390×844 / 430×932 / 844×390 / 820×1180 / 1280×800 both themes (the house under the top buttons, the bottom buttons off the floor), reduced motion, and the screen used only by its buttons: the welcome, every menu closed four ways, a whole week of gardening by the 「下一步」 chip alone, and a laptop playing it all from the keyboard (§11: held walking, blur, stairs, Space, E, H/J/K, 1–4, Esc, ⌘ left alone, the key labels — and none on a phone) |
-| `node tools/home-live-test.js` | 我们的家 on two logged-in phones, live backend: arriving and leaving, tap and hold walking mirrored, wave, 💞 互动 on both phones (a hug in the same place on both, a kiss with the right one blushing, hand in hand following on both, 放手 from either), one garden across phones, both watering at the same instant (both count), both picking one flower (picked once, the loser told who), two seeds for one pot, an upgrade built on both, watering a pot the partner planted a moment ago before their save arrives (§8a — it waits, it is not lost), sitting together, the off-screen tag walking you to your partner, where you left |
+| `node tools/nav-test.js` | 首页 · 积分 · ＋ · 一起 · 商店 (§7.36, `ONLY=…`, `LOOK=classic`; §10: the night sky above the card, 流星 head first and never behind it): the bar in order in both looks, every page and pane and the old names landing in them, 今天's rows and each button (and YY's side), 本月 = the score card, the four tiles staying put, every 一起 tile opening its place, the shop under the bar, ＋ on top from every page, 320–1280 by day and night with nothing under the bar or off the side, keyboard, reduced motion, HTML_V = the meta |
+| `node tools/home-test.js` | 我们的家 on demo data and a faked clock (`ONLY=…` sections, `BROWSER=webkit`; §14 is the night sky: thirty stars twinkling, the real moon, 流星 the same on every phone, the meteor-shower calendar, a wish by a tap on the sky; §13 is 🎨 布置: the 35 pieces, the 小店's tabs, putting them anywhere the house's logic allows, front and back, two layouts of the tray; §12 is the two of you: 💞 互动's four actions, walking up and facing each other, hand in hand with either leading and letting go on the stairs, walking round the sofa and never through it, the clock keeping time, birds / fireflies / butterflies, reduced motion): the garden rules on their own (five waterings, two a day together, three dry days droop, the saving watering doesn't count, one flower picked once), a week of tapping through it, seeds opening with flowers and festivals, every way to move (a tap anywhere on a floor, the stick, the keys incl. diagonals, walls with doorways, smaller further back, behind and in front of the sofa) incl. stairs and the view following, upgrades and festival pieces from the one wallet, festivals by date (12-24 is both 周年 and 圣诞), a save whose answer is lost, offline actions kept across closing, the 客厅 = the 小窝, the full-screen layout at 360×740 / 390×844 / 430×932 / 844×390 / 820×1180 / 1280×800 both themes (the house under the top buttons, the bottom buttons off the floor), reduced motion, and the screen used only by its buttons: the welcome, every menu closed four ways, a whole week of gardening by the 「下一步」 chip alone, and a laptop playing it all from the keyboard (§11: held walking, blur, stairs, Space, E, H/J/K, 1–4, Esc, ⌘ left alone, the key labels — and none on a phone) |
+| `node tools/home-live-test.js` | 我们的家 on two logged-in phones, live backend (§9c: the same 流星 on both, a wish seen on the other, both on one → hearts; §9b: 🎨 布置 — a piece bought, put out, dragged, turned and put away on one phone and followed on the other): arriving and leaving, tap and hold walking mirrored, wave, 💞 互动 on both phones (a hug in the same place on both, a kiss with the right one blushing, hand in hand following on both, 放手 from either), one garden across phones, both watering at the same instant (both count), both picking one flower (picked once, the loser told who), two seeds for one pot, an upgrade built on both, watering a pot the partner planted a moment ago before their save arrives (§8a — it waits, it is not lost), sitting together, the off-screen tag walking you to your partner, where you left |
 | `node supabase/test-games.mjs` | game-save, attacked: compare-and-set (stale writes, six rounds of simultaneous writes), the flower count that only grows, bad requests, one house save, each person's own progress slot (the partner reads, can't write), another couple, direct Postgres |
 | `node tools/sync-live-test.js` | One person on a phone and an iPad, live backend: 一起回家 levels/stars/times, paid levels and 接零食 records follow from one device to the other; a level paid on one doesn't pay on the other; separate changes merge (the faster time, every star); 卡丁车 / 烟花炸弹 records meet as the best of both and a paid track doesn't pay again on the other device; the garden is the same on both; the second device isn't taken for the partner |
 | `node tools/settle-test.js` | 月末结算 in a browser: backdated entries, 补记 rounds, the 409 stale path against a mocked server, double tap, midnight, 年度回顾 and pet EXP over multi-round months |

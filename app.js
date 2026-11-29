@@ -40,8 +40,8 @@ const App = (() => {
     sub: '很快就好，等一下再来看看吧',
   };
 
-  const APP_VERSION = 'v2026.11.29-100';  // bump on each deploy — shown in ⚙️设置 + console
-  const APP_BUILT = '2026-11-29 12:01';   // when this version went live, Singapore time — bump WITH APP_VERSION (设置 shows it)
+  const APP_VERSION = 'v2026.11.30-101';  // bump on each deploy — shown in ⚙️设置 + console
+  const APP_BUILT = '2026-11-30 00:40';   // when this version went live, Singapore time — bump WITH APP_VERSION (设置 shows it)
   // which version this is, as people say it: 'v-100', and when it went live: '11月29日 10:30'
   const appVer = () => { const n = (APP_VERSION.match(/-(\d+)$/) || [])[1], m = /^\d{4}-(\d\d)-(\d\d) (\d\d:\d\d)/.exec(APP_BUILT); return { n: n ? 'v-' + n : APP_VERSION, when: m ? `${+m[1]}月${+m[2]}日 ${m[3]}` : '' }; };
 
@@ -506,7 +506,7 @@ const App = (() => {
   // be served from an old cache (mixed new-JS/old-HTML broke the UI). If the
   // freshness marker is missing, force ONE reload with a cache-busting query.
   // Must match <meta name="app-html-v"> in index.html. Bump BOTH together.
-  const HTML_V = '2026.11.25a';
+  const HTML_V = '2026.11.30a';
 
   (function ensureFreshHtml() {
     try {
@@ -3069,6 +3069,8 @@ html[data-theme="dark"] .pz-size[aria-pressed="true"]{background:linear-gradient
       themesAt: _themesAt,
       themeAt: (ymd) => { const th = currentTheme(_ymdNoon(ymd)); return th ? { id: th.id, name: th.name } : null; },
       today: () => todayStr(),
+      // tonight's moon as it really is (§7.15): the house draws the same one the home sky does
+      moon: () => ({ svg: moonSvg(), ...moonInfo() }),
       toast: showToast,
       openNest: () => { showPetHome(); },
       onClose: () => { try { Live.want('home', false); _homeCard(); renderPetBanner(); } catch (e) {} _gameCover(); },

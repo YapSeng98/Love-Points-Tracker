@@ -107,6 +107,19 @@ const DRIVER = `(() => { const G = __kb.game, T = G.T; return (k) => { const IN 
       // 辅助转向 keeps a wobbling driver on the road far more than without it
       const wobble = (assist) => { const G2 = open('snow', { assist }); G2.state = 'race'; const k = G2.karts.find((x) => x.human); let off = 0, n = 0; const drv = (() => { const T2 = G2.T; return () => { const s = T2.S[(k.idx + 14) % T2.N], d = Math.atan2(Math.sin(Math.atan2(s.y - k.y, s.x - k.x) - k.h), Math.cos(Math.atan2(s.y - k.y, s.x - k.x) - k.h)); __kb.IN[k.k].steerOn = true; __kb.IN[k.k].steer = Math.max(-1, Math.min(1, d * 1.2 + Math.sin(n / 25) * 0.9)); }; })(); for (; n < 60 * 40; n++) { drv(); G2.update(1 / 60); if (k.off) off++; } return +(off / n * 100).toFixed(1); };
       out.assist = { on: wobble(true), off: wobble(false) };
+      // a drift goes the way your hands steer: ← held into the left edge at speed (辅助转向 and 自动漂移 on, as they come) drifted
+      // to the RIGHT at 50 of 85 spots before v-101 — the drift took its way from the assist's pull — and → into the right
+      // edge to the left. Each side, at spots round two tracks, with the others well out of the way.
+      const intoEdge = (side) => { let wrong = 0, n = 0;
+        for (const id of ['sakura', 'night']) for (let at = 20; at < 300; at += 37) {
+          const G2 = open(id, { assist: true, autoDrift: true }); G2.state = 'race'; G2.count = 0; const T2 = G2.T, k = G2.karts.find((x) => x.human), i = at % T2.N, s = T2.S[i], L = side * (T2.hw - 1.3), h = s.ang + side * 0.2;
+          for (const o of G2.karts) if (o !== k) { o.x = s.x - Math.cos(s.ang) * 80; o.y = s.y - Math.sin(s.ang) * 80; }
+          Object.assign(k, { x: s.x - s.ty * L, y: s.y + s.tx * L, idx: i, h, v: 23, vx: Math.cos(h) * 23, vy: Math.sin(h) * 23, drift: 0, st: 0, hardT: 0, boost: 0, coins: 0 });
+          const IN = __kb.IN[k.k]; IN.steerOn = false; IN.l = side < 0 ? 1 : 0; IN.r = side > 0 ? 1 : 0; IN.drift = 0;
+          let bad = false; for (let f = 0; f < 42; f++) { step(G2, 1); if (k.drift && k.ddir !== side) bad = true; }
+          IN.l = IN.r = 0; n++; if (bad) wrong++; }
+        return { wrong, n }; };
+      out.edgeL = intoEdge(-1); out.edgeR = intoEdge(1);
       // facing back along the road says so
       G = open('sakura', { assist: false }); G.state = 'race'; me = G.karts.find((k) => k.human); me.h += Math.PI; me.v = 8; let saw = false; for (let i = 0; i < 150; i++) { __kb.IN[me.k].steerOn = true; __kb.IN[me.k].steer = 0; step(G, 1); if (me.wrongT > 1.2) saw = true; } out.wrong = saw;
       // the sea: in, fished out, back on the road
@@ -133,6 +146,7 @@ const DRIVER = `(() => { const G = __kb.game, T = G.T; return (k) => { const IN 
     ok(r.pudding.spin && r.pudding.coins === 3, `a pudding spins you and costs two 💗 (left ${r.pudding.coins})`);
     ok(!r.shield.spin && !r.shield.shield, 'a bubble takes the pudding instead, and is used up');
     ok(r.assist.on < r.assist.off * 0.6, `辅助转向 keeps a wobbling driver on the road: off the road ${r.assist.on}% with it, ${r.assist.off}% without`);
+    ok(r.edgeL.n > 10 && r.edgeL.wrong === 0 && r.edgeR.wrong === 0, `a drift goes the way your hands steer: ← held into the left edge at speed never drifts right (${r.edgeL.wrong} of ${r.edgeL.n} spots), → into the right edge never left (${r.edgeR.wrong} of ${r.edgeR.n}) — it did at 50 of 85 before`);
     ok(r.wrong, 'driving back along the road shows 「方向反了」 (辅助转向 off: with it on, it does not turn you round for you)');
     ok(r.sea.wet && r.sea.back, 'driving into the sea: fished out and put back on the road');
     ok(r.ice, 'ice under the wheels on 雪山');
@@ -612,10 +626,18 @@ const DRIVER = `(() => { const G = __kb.game, T = G.T; return (k) => { const IN 
       if (!(await panelOk())) probs.push('kart card cut off ' + lastRect);
       await p.click('#msg [data-m="go"]'); await sleep(150);
       await p.evaluate(() => { const G = __kb.game; G.count = 0.01; }); await sleep(900);
-      const h0 = await p.evaluate(() => __kb.game.karts.find((k) => k.human).h);
-      if (touch) { if (!(await press('.bz', 700, 0.2))) probs.push('no ◀ ▶'); } else await hold('ArrowLeft', 700);
+      // ← (or ◀) held 0.7 s: the wheel goes left, and it is read just before letting go. Not the heading alone: next to the
+      // left edge on a right-hand bend 辅助转向 rightly keeps the kart on the road, and the check failed whenever the kart had
+      // wandered there in the 0.9 s it drove straight first (more often the faster the frames)
+      const wheel = () => p.evaluate(() => __kb.game.karts.find((k) => k.human).st || 0);
+      const h0 = await p.evaluate(() => __kb.game.karts.find((k) => k.human).h); let wl = null;
+      if (touch) { const box = await p.evaluate(() => { const e = document.querySelector('.bz'); if (!e) return null; const r = e.getBoundingClientRect(); return [r.left + r.width * 0.2, r.top + r.height * 0.5]; });
+        if (box) { const ev = (t) => p.evaluate(([t, x, y]) => document.querySelector('.bz').dispatchEvent(new PointerEvent(t, { pointerId: 77, clientX: x, clientY: y, bubbles: true })), [t, ...box]);
+          await ev('pointerdown'); await sleep(600); wl = await wheel(); await sleep(100); await ev('pointerup'); } }
+      else { await p.keyboard.down('ArrowLeft'); await sleep(600); wl = await wheel(); await sleep(100); await p.keyboard.up('ArrowLeft'); }
       const h1 = await p.evaluate(() => __kb.game.karts.find((k) => k.human).h);
-      if (!(h1 < h0 - 0.05)) probs.push(`kart did not turn left (${(h1 - h0).toFixed(2)})`);
+      if (wl === null) probs.push('no ◀ ▶');
+      else if (!(wl < -0.5 || h1 < h0 - 0.05)) probs.push(`kart did not turn left (wheel ${wl.toFixed(2)}, heading ${(h1 - h0).toFixed(2)})`);
       const f1 = await fps(); if (f1 < 45) probs.push(`kart ${f1.toFixed(0)} fps`);
       if (await fits('#pad .pb, #pad .bzb, #pad .sz, .tb, #gkeys span')) probs.push('kart: a control off the screen');
       if (await small('#pad .pb, #pad .bzb, .tb')) probs.push('kart: a control under 42px');
@@ -1394,6 +1416,35 @@ const DRIVER = `(() => { const G = __kb.game, T = G.T; return (k) => { const IN 
         const b = shot(); let diff = 0; for (let i = 0; i < a.length; i += 4) if (Math.abs(a[i] - b[i]) + Math.abs(a[i + 1] - b[i + 1]) + Math.abs(a[i + 2] - b[i + 2]) > 60) diff++;
         return +(diff / (a.length / 4) * 100).toFixed(2); });
       ok(fade < 1, `a rival right between the camera and you is not drawn over the screen (${fade}% of the lower screen changes; it used to cover a third)`);
+      ok(!q.errs.length, 'no page errors ' + q.errs.join(' | '));
+      await q.context().close();
+    }
+    // two on one phone (v-101): each half's words are drawn again for its own changes (both were, whenever either changed),
+    // and the two halves never show different race times — the first try at it let the halves keep their own schedules
+    // and a screenshot caught CS at 0:07.1 beside YY at 0:07.2
+    for (const [w, h] of [[844, 390], [390, 844]]) {
+      const q = await page(browser, { viewport: { width: w, height: h } });
+      await q.evaluate(() => { localStorage.setItem('kb_coach_kart', '5'); __kb.open('kart', { mode: '2p', place: 'night', skipCard: true }); }); await sleep(400);
+      const r = await q.evaluate(async () => {
+        const G = __kb.game, T = G.T; G.count = 0.01;
+        const steer = setInterval(() => { for (const k of G.karts) if (k.human) { const IN = __kb.IN[k.k], s2 = T.S[(k.idx + 14) % T.N], a = Math.atan2(s2.y - k.y, s2.x - k.x) - k.h, d = Math.atan2(Math.sin(a), Math.cos(a)); IN.steerOn = true; IN.steer = Math.max(-1, Math.min(1, d * 3)); } }, 30);
+        await new Promise((res) => setTimeout(res, 700));
+        const hc = document.getElementById('cvh').getContext('2d'), P = CanvasRenderingContext2D.prototype, fill = P.fillText, drawn = [];
+        P.fillText = function (t, ...a) { if (this === hc && /^\d+:\d\d\.\d$/.test(t)) drawn.push(t); return fill.call(this, t, ...a); };
+        const shown = [null, null], render = G.render; let frames = 0, apart = 0; const seen = [];
+        G.render = (...a) => { drawn.length = 0; const out = render(...a); let j = 0; G.views.forEach((v, i) => { if (v.hud) shown[i] = drawn[j++] ?? shown[i]; }); frames++;
+          if (shown[0] && shown[1] && shown[0] !== shown[1]) { apart++; if (seen.length < 3) seen.push(shown.join(' / ')); } return out; };
+        await new Promise((res) => setTimeout(res, 3500));
+        // and one half's own change redraws that half alone: two renders in a row (the second inside the same 15-a-second
+        // tick), CS's 💗 count changed between them
+        const cv = document.getElementById('cv').getContext('2d'); let alone = null;
+        for (let tries = 0; tries < 5 && !alone; tries++) { G.render(cv, innerWidth, innerHeight); const cs = G.karts.find((k) => k.k === G.views[0].p); cs.coins++; G.render(cv, innerWidth, innerHeight); const due = G.views.map((v) => !!v.hud); if (!(due[0] && due[1])) alone = due; }
+        G.render = render; P.fillText = fill; clearInterval(steer);
+        return { frames, apart, seen, alone, state: G.state };
+      });
+      const tag = w > h ? 'sideways' : 'face to face';
+      ok(r.state === 'race' && r.frames > 40 && r.apart === 0, `two on one phone, ${tag}: the two halves always show the same race time (${r.frames} frames, ${r.apart} apart${r.seen.length ? ': ' + r.seen.join(', ') : ''})`);
+      ok(r.alone && r.alone[0] && !r.alone[1], `…and CS's 💗 changing redraws CS's half alone (${JSON.stringify(r.alone)})`);
       ok(!q.errs.length, 'no page errors ' + q.errs.join(' | '));
       await q.context().close();
     }

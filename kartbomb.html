@@ -778,11 +778,11 @@ function rr(g, x, y, w, h, r) { r = Math.max(0, Math.min(r, w / 2, h / 2)); g.be
 // outlined canvas text is slow to draw (a third of a frame went on it), so each one is drawn once into a small picture at the
 // screen's own sharpness and that picture is reused. o: align left/center/right, base top/middle, lw outline, weight, grad [top, mid, bottom]
 const TXT = new Map();
-// o.fit: words in the world that grow as you come nearer (a gate's sign): the picture is made at a 12% size step and scaled
+// o.fit: words in the world that grow as you come nearer (a gate's sign): the picture is made at a size step (1.4× apart) and scaled
 // to the size asked for — made at every size it was a new picture every few frames, outlined and measured each time
 function textC(g, txt, x, y, px, fill = '#FFF', o = {}) {
   if (o.fit) {   // (the outline is made for the step's size too, so the picture only changes with the step)
-    const want = Math.max(6, px), base = Math.round(sizeStep(want)), k = want / base, lw = o.lw === undefined || o.lw === 0 ? o.lw : Math.max(2, Math.round(o.lw * base / want));
+    const want = Math.max(6, px), base = Math.round(Math.pow(Math.SQRT2, Math.ceil(Math.log(want) / Math.log(Math.SQRT2)))), k = want / base, lw = o.lw === undefined || o.lw === 0 ? o.lw : Math.max(2, Math.round(o.lw * base / want));   // (steps 1.4× apart, never enlarged: a gate's sign comes nearer through a handful)
     g.save(); g.translate(x, y); g.scale(k, k); textC(g, txt, 0, 0, base, fill, Object.assign({}, o, { fit: 0, lw, sc: Math.abs(g.getTransform().a) / k })); g.restore(); return;
   }
   px = Math.max(6, Math.round(px)); const sc = Math.min(4, Math.max(1, o.sc || Math.abs(g.getTransform().a))), lw = o.lw ?? Math.max(4, px * 0.14), wt = o.weight || 900;
@@ -999,15 +999,16 @@ function readSafe() {
 // for free (2026-11-29: 卡丁车 ran at 10 fps on a CPU-drawn canvas with the CPU slowed 4×). Measured while playing, a second
 // at a time, per game (the race is far heavier than the maze), only ever downward, and kept for the visit
 const RES = { kart: 2, bomb: 2, acc: 0, n: 0, skip: 0 };
-// a phone that can't keep up draws the world with fewer pixels: 2 → 1.6 → 1.3 → 1 (and for 卡丁车 → 0.8), a step after a
+// a phone that can't keep up draws the world with fewer pixels: 2 → 1.6 → 1.3 → 1 (卡丁车 → 0.8, two on a phone → 0.65), a step after a
 // second averaging under ~54 frames a second, only ever downward, kept for the visit. The words stay sharp on their own layer.
 function resWatch(ms) {
-  if (!game || game.paused || (game.state !== 'race' && game.state !== 'play') || RES[game.kind] <= (game.kind === 'kart' ? 0.8 : 1.3)) { RES.acc = RES.n = 0; return; }
+  const floor = game && game.kind === 'kart' ? (game.humans && game.humans.length === 2 ? 0.65 : 0.8) : 1.3;   // (two on one phone draw everything twice: one more step)
+  if (!game || game.paused || (game.state !== 'race' && game.state !== 'play') || RES[game.kind] <= floor) { RES.acc = RES.n = 0; return; }
   if (ms > 250 || RES.skip-- > 0) return;   // a hidden tab or a pause, and the first frames of a game: not the phone's speed
   RES.acc += ms; RES.n++;
   if (RES.acc < 1000) return;
   const avg = RES.acc / RES.n; RES.acc = RES.n = 0;
-  if (avg > 18.5) { const r = RES[game.kind]; RES[game.kind] = r > 1.7 ? 1.6 : r > 1.4 || game.kind !== 'kart' ? 1.3 : r > 1.1 ? 1 : 0.8; resize(); RES.skip = 10; }
+  if (avg > 18.5) { const r = RES[game.kind]; RES[game.kind] = r > 1.7 ? 1.6 : r > 1.4 || game.kind !== 'kart' ? 1.3 : r > 1.1 ? 1 : r > 0.9 ? 0.8 : 0.65; resize(); RES.skip = 10; }
 }
 const HELD = new Map();   // pointerId → { el, move(e), end() }: the fingers on the controls (bindPad)
 let padStale = false;     // the screen changed while a finger was down: redraw the controls once it lifts
@@ -1922,7 +1923,7 @@ function makeKart(opts) {
     G.views = humans.map((p, i) => {
       let x = 0, y = 0, vw = w, vh = h;
       if (humans.length === 2) { if (landscape) { vw = Math.floor(w / 2); x = i * vw; } else { vh = Math.floor(h / 2); y = i * vh; } }
-      const hf = vw > vh * 1.1 ? 0.34 : 0.42, target = COARSE ? (humans.length === 2 ? 46000 : 62000) : 110000;   // two views share the phone's time
+      const hf = vw > vh * 1.1 ? 0.34 : 0.42, target = COARSE ? (humans.length === 2 ? 36000 : 62000) : 110000;   // two views share the phone's time (each is half the screen)
       const res = clamp(Math.sqrt(vw * vh * (1 - hf) / target), 1, 4), bw = Math.max(40, Math.round(vw / res)), bh = Math.max(30, Math.round(vh / res));
       const cv = document.createElement('canvas'); cv.width = bw; cv.height = bh; const c2 = cv.getContext('2d', { alpha: false });   // opaque: only the road's rows are ever copied out
       const img = c2.createImageData(bw, bh);
@@ -2061,6 +2062,10 @@ function makeKart(opts) {
         const edge = Math.sign(latV) === Math.sign(lat) || Math.abs(lat) > T.hw ? clamp((Math.abs(ahead) - (T.hw - 1.5)) / 1.2, 0, 1) : 0;
         const help = Math.max(edge, Math.abs(lat) > T.hw && Math.abs(d) < 1.6 ? 1 : 0) * (k.drift ? 0.6 : 1);
         if (help > 0) steer = lerp(steer, clamp(d * 2.5, -1, 1), help);
+        // and no drift starts by itself while it pulls you back from the edge: one begun then took its way from the pull, not
+        // from your hands — ← held into the left edge at speed swung the kart into a drift to the RIGHT, and the drift's
+        // low grip slid it off the road anyway. Without it the pull keeps its grip and keeps you on the road.
+        if (help > 0.3 && autoDrift && !s.drift && !k.drift) drift = 0;
       }
       if (s.drift && !k.wasDrift && k.air && !k.trick) { k.trick = true; k.flip = 1; snd('pick'); }
       k.wasDrift = s.drift;
@@ -2088,7 +2093,8 @@ function makeKart(opts) {
     if (k.spin > 0) { k.spin -= dt; k.v = approach(k.v, 3, 40 * dt); k.h += 10 * dt; steer = 0; drift = 0; }
     else k.v = approach(k.v, maxV, (k.v < maxV ? (k.boost > 0 || k.rainbow > 0 ? 30 : 13) : 26) * dt);
     if (k.air) drift = 0;
-    if (drift && !k.drift && Math.abs(steer) > 0.3 && k.v > 12 && k.spin <= 0) { k.drift = 1; k.ddir = Math.sign(steer); k.charge = 0; }
+    const hand = k.human && Math.abs(k.st || 0) > 0.3 ? k.st : steer;   // a drift goes the way your hands steer (k.st), not the steering 辅助转向 has blended in
+    if (drift && !k.drift && Math.abs(hand) > 0.3 && k.v > 12 && k.spin <= 0) { k.drift = 1; k.ddir = Math.sign(hand); k.charge = 0; }
     if (k.drift) {
       if (!drift || k.v < 8) {
         if (k.charge >= 1.2) { k.boost = 1.1; k.boostCol = '#FF8FB8'; if (k.human) snd('boost'); }
@@ -2416,7 +2422,7 @@ function makeKart(opts) {
     blit(g, v.skyC, v.x, v.y);
     if (T.stars) {
       g.fillStyle = '#FFF6D8';
-      for (const st of T.stars) { const d = angDiff(cam.h, st.a); if (Math.abs(d) > fov) continue; g.globalAlpha = 0.5 + 0.5 * Math.sin(G.t * 2 + st.a * 9); g.beginPath(); g.arc(v.x + v.w / 2 + d / fov * v.w, v.y + st.h * (horizon - v.y) * 0.85, st.r, 0, TAU); g.fill(); }
+      for (const st of T.stars) { const d = angDiff(cam.h, st.a); if (Math.abs(d) > fov * (0.5 + st.r / v.w) + 0.01) continue; g.globalAlpha = 0.5 + 0.5 * Math.sin(G.t * 2 + st.a * 9); g.beginPath(); g.arc(v.x + v.w / 2 + d / fov * v.w, v.y + st.h * (horizon - v.y) * 0.85, st.r, 0, TAU); g.fill(); }
       g.globalAlpha = 1; g.fillStyle = '#FFF4C8'; const md = angDiff(cam.h, 4.2); if (Math.abs(md) < fov) { g.beginPath(); g.arc(v.x + v.w / 2 + md / fov * v.w, v.y + (horizon - v.y) * 0.3, Math.max(10, v.w * 0.035), 0, TAU); g.fill(); }
     } else {
       const sd = angDiff(cam.h, 5.3); if (Math.abs(sd) < fov) { const sx = v.x + v.w / 2 + sd / fov * v.w, sy = v.y + (horizon - v.y) * 0.32, sr = Math.max(12, v.w * 0.04); const gl = g.createRadialGradient(sx, sy, sr * 0.5, sx, sy, sr * 3.5); gl.addColorStop(0, 'rgba(255,250,215,.8)'); gl.addColorStop(1, 'rgba(255,250,215,0)'); g.fillStyle = gl; g.fillRect(sx - sr * 3.5, sy - sr * 3.5, sr * 7, sr * 7); g.fillStyle = 'rgba(255,250,225,.95)'; g.beginPath(); g.arc(sx, sy, sr, 0, TAU); g.fill(); }
@@ -2473,13 +2479,26 @@ function makeKart(opts) {
     return e;
   }
   function drawKartNear(g, k, rel, s, lift, own) {
-    const ai = ((Math.round(rel / TAU * 128) % 128) + 128) % 128, L = Math.round(ladder(s) * DPR);
-    const wk = `${k.k}|${L}`;
-    if (G.state !== 'race' && !(G.knearW || (G.knearW = new Set())).has(wk)) { G.knearW.add(wk); for (let d = 1; d <= 14; d++) for (const a of [ai + d, ai - d]) G.warm.push(() => kartNearPic(k, ((a % 128) + 128) % 128, L)); }   // in the countdown: the angles a lap will want (±40°)
-    // at most one new picture a frame for a rival (your own always gets its own): one not made yet is drawn face by face this
-    // frame, as it always was, and gets its picture on a later one — so a frame never costs more than drawing them did
-    if (!own && !KNEAR.has(`${k.k}|${ai}|${L}`) && G.nearMade++ >= 1) { const f = kartFaces(k, rel, s, lift, REDUCE ? 0 : Math.sin(G.t * 31 + k.x) * 0.012 * Math.min(1, k.v / 18)); paintFaces(g, f.vis); return f.at; }
-    const e = kartNearPic(k, ai, L), kz = s / L, shake = REDUCE ? 0 : Math.sin(G.t * 31 + k.x) * 0.006 * Math.min(1, k.v / 18) * s, dy = -lift - shake;
+    const m128 = (a) => ((a % 128) + 128) % 128, ai = m128(Math.round(rel / TAU * 128)), L = Math.round(ladder(s) * DPR);
+    if (G.state !== 'race') {   // in the countdown: the angles a lap will want, for your own kart (±40°) and any kart beside you at the start (±28°)
+      const wk = `${k.k}|${L}`;
+      if (!(G.knearW || (G.knearW = new Set())).has(wk)) { G.knearW.add(wk); for (let d = 1; d <= (own ? 14 : 10); d++) for (const a of [ai + d, ai - d]) G.warm.push(() => kartNearPic(k, m128(a), L)); }
+    }
+    // at most one new picture a frame for a rival (your own always gets its own). One not made yet borrows the nearest one
+    // already made (≤ 3 angle steps, ~8°, or the next size on the ladder) for the frame or two until its own is made; only
+    // with none near is it drawn face by face, as it always was. Two on one phone race side by side, so the other kart is
+    // beside you in both views all the time: drawn face by face whenever its picture wasn't made yet, it was the dearest
+    // thing in a two-player frame.
+    let e = KNEAR.get(`${k.k}|${ai}|${L}`), Lf = L;
+    if (!e) {
+      if (own || G.nearMade++ < 1) e = kartNearPic(k, ai, L);
+      else {
+        const li = LADDER.indexOf(L), Ls = li < 0 ? [L, LADDER[LADDER.length - 1]] : [L, LADDER[li + 1], LADDER[li - 1]].filter(Boolean);   // (bigger than the ladder's top: that top size, never the smallest)
+        for (const L2 of Ls) { for (let d = L2 === L ? 1 : 0; d <= 3 && !e; d++) for (const a of d ? [ai + d, ai - d] : [ai]) { const e2 = KNEAR.get(`${k.k}|${m128(a)}|${L2}`); if (e2) { e = e2; Lf = L2; break; } } if (e) break; }
+        if (!e) { const f = kartFaces(k, rel, s, lift, REDUCE ? 0 : Math.sin(G.t * 31 + k.x) * 0.012 * Math.min(1, k.v / 18)); paintFaces(g, f.vis); return f.at; }
+      }
+    }
+    const kz = s / Lf, shake = REDUCE ? 0 : Math.sin(G.t * 31 + k.x) * 0.006 * Math.min(1, k.v / 18) * s, dy = -lift - shake;
     g.drawImage(e.c, e.x0 * kz, e.y0 * kz + dy, e.c.width * kz, e.c.height * kz);
     const sc = (p) => [p[0] * kz, p[1] * kz + dy];
     return { seat: sc(e.at.seat), ex: e.at.ex.map(sc), rw: e.at.rw.map(sc) };
@@ -2546,6 +2565,21 @@ function makeKart(opts) {
   function warmUp(ms) { const t0 = performance.now(); while (G.warm.length && performance.now() - t0 < ms) G.warm.shift()(); }
   // a driver in the seat (the 3D CS or YY) at L pixels of the screen's own, turned yaw: made once and kept by hero3d.js
   function driverPic(ch, yaw, face, L) { return H3.sprite(ch, { s: L / 112 * 1.06, yaw, a: 0, wa: 0, t: 0, face, seated: true, dpr: 1 }); }
+  // the same with a budget, like the karts: at most one new driver picture a frame (your own always gets its own); one not
+  // made yet borrows the nearest made one — the same turn with the usual face, the next turn, or the next size — for the
+  // frame or two until its own is made. Two on one phone see each other's driver all the time, turning and changing face.
+  const DRV = new Map();
+  function driverNear(ch, yaw, face, L, own) {
+    const key = `${ch}|${yaw.toFixed(3)}|${face}|${L}`;
+    if (DRV.has(key) || own || G.drvMade++ < 1) { DRV.set(key, 1); if (DRV.size > 150) DRV.delete(DRV.keys().next().value); return { c: driverPic(ch, yaw, face, L), L }; }
+    // (the turns are the caller's sixteen, wrapped the same way, so the turn past ±π finds its picture; a size bigger than
+    // the ladder's top borrows that top size, never the smallest one, which would be blown up into a blur)
+    const st = Math.PI / 8, yw = (a) => Math.round(wrapA(a) / st) * st, li = LADDER.indexOf(L), up = li < 0 ? 0 : LADDER[li + 1], dn = li < 0 ? LADDER[LADDER.length - 1] : LADDER[li - 1];
+    for (const [y2, f2, L2] of [[yaw, 'normal', L], [yw(yaw + st), face, L], [yw(yaw - st), face, L], [yaw, face, up], [yaw, face, dn], [yw(yaw + st), 'normal', L], [yw(yaw - st), 'normal', L]]) {
+      if (L2 && DRV.has(`${ch}|${y2.toFixed(3)}|${f2}|${L2}`)) return { c: driverPic(ch, y2, f2, L2), L: L2 };
+    }
+    DRV.set(key, 1); return { c: driverPic(ch, yaw, face, L), L };   // (nothing near: made now)
+  }
   // the soft shadow under a kart, darker under the middle: made once per size on the ladder, in the screen's own pixels
   // (a radial gradient for every kart every frame was its own cost)
   const KSHAD = new Map();
@@ -2584,8 +2618,8 @@ function makeKart(opts) {
     else if (!H3) { const face = back ? 'back' : 'normal', hb = sizeStep(dh); g.drawImage(rastImg(k.k + face, hb * 100 / 112, hb), -dh * 100 / 112 / 2, -dh * 0.92, dh * 100 / 112, dh); }   // no hero3d.js: the flat driver
     else {   // the 3D CS or YY, seated, turned the way the kart points as you see it (its back when it drives away from you)
       const face = k.spin > 0 || k.slow > 0 ? 'hurt' : k.boost > 0 || (k.done && k.place === 1) ? 'happy' : 'normal', step = Math.PI / 8;
-      const yaw = Math.round(wrapA(Math.PI - rel) / step) * step, L = Math.round(ladder(dh) * DPR), spr = driverPic(k.k, yaw, face, L), kx = dh / L;   // (made in the screen's own pixels at a size on the ladder)
-      g.drawImage(spr, -HERO_U.ox * L / 112 * 1.06 * kx, -HERO_U.oy * L / 112 * 1.06 * kx + dh * 0.1, spr.width * kx, spr.height * kx);
+      const yaw = Math.round(wrapA(Math.PI - rel) / step) * step, L = Math.round(ladder(dh) * DPR), dp = driverNear(k.k, yaw, face, L, own), spr = dp.c, kx = dh / dp.L;   // (made in the screen's own pixels at a size on the ladder)
+      g.drawImage(spr, -HERO_U.ox * dp.L / 112 * 1.06 * kx, -HERO_U.oy * dp.L / 112 * 1.06 * kx + dh * 0.1, spr.width * kx, spr.height * kx);
     }
     g.restore();
     if (k.shield > 0 || k.rainbow > 0) { g.strokeStyle = k.rainbow > 0 ? `hsla(${(G.t * 400) % 360},90%,70%,.95)` : 'rgba(160,220,255,.95)'; g.fillStyle = 'rgba(190,235,255,.18)'; g.lineWidth = Math.max(1.5, s * 0.08); g.beginPath(); g.ellipse(0, -s * 0.95 - lift, s * 1.6, s * 1.3, 0, 0, TAU); g.fill(); g.stroke(); }
@@ -2634,13 +2668,15 @@ function makeKart(opts) {
     const pano = skyPano(v);
     if (pano) {   // the sky all the way round, made once: the part in front of you, copied in at whole pixels
       const PW = pano.pw, x0 = v.x + v.w / 2 - ((((cam.h / TAU) * PW) % PW) + PW) % PW;
+      if (v.rot) g.imageSmoothingEnabled = false;   // (the view turned 180° face to face: still pixel for pixel, and smoothing it cost as much as the rest of the sky)
       for (let x = x0 - PW; x < v.x + v.w; x += PW) if (x + PW > v.x) blit(g, pano.base, x, v.y);
       if (pano.over) {   // at night the stars twinkle between the sky and the clouds
         g.fillStyle = '#FFF6D8';
-        for (const st of T.stars) { const d = angDiff(cam.h, st.a); if (Math.abs(d) > pano.fov) continue; g.globalAlpha = 0.5 + 0.5 * Math.sin(G.t * 2 + st.a * 9); g.beginPath(); g.arc(v.x + v.w / 2 + d / pano.fov * v.w, v.y + st.h * (horizon - v.y) * 0.85, st.r, 0, TAU); g.fill(); }
+        for (const st of T.stars) { const d = angDiff(cam.h, st.a); if (Math.abs(d) > pano.fov * (0.5 + st.r / v.w) + 0.01) continue; g.globalAlpha = 0.5 + 0.5 * Math.sin(G.t * 2 + st.a * 9); g.beginPath(); g.arc(v.x + v.w / 2 + d / pano.fov * v.w, v.y + st.h * (horizon - v.y) * 0.85, st.r, 0, TAU); g.fill(); }   // (pano.fov is the view's whole width: a star more than half of it away is off the screen)
         g.globalAlpha = 1;
         for (let x = x0 - PW; x < v.x + v.w; x += PW) if (x + PW > v.x) blit(g, pano.over, x, v.y);
       }
+      g.imageSmoothingEnabled = true;
     } else liveSky(g, v, cam, horizon, fov);
     drawGround(v, cam);   // the floor: only its own rows, copied from an opaque picture (nothing above the horizon to blend)
     { const r0 = v.hy + 1; g.imageSmoothingEnabled = true; g.drawImage(v.cv, 0, r0, v.bw, v.bh - r0, v.x, v.y + r0 * v.ry, v.w, v.h - r0 * v.ry); }
@@ -2661,6 +2697,9 @@ function makeKart(opts) {
         const lat = side * wl, s1 = T.S[i], s2 = T.S[j], cu = wl < T.hw + 3, h = cu ? 0.8 : 0.62;
         const a0 = proj(v, cam, s1.x - s1.ty * lat, s1.y + s1.tx * lat, 0); if (!a0 || a0.fz > 64) continue;
         const b0 = proj(v, cam, s2.x - s2.ty * lat, s2.y + s2.tx * lat, 0); if (!b0) continue;
+        // a piece wholly off the view's sides is clipped away anyway: half the pieces near you are (they splay out past the
+        // edges), and two on a phone drew them in both views. A piece's top is straight above its foot (proj's X has no z).
+        const mg = Math.max(a0.s, b0.s) * 0.2 + 2; if (Math.max(a0.X, b0.X) < v.x - mg || Math.min(a0.X, b0.X) > v.x + v.w + mg) continue;
         list.push({ P: { fz: (a0.fz + b0.fz) / 2 + 0.05 }, kind: 'wall', a0, b0, a1: proj(v, cam, s1.x - s1.ty * lat, s1.y + s1.tx * lat, h), b1: proj(v, cam, s2.x - s2.ty * lat, s2.y + s2.tx * lat, h), cu, i, side });
       }
     }
@@ -2729,8 +2768,12 @@ function makeKart(opts) {
         g.strokeStyle = T.th.night ? '#5A5590' : '#FFFFFF'; g.lineWidth = Math.max(1, L0.s * 0.12); g.beginPath(); g.moveTo(L0.X, L0.Y); g.lineTo(L1.X, L1.Y); g.moveTo(R0.X, R0.Y); g.lineTo(R1.X, R1.Y); g.stroke();
         const sag = (L0.s + R0.s) / 2 * 0.8, pt = (t) => ({ X: L1.X + (R1.X - L1.X) * t, Y: L1.Y + (R1.Y - L1.Y) * t + Math.sin(t * Math.PI) * sag });
         g.strokeStyle = 'rgba(60,50,80,.5)'; g.lineWidth = 1; g.beginPath(); for (let t = 0; t <= 1.001; t += 0.1) { const q = pt(t); t ? g.lineTo(q.X, q.Y) : g.moveTo(q.X, q.Y); } g.stroke();
-        for (let n = 0; n < 11; n++) { const t1 = (n + 0.15) / 11, t2 = (n + 0.85) / 11, a = pt(t1), b = pt(t2), m = pt((t1 + t2) / 2), fl = (b.X - a.X) * (0.9 + (REDUCE ? 0 : 0.18 * Math.sin(G.t * 5 + n + it.f * 9)));
-          g.fillStyle = cols[n % cols.length]; g.beginPath(); g.moveTo(a.X, a.Y); g.lineTo(b.X, b.Y); g.lineTo(m.X + (REDUCE ? 0 : Math.sin(G.t * 4 + n) * fl * 0.15), m.Y + Math.abs(fl) * 1.1); g.closePath(); g.fill(); }
+        for (let c = 0; c < cols.length; c++) {   // one fill per colour (the flags never touch each other, so the order doesn't matter)
+          g.fillStyle = cols[c]; g.beginPath();
+          for (let n = c; n < 11; n += cols.length) { const t1 = (n + 0.15) / 11, t2 = (n + 0.85) / 11, a = pt(t1), b = pt(t2), m = pt((t1 + t2) / 2), fl = (b.X - a.X) * (0.9 + (REDUCE ? 0 : 0.18 * Math.sin(G.t * 5 + n + it.f * 9)));
+            g.moveTo(a.X, a.Y); g.lineTo(b.X, b.Y); g.lineTo(m.X + (REDUCE ? 0 : Math.sin(G.t * 4 + n) * fl * 0.15), m.Y + Math.abs(fl) * 1.1); g.closePath(); }
+          g.fill();
+        }
       }
       else if (it.kind === 'fan') {   // a pet cheering, hopping, a heart over its head now and then
         const im = IMG['pet_' + it.id]; if (!im || !im.complete) continue;
@@ -2808,7 +2851,7 @@ function makeKart(opts) {
     if (G.rwFx > 0) { g.fillStyle = `rgba(120,140,255,${G.rwFx * 0.45})`; g.fillRect(v.x, v.y, v.w, v.h); g.fillStyle = `rgba(255,255,255,${G.rwFx * 0.22})`; for (let y = v.y; y < v.y + v.h; y += 6) g.fillRect(v.x, y, v.w, 1.5); }   // ⏪
     if (G.worldFx > 0) { g.fillStyle = `rgba(255,255,255,${Math.min(1, G.worldFx / 0.7) * (REDUCE ? 0.45 : 0.85)})`; g.fillRect(v.x, v.y, v.w, v.h); }   // through a gate: a flash of light, and another place
     for (const c of G.confetti) if (c.p === v.p) { g.fillStyle = c.c; g.save(); g.translate(v.x + c.x * v.w, v.y + c.y * v.h); g.rotate(c.w); g.fillRect(-4, -2, 8, 4); g.restore(); }
-    if (G.hudNow) {   // the words go on their own layer at full sharpness, turned and clipped with the view (when they changed: hudDue)
+    if (G.hudNow && v.hud) {   // the words go on their own layer at full sharpness, turned and clipped with the view (when they changed: hudDue)
       const hg = hctx; hg.save(); hg.setTransform(DPRH, 0, 0, DPRH, 0, 0);
       if (v.rot) { const cx = v.x + v.w / 2, cy = v.y + v.h / 2; hg.translate(cx, cy); hg.rotate(Math.PI); hg.translate(-cx, -cy); }
       hg.beginPath(); hg.rect(v.x, v.y, v.w, v.h); hg.clip(); hudView(hg, v, k); hg.restore();
@@ -2837,7 +2880,7 @@ function makeKart(opts) {
     // laps and time
     const lapTxt = k.done ? '到啦！' : `第 ${clamp(k.lap - (k.owe ? 1 : 0), 1, LAPS)}/${LAPS} 圈${G.trip && G.trip.state === 1 && G.trip.chosenDef ? ' ' + G.trip.chosenDef.icon : ''}`;
     textC(g, lapTxt, mid, top, small ? 15 : 18, '#FFF', { base: 'top', lw: 4 });
-    textLive(g, fmt(net && G.clockT ? G.clockT() : G.t), mid, top + (small ? 20 : 24), small ? 12 : 14, '#FFF', { base: 'top', lw: 4, weight: 800 });   // (it changes every frame: a cached picture of it was made and thrown away every frame)
+    textLive(g, fmt(G.hudClk ?? (net && G.clockT ? G.clockT() : G.t)), mid, top + (small ? 20 : 24), small ? 12 : 14, '#FFF', { base: 'top', lw: 4, weight: 800 });   // (it changes every frame: a cached picture of it was made and thrown away every frame. The time taken at the words' tick: hudDue)
     // the place, big, top right, with the small map under it
     const pl = Math.min(3, k.place || 3), plCol = ['#FFD34D', '#E6EEF8', '#F2B48A'][pl - 1], rx = v.x + v.w - 14;
     if (G.tt) {   // 影子赛: no places, just the ghost's time to beat
@@ -2867,15 +2910,22 @@ function makeKart(opts) {
   // the words layer is drawn again only when something on it changes, and at least 15 times a second for the clock and the
   // little map: clearing and redrawing a full-sharpness layer every frame (and handing all of it to the screen again) cost a
   // slow phone a good part of its frame for words that mostly stand still
+  // Each view on its own (v.hud): two on a phone redrew both views whenever either changed — your place popping as you pass
+  // 闷闷, your item spinning, your hit flash — and only its own words have changed. Both views still redraw together 15
+  // times a second for the clocks and the maps, and the clock shows the race time taken at that tick (G.hudClk), so a view
+  // drawn again between ticks shows the same time as the other: two halves of one phone never disagree on the clock.
   function hudDue() {
-    let key = `${UI.cvh.width}x${UI.cvh.height}|${G.state}|${G.trip ? G.trip.state : ''}`;
-    for (const v of G.views) {
+    const now = performance.now(), base = `${UI.cvh.width}x${UI.cvh.height}|${G.state}|${G.trip ? G.trip.state : ''}`, per = Math.floor(now / 66), tick = per !== G.hudP;
+    if (tick) { G.hudP = per; G.hudClk = net && G.clockT ? G.clockT() : G.t; }
+    if (!G.hudK || G.hudK.length !== G.views.length) G.hudK = G.views.map(() => '');
+    let any = false;
+    G.views.forEach((v, i) => {
       const k = G.karts.find((x) => x.k === v.p), [m, s] = centerMsg(k), pop = G.t - (k.plT ?? -9) < 0.36;
-      key += `|${k.item || ''}${k.roll > 0 ? Math.floor(G.t * 12) : ''}|${k.coins}|${k.lap}${k.owe ? '-' : ''}${k.done ? '!' : ''}|${k.place}${pop ? G.t : ''}|${k.hurtT > 0 ? G.t : ''}|${m ? m[0] : ''}|${s ? s[0] + (s[3] ?? 1).toFixed(2) : ''}`;
-    }
-    const now = performance.now();
-    if (key === G.hudK && now - (G.hudAt || 0) < 66) return false;
-    G.hudK = key; G.hudAt = now; return true;
+      const key = `${base}|${k.item || ''}${k.roll > 0 ? Math.floor(G.t * 12) : ''}|${k.coins}|${k.lap}${k.owe ? '-' : ''}${k.done ? '!' : ''}|${k.place}${pop ? G.t : ''}|${k.hurtT > 0 ? G.t : ''}|${m ? m[0] : ''}|${s ? s[0] + (s[3] ?? 1).toFixed(2) : ''}`;
+      v.hud = tick || key !== G.hudK[i];
+      if (v.hud) { G.hudK[i] = key; any = true; }
+    });
+    return any;
   }
   // the soft vignette, like a camera's, one per view: a layer over the world and under the words (#vig), laid on by the GPU.
   // Painted into the canvas it was a radial gradient over most of the screen every frame.
@@ -2889,10 +2939,13 @@ function makeKart(opts) {
   G.render = (g, w = W, h = H) => {
     if (G.views.length > 1 || preview) { g.fillStyle = '#1E1A36'; g.fillRect(0, 0, w, h); }   // one view covers the whole screen: nothing under it to clear
     if (!preview) kartVig();
-    G.nearMade = 0;
+    G.nearMade = 0; G.drvMade = 0;
     if (G.warm.length && G.state !== 'race') warmUp(6);   // (in the race, anything not made yet is made when it is first wanted)
     G.hudNow = !preview && hudDue();
-    if (G.hudNow) { hctx.setTransform(1, 0, 0, 1, 0, 0); hctx.clearRect(0, 0, UI.cvh.width, UI.cvh.height); }
+    if (G.hudNow) {   // clear only the views drawn again (views tile the screen: the same rounding of a shared edge, so no gap, no overlap)
+      hctx.setTransform(1, 0, 0, 1, 0, 0);
+      for (const v of G.views) if (v.hud) { const x0 = Math.round(v.x * DPRH), y0 = Math.round(v.y * DPRH); hctx.clearRect(x0, y0, Math.round((v.x + v.w) * DPRH) - x0, Math.round((v.y + v.h) * DPRH) - y0); }
+    }
     for (const v of G.views) drawView(g, v);
     if (G.twd) { const me = G.karts.find((q) => q.human); G.twd.style.transform = `rotate(${Math.round(me.st * 80)}deg)`; }
   };

@@ -8,7 +8,8 @@
 // the other within a moment and in the saved game; two phones acting on the same pot at the same
 // instant end in one agreed result (both waterings count, one flower is picked once, one seed wins a
 // pot) with the loser told why; an upgrade bought on one phone builds the house on both; the pet EXP
-// and the 小窝币 follow the flowers; and where you stood when you left is what the partner sees.
+// and the 小窝币 follow the flowers; and where you stood when you left is what the partner sees. At night (9c) both phones
+// work out the same 流星, and a wish on one is seen on the other.
 
 const { chromium } = require(process.env.PLAYWRIGHT_CORE || '/Users/ycs/.npm/_npx/e41f203b7505f1fb/node_modules/playwright-core');
 const APP_URL = process.env.APP_URL || 'http://localhost:8765/index.html';
@@ -261,6 +262,58 @@ const openHouse = async (P) => { await P.p.evaluate(() => App.openHome()); await
   ok(await until(B.p, () => HomeGame.test.state().partner.on, null, 15000), 'A1 comes home again and B2 sees it');
   const s9a = await st(A.p);
   ok(Math.abs(s9a.cs.x - leftAt) < 1, `A1 is back where they left (${s9a.cs.x.toFixed(1)})`);
+
+  // 2026-11-29: 🎨 布置 — one phone buys a piece in the 小店, puts it out, drags it, turns it, puts it away; the other sees it all
+  console.log('\n9b. 🎨 布置 on two phones');
+  await A.p.click('[data-sheet="shop"]'); await sleep(400);
+  const coinsB4 = await A.p.evaluate(() => App._coinTest().balance);
+  await A.p.click('.hm-sheet [data-buy="hm_d_bush"]');
+  const boughtA = await until(A.p, () => HomeGame.test.dzOwned().includes('hm_d_bush'), null, 15000);
+  const boughtB = await until(B.p, () => HomeGame.test.dzOwned().includes('hm_d_bush'), null, 15000);
+  ok(boughtA && boughtB, `A1 buys a 圆圆灌木 in the 小店 (🪙 ${coinsB4} before), and B2's phone knows it's theirs too`);
+  await A.p.click('.hm-sheet [data-dz-go="hm_d_bush"]'); await sleep(600);
+  const placedA = await A.p.evaluate(() => HomeGame.test.dz().find((q) => q.id === 'hm_d_bush'));
+  const seenB = await until(B.p, (q) => { const b = HomeGame.test.dz().find((x) => x.id === 'hm_d_bush'); return !!b && Math.abs(b.x - q.x) < .11 && Math.abs(b.y - q.y) < .11; }, placedA, 10000);
+  ok(placedA && seenB, `「去摆」 puts it out on A1's phone (${placedA && placedA.x}, ${placedA && placedA.y}), and it stands in the same place on B2's`);
+  ok(await until(B.p, () => /在布置家里/.test(document.querySelector('.hm-toast')?.textContent || ''), null, 4000), 'B2 is told 「A1 在布置家里」');
+  // a drag: B2 sees it move while A1 is still holding it, and where A1 lets go is where it stays on both
+  const bx0 = await B.p.evaluate(() => parseFloat(document.querySelector('.hm-dz-item[data-dz="hm_d_bush"]').style.left));
+  const box = await A.p.evaluate(() => { const e = document.querySelector('.hm-dz-item[data-dz="hm_d_bush"]').getBoundingClientRect(); return [e.left + e.width / 2, e.top + e.height * .6]; });
+  await A.p.mouse.move(box[0], box[1]); await A.p.mouse.down();
+  for (let k = 1; k <= 12; k++) { await A.p.mouse.move(box[0] - k * 6, box[1]); await sleep(40); }
+  const movingB = await until(B.p, (x0) => Math.abs(parseFloat(document.querySelector('.hm-dz-item[data-dz="hm_d_bush"]').style.left) - x0) > 1, bx0, 4000);
+  await A.p.mouse.up(); await sleep(400);
+  const droppedA = await A.p.evaluate(() => HomeGame.test.dz().find((q) => q.id === 'hm_d_bush'));
+  const sameB = await until(B.p, (q) => { const b = HomeGame.test.dz().find((x) => x.id === 'hm_d_bush'); return !!b && Math.abs(b.x - q.x) < .11 && Math.abs(b.y - q.y) < .11; }, droppedA, 10000);
+  ok(movingB, 'while A1 drags it, it moves on B2\'s phone too');
+  ok(sameB && droppedA.x < placedA.x - 1, `where A1 lets go (${droppedA.x}) is where it stands on both phones`);
+  await A.p.click('.hm-dz-tool [data-a="arr-flip"]');
+  ok(await until(B.p, () => !!document.querySelector('.hm-dz-item[data-dz="hm_d_bush"] .hm-dz-fl'), null, 8000), '↔ 翻转 on A1\'s phone turns it on B2\'s');
+  await sleep(1500);
+  const s9b = await call('/game-save?game=home', { token: A_T });
+  const sv = s9b.data && s9b.data.data && s9b.data.data.deco && s9b.data.data.deco.hm_d_bush;
+  ok(!!sv && Math.abs(sv[0] - droppedA.x) < .11 && sv[2] === 1, `the server keeps where it stands, turned (${JSON.stringify(sv)})`);
+  await A.p.click('.hm-dz-tool [data-a="arr-stow"]');
+  ok(await until(B.p, () => !HomeGame.test.dz().some((q) => q.id === 'hm_d_bush'), null, 8000), '↶ 收起 on A1\'s phone takes it away on B2\'s');
+  await A.p.click('[data-a="arr-done"]'); await sleep(300);
+  ok(await A.p.evaluate(() => !HomeGame.test.arr()) && await B.p.evaluate(() => !HomeGame.test.arr()), '完成; B2 was never pulled into 布置');
+
+  // 2026-11-30: 流星 — both phones work out the same ones from the clock; a wish on one is seen on the other, and a wish
+  // on the same 流星 from both phones ends in hearts on both
+  console.log('\n9c. 🌠 A wish on one phone, seen on the other; both on the same 流星');
+  for (const P of [A, B]) { await P.p.clock.setFixedTime(new Date('2026-11-25T21:30:00+08:00')); await P.p.evaluate(() => { App._tickTest(); HomeGame.test.tick(); }); }
+  await sleep(400);
+  const nA = await A.p.evaluate(() => HomeGame.test.sky().next), nB = await B.p.evaluate(() => HomeGame.test.sky().next);
+  ok(nA && nB && nA.id === nB.id && nA.t === nB.t && nA.x === nB.x, `night on both: the next 流星 is the same one on both phones, worked out apart (#${nA && nA.id})`);
+  const star = { id: nA.id, t: nA.t, x: nA.x, y: nA.y, a: nA.a, len: nA.len, dist: nA.dist, dur: 1200 };
+  for (const P of [A, B]) await P.p.evaluate((m) => HomeGame.test.fly(m), star);
+  ok(await A.p.evaluate(() => HomeGame.test.wish()), 'A1 taps the sky while it falls: a wish');
+  ok(await until(B.p, () => /对着流星许了个愿/.test(document.querySelector('.hm-toast')?.textContent || '') && [...document.querySelectorAll('.hm-say')].some((e) => /许了个愿/.test(e.textContent)), null, 6000),
+    'B2 sees A1 make it: 「A1 对着流星许了个愿」 and the words over A1');
+  ok(await B.p.evaluate(() => HomeGame.test.wish()), 'B2 wishes on the same 流星');
+  const both = await Promise.all([A.p, B.p].map((q) => until(q, () => /同一颗流星/.test(document.querySelector('.hm-toast')?.textContent || ''), null, 6000)));
+  ok(both[0] && both[1], 'both phones: 「你们对着同一颗流星许了愿」');
+  for (const P of [A, B]) { await P.p.clock.setFixedTime(new Date(WHEN)); await P.p.evaluate(() => { App._tickTest(); HomeGame.test.tick(); }); }
 
   console.log('\n10. Nothing broke');
   ok(!A.errs.length && !B.errs.length, `no page errors ${JSON.stringify([A.errs.slice(0, 3), B.errs.slice(0, 3)])}`);

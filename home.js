@@ -25,7 +25,7 @@ const dnum = (d) => { const [y, m, dd] = d.split('-').map(Number); return Date.U
 const dayDiff = (a, b) => Math.round(dnum(b) - dnum(a));
 const addDays = (d, n) => { const t = new Date((dnum(d) + n) * 86400000); return t.toISOString().slice(0, 10); };
 
-const HOME_V = 2;            // the live messages' version: a phone on another one is asked to reopen the app (2: depth too)
+const HOME_V = 3;            // the live messages' version: a phone on another one is asked to reopen the app (2: depth too; 3: 🎨 布置)
 // 2026-11-26 (「make it can move up and down also and make it more 3D」): each floor is a strip with depth, drawn in
 // perspective — `back` is where the back wall meets it, `front` its front edge (in % of the scene's height) — and you
 // walk anywhere on it, a little smaller the further back. G0 / G1 are the middle of the ground floor and of upstairs:
@@ -139,6 +139,607 @@ const HOUSE = {
   hm_snowman: { n: '雪人', e: '⛄', price: 80, fest: 'xmas' },
 };
 
+/* ── 🎨 布置 (2026-11-29: 「can help add more decoration for the garden and house so can design itself」, then 「can add all」) ──
+   35 pieces in the house's own drawing language (a 100×100 box, soft fill, a darker outline of the same hue, one white
+   highlight, a soft shadow under the feet), bought in 🎁 小店 with 小窝币 through the 小窝's own purchase (one wallet;
+   decor-buy charges an id once, so a small piece you may have several of has an id per copy: hm_d_bush, hm_d_bush_2…).
+   🎨 布置 puts them anywhere: the garden and the lawn in front of the house (garden), any room's floor (room), a room's
+   back wall (wall). Where each one stands is the house save's `deco`, { id: [x, y, flipped] }; a piece you own that is
+   not in it is 收起. `w` is the width in % of the scene at the front of a floor, like the house's furniture (bench 8,
+   table 11, bed 15); `foot` is the footprint you walk round ([half-width as a share of the drawing, depth]). */
+const dzSH = (rx = 30) => `<ellipse cx="50" cy="94" rx="${rx}" ry="${(rx * .13).toFixed(1)}" fill="rgba(60,30,20,.2)"/>`;
+const dzHL = (d) => `<path d="${d}" stroke="#fff" stroke-width="2.5" fill="none" stroke-linecap="round" opacity=".7"/>`;
+const dzFlower = (x, y, r, c, cc = '#FFE27A') => [0, 72, 144, 216, 288].map((a) => `<circle cx="${(x + Math.cos(a * Math.PI / 180) * r).toFixed(1)}" cy="${(y + Math.sin(a * Math.PI / 180) * r).toFixed(1)}" r="${(r * .75).toFixed(1)}" fill="${c}"/>`).join('') + `<circle cx="${x}" cy="${y}" r="${(r * .55).toFixed(1)}" fill="${cc}"/>`;
+const dzRose = (x, y, r, c = '#FF5C7A', e = '#D63C5C') => `<circle cx="${x}" cy="${y}" r="${r}" fill="${c}" stroke="${e}" stroke-width="1.6"/><path d="M${x - r * .5} ${y}q${r * .5} ${-r * .7} ${r} 0q${-r * .5} ${r * .5} ${-r} 0" fill="none" stroke="${e}" stroke-width="1.3"/>`;
+// a 龟背竹 leaf: a heart-shaped outline with two splits a side, base at its stem, the tip pointing away (rotated by rot)
+const dzMon = (x, y, k, rot, c) => { const P = [[0, -18], [9, -15], [14, -9], [6, -6], [15, -3], [16, 3], [7, 4], [14, 8], [10, 13], [3, 15], [0, 12]];
+  const all = P.concat(P.slice(0, -1).reverse().map(([a, b]) => [-a, b])), d = 'M' + all.map(([a, b]) => `${(a * k).toFixed(1)} ${(b * k).toFixed(1)}`).join('L') + 'Z';
+  return `<g transform="translate(${x} ${y}) rotate(${rot})"><path d="${d}" fill="${c}" stroke="#3F8F4F" stroke-width="2.2" stroke-linejoin="round"/><path d="M0 ${(12 * k).toFixed(1)}V${(-15 * k).toFixed(1)}" stroke="#3F8F4F" stroke-width="1.4"/><path d="M${(-8 * k).toFixed(1)} ${(-10 * k).toFixed(1)}l3 3" stroke="#fff" stroke-width="1.8" opacity=".6" stroke-linecap="round"/></g>`; };
+const dzLeaf = (x, y, rx, ry, rot, c = '#6FBF73', e = '#3F8F4F') => `<ellipse cx="${x}" cy="${y}" rx="${rx}" ry="${ry}" fill="${c}" stroke="${e}" stroke-width="2" transform="rotate(${rot} ${x} ${y})"/>`;
+
+const DECO = {
+  // ── 花园 ─────────────────────────────────────────────────────────────────────────────────────────────
+  swing: { n: '双人秋千', e: '🌸', foot: [.42, 1.4], max: 1, cat: 'garden', price: 120, w: 10, tip: '两个人可以一起坐上去荡', art:
+    `${SH}<path d="M12 92L28 12M44 92L28 12M56 92L72 12M88 92L72 12" stroke="#9A6F4A" stroke-width="5.5" stroke-linecap="round"/>
+    <rect x="20" y="8" width="60" height="9" rx="4" fill="#D6AE86" stroke="#9A6F4A" stroke-width="3"/>
+    <path d="M34 17V64M66 17V64" stroke="#B98A5E" stroke-width="2.4"/>
+    <rect x="28" y="62" width="44" height="9" rx="4" fill="#F8B7CC" stroke="#E58AAB" stroke-width="3"/>
+    ${dzFlower(26, 12, 3.2, '#FF8FB3')}${dzFlower(74, 12, 3.2, '#FFD36E', '#fff')}${dzLeaf(40, 12, 4, 2.2, -20)}${dzLeaf(60, 12, 4, 2.2, 20)}
+    ${dzHL('M24 11H38')}` },
+  picnic: { n: '野餐垫', e: '🧺', foot: null, max: 1, cat: 'garden', price: 80, w: 11, flat: true, tip: '格子野餐垫和一篮水果', art:
+    `<path d="M4 94L96 94L84 70L16 70Z" fill="#FFF6F2" stroke="#D9667A" stroke-width="2.5" stroke-linejoin="round"/>
+    ${[0, 1, 2, 3, 4].map((i) => { const u0 = i / 5 + .04, u1 = i / 5 + .14, bx = (u) => 4 + 92 * u, tx = (u) => 16 + 68 * u; return `<path d="M${bx(u0).toFixed(1)} 94L${tx(u0).toFixed(1)} 70L${tx(u1).toFixed(1)} 70L${bx(u1).toFixed(1)} 94Z" fill="#FF8FA0" opacity=".8"/>`; }).join('')}
+    ${[0, 1, 2].map((i) => { const y0 = 72 + i * 8, y1 = y0 + 3, lx = (y) => 16 - (y - 70) / 24 * 12, rx = (y) => 84 + (y - 70) / 24 * 12; return `<path d="M${lx(y0).toFixed(1)} ${y0}H${rx(y0).toFixed(1)}L${rx(y1).toFixed(1)} ${y1}H${lx(y1).toFixed(1)}Z" fill="#FF8FA0" opacity=".55"/>`; }).join('')}
+    <path d="M56 62q8 -14 16 0" stroke="#9A6F4A" stroke-width="2.6" fill="none"/>
+    <path d="M52 62H76L73 78H55Z" fill="#E2B27C" stroke="#9A6F4A" stroke-width="2.6" stroke-linejoin="round"/>
+    <path d="M54 68H74M55 73H73" stroke="#C48E57" stroke-width="1.6"/>
+    <circle cx="59" cy="60" r="4" fill="#E8483F" stroke="#B8302A" stroke-width="1.5"/><circle cx="66" cy="59" r="4" fill="#FFC24D" stroke="#D9962A" stroke-width="1.5"/>
+    <ellipse cx="32" cy="80" rx="7" ry="3" fill="#fff" stroke="#9AA6B8" stroke-width="1.8"/><path d="M27 80q0 -6 5 -6q5 0 5 6" fill="#BFE3F5" stroke="#8FB9D0" stroke-width="1.8"/>` },
+  parasol: { n: '遮阳伞小桌', e: '⛱️', foot: [.4, 1.4], max: 1, cat: 'garden', price: 100, w: 9, tip: '一张小圆桌，两把椅子，一把条纹伞', art:
+    `${SH}<rect x="48" y="22" width="4" height="66" fill="#9AA6B8"/>
+    <path d="M8 34Q50 -4 92 34Z" fill="#FFF6EC" stroke="#E58AAB" stroke-width="3" stroke-linejoin="round"/>
+    <path d="M50 10L8 34H22ZM50 10L36 34H50ZM50 10L64 34H78Z" fill="#F8B7CC"/>
+    <path d="M8 34q7 6 14 0q7 6 14 0q7 6 14 0q7 6 14 0q7 6 14 0q7 6 14 0" fill="#FFF6EC" stroke="#E58AAB" stroke-width="2.5"/>
+    <path d="M14 92V72h12M14 72V58" stroke="#B98A5E" stroke-width="3.5" stroke-linecap="round" fill="none"/><rect x="12" y="70" width="16" height="5" rx="2" fill="#D6AE86" stroke="#9A6F4A" stroke-width="2"/>
+    <path d="M86 92V72H74M86 72V58" stroke="#B98A5E" stroke-width="3.5" stroke-linecap="round" fill="none"/><rect x="72" y="70" width="16" height="5" rx="2" fill="#D6AE86" stroke="#9A6F4A" stroke-width="2"/>
+    <ellipse cx="50" cy="64" rx="19" ry="5" fill="#FFFFFF" stroke="#9AA6B8" stroke-width="3"/><path d="M44 66L40 90M56 66L60 90" stroke="#9AA6B8" stroke-width="3"/>
+    <path d="M44 60h8l-1 4h-6z" fill="#fff" stroke="#9AA6B8" stroke-width="1.5"/><circle cx="58" cy="60" r="3" fill="#FF8FB3"/>
+    ${dzHL('M30 22Q40 14 50 13')}` },
+  fountain: { n: '小喷泉', e: '⛲', foot: [.42, 1.6], max: 1, cat: 'garden', price: 150, w: 8.5, tip: '水一直在流', art:
+    `${SH}<path d="M10 70H90L84 91H16Z" fill="#C9D3E2" stroke="#8C9AB0" stroke-width="3" stroke-linejoin="round"/>
+    <ellipse cx="50" cy="70" rx="40" ry="7.5" fill="#9ED3F5" stroke="#8C9AB0" stroke-width="3"/>
+    <rect x="44" y="42" width="12" height="28" fill="#DDE3EC" stroke="#8C9AB0" stroke-width="3"/>
+    <path d="M28 40H72L65 49H35Z" fill="#DDE3EC" stroke="#8C9AB0" stroke-width="3" stroke-linejoin="round"/>
+    <ellipse cx="50" cy="40" rx="22" ry="4.5" fill="#9ED3F5" stroke="#8C9AB0" stroke-width="2.5"/>
+    <path class="hm-dz-water" d="M50 38V16M50 16Q38 14 33 39M50 16Q62 14 67 39M29 42Q20 54 18 68M71 42Q80 54 82 68" stroke="#7DC2EE" stroke-width="2.6" fill="none" stroke-linecap="round"/>
+    <circle cx="50" cy="14" r="2.6" fill="#BFE3F5"/>
+    ${dzHL('M18 74Q30 78 44 78')}` },
+  birdhouse: { n: '小鸟屋', e: '🐦', foot: [.12, .5], max: 2, cat: 'garden', price: 40, w: 4.4, tip: '有时候会有小鸟停在上面', art:
+    `${dzSH(16)}<rect x="47" y="44" width="6" height="48" fill="#B98A5E"/>
+    <rect x="32" y="26" width="36" height="24" rx="2" fill="#FFF0D6" stroke="#C9A98A" stroke-width="3"/>
+    <path d="M26 28L50 8L74 28Z" fill="#E8735F" stroke="#B5523A" stroke-width="3" stroke-linejoin="round"/>
+    <circle cx="50" cy="36" r="5" fill="#6B4A3A"/><rect x="47" y="43" width="6" height="2.4" rx="1" fill="#9A6F4A"/>
+    <ellipse cx="66" cy="10" rx="6" ry="4.6" fill="#7FB2EC" stroke="#5F8CC8" stroke-width="2"/><circle cx="70" cy="7" r="3.4" fill="#7FB2EC" stroke="#5F8CC8" stroke-width="2"/>
+    <path d="M73 7l4 1.2-4 1.2z" fill="#FFC24D"/><circle cx="70.8" cy="6.2" r=".9" fill="#2E2A3C"/>
+    ${dzHL('M36 30H48')}` },
+  flowerbed: { n: '小花坛', e: '🌷', foot: [.44, 1.2], max: 3, cat: 'garden', price: 60, w: 9, tip: '木头花坛，开满五颜六色的花', art:
+    `${SH}<path d="M10 66H90L86 92H14Z" fill="#C99B74" stroke="#9A6F4A" stroke-width="3" stroke-linejoin="round"/>
+    <path d="M12 76H88M13 84H87" stroke="#A97A50" stroke-width="2"/>
+    <ellipse cx="50" cy="66" rx="40" ry="5" fill="#8A5A3A"/>
+    ${dzLeaf(22, 56, 5, 9, -20)}${dzLeaf(40, 54, 5, 10, 15)}${dzLeaf(60, 56, 5, 9, -15)}${dzLeaf(78, 55, 5, 10, 18)}
+    ${dzFlower(18, 48, 4.4, '#FF8FB3')}${dzFlower(32, 42, 4.6, '#FFD36E', '#fff')}${dzFlower(47, 46, 4.4, '#B89CF0')}${dzFlower(62, 41, 4.6, '#FF6B7A')}${dzFlower(76, 47, 4.4, '#7FC6F5', '#fff')}${dzFlower(86, 56, 3.6, '#FFB36B')}${dzFlower(26, 58, 3.4, '#FFFFFF', '#FFC24D')}
+    ${dzHL('M16 70H34')}` },
+  sakura: { n: '樱花树', e: '🌸', foot: [.12, 1], max: 2, cat: 'garden', price: 150, w: 10, tip: '春天花开得最满，花瓣会飘', art:
+    `${SH}<path d="M44 92L46 56L36 44M48 66L62 50" stroke="#8A5A3A" stroke-width="7" stroke-linecap="round" fill="none"/>
+    <rect x="43" y="56" width="12" height="36" rx="4" fill="#9A6A44" stroke="#73492C" stroke-width="3"/>
+    <circle cx="30" cy="40" r="19" fill="#FFC2D6" stroke="#E58AAB" stroke-width="3"/><circle cx="70" cy="40" r="19" fill="#FFC2D6" stroke="#E58AAB" stroke-width="3"/>
+    <circle cx="50" cy="24" r="22" fill="#FFD0E0" stroke="#E58AAB" stroke-width="3"/><circle cx="50" cy="46" r="17" fill="#FFB8CF" stroke="#E58AAB" stroke-width="3"/>
+    ${[[30, 34], [42, 18], [60, 20], [72, 36], [52, 40], [24, 46], [64, 50]].map(([x, y]) => `<circle cx="${x}" cy="${y}" r="2.6" fill="#FF8FB3"/><circle cx="${x}" cy="${y}" r=".9" fill="#fff"/>`).join('')}
+    <ellipse cx="26" cy="88" rx="3" ry="1.6" fill="#FFC2D6" transform="rotate(-20 26 88)"/><ellipse cx="72" cy="90" rx="3" ry="1.6" fill="#FFC2D6" transform="rotate(25 72 90)"/>
+    ${dzHL('M40 12Q48 6 58 9')}` },
+  bush: { n: '圆圆灌木', e: '🌳', foot: [.3, .8], max: 3, cat: 'garden', price: 50, w: 5, tip: '修成圆球的小灌木，开着小白花', art:
+    `${dzSH(24)}<path d="M34 72H66L62 92H38Z" fill="#E58A5C" stroke="#B9653C" stroke-width="3" stroke-linejoin="round"/><rect x="31" y="68" width="38" height="7" rx="3" fill="#F2A275" stroke="#B9653C" stroke-width="3"/>
+    <rect x="47" y="56" width="6" height="14" fill="#8A5A3A"/>
+    <circle cx="50" cy="36" r="26" fill="#6FBF73" stroke="#3F8F4F" stroke-width="3"/>
+    ${[[38, 26], [58, 22], [64, 40], [44, 46], [30, 38], [54, 34]].map(([x, y]) => `<circle cx="${x}" cy="${y}" r="2.4" fill="#fff"/><circle cx="${x}" cy="${y}" r=".9" fill="#FFD36E"/>`).join('')}
+    ${dzHL('M34 20Q42 13 52 13')}` },
+  mushlamp: { n: '蘑菇小灯', e: '🍄', foot: [.3, .6], max: 3, cat: 'garden', price: 40, w: 4, glow: true, tip: '两只小蘑菇，晚上会亮', art:
+    `${dzSH(30)}<rect x="27" y="64" width="12" height="28" rx="5" fill="#FFF6EC" stroke="#C9A98A" stroke-width="2.6"/>
+    <path class="hm-bulbglass" d="M14 66Q14 40 33 40Q52 40 52 66Z" fill="#FF8A7A" stroke="#D9574A" stroke-width="3" stroke-linejoin="round"/>
+    <circle cx="24" cy="54" r="3.2" fill="#fff"/><circle cx="36" cy="49" r="3.8" fill="#fff"/><circle cx="44" cy="58" r="2.6" fill="#fff"/>
+    <rect x="62" y="74" width="9" height="18" rx="4" fill="#FFF6EC" stroke="#C9A98A" stroke-width="2.4"/>
+    <path class="hm-bulbglass" d="M54 76Q54 58 66.5 58Q79 58 79 76Z" fill="#FFC24D" stroke="#D9962A" stroke-width="2.8" stroke-linejoin="round"/>
+    <circle cx="61" cy="68" r="2.4" fill="#fff"/><circle cx="71" cy="66" r="2.8" fill="#fff"/>
+    ${dzHL('M20 52Q24 45 31 44')}` },
+  lights: { n: '花园串灯', e: '💡', foot: null, max: 2, cat: 'garden', price: 90, w: 15, glow: true, walk: true, tip: '两根木柱拉一串小灯泡，晚上亮起来', art:
+    `${SH}<rect x="6" y="28" width="5" height="64" rx="2" fill="#B98A5E" stroke="#9A6F4A" stroke-width="2"/><rect x="89" y="28" width="5" height="64" rx="2" fill="#B98A5E" stroke="#9A6F4A" stroke-width="2"/>
+    <path d="M8.5 31Q50 58 91.5 31" stroke="#6B5A4A" stroke-width="1.6" fill="none"/>
+    ${[.1, .22, .34, .46, .58, .7, .82, .92].map((t, i) => { const x = 8.5 + 83 * t, y = 31 + 4 * 27 * t * (1 - t) * 1; const c = ['#FFD36E', '#FF8FB3', '#9ED3F5', '#B5E48C'][i % 4]; return `<path d="M${x.toFixed(1)} ${y.toFixed(1)}v2" stroke="#6B5A4A" stroke-width="1.4"/><ellipse class="hm-bulbglass" cx="${x.toFixed(1)}" cy="${(y + 5.5).toFixed(1)}" rx="2.8" ry="3.8" fill="${c}" stroke="rgba(0,0,0,.18)" stroke-width="1"/>`; }).join('')}
+    ${dzFlower(8.5, 27, 3, '#FF8FB3')}${dzFlower(91.5, 27, 3, '#FFD36E', '#fff')}` },
+  pinwheel: { n: '彩色小风车', e: '🌀', foot: null, max: 3, cat: 'garden', price: 30, w: 3.8, walk: true, tip: '有风的时候会转', art:
+    `${dzSH(14)}<rect x="48" y="40" width="4" height="52" fill="#B98A5E"/>
+    <g class="hm-dz-spin"><path d="M50 32L50 8Q64 14 50 32Z" fill="#FF8FB3" stroke="#E0508F" stroke-width="2"/><path d="M50 32L74 32Q68 46 50 32Z" fill="#7FC6F5" stroke="#4F9AD0" stroke-width="2"/>
+    <path d="M50 32L50 56Q36 50 50 32Z" fill="#FFD36E" stroke="#D9A23A" stroke-width="2"/><path d="M50 32L26 32Q32 18 50 32Z" fill="#9FE09A" stroke="#5DB565" stroke-width="2"/></g>
+    <circle cx="50" cy="32" r="3.4" fill="#fff" stroke="#9AA6B8" stroke-width="1.6"/>` },
+  barrow: { n: '花推车', e: '🌼', foot: [.42, 1.2], max: 1, cat: 'garden', price: 60, w: 8, tip: '一车子的花', art:
+    `${SH}<path d="M10 58H74L66 78H22Z" fill="#7FB2EC" stroke="#5F8CC8" stroke-width="3" stroke-linejoin="round"/>
+    <path d="M74 60L92 70" stroke="#9A6F4A" stroke-width="4" stroke-linecap="round"/><path d="M30 78L26 92M58 78L62 90" stroke="#9A6F4A" stroke-width="3.5" stroke-linecap="round"/>
+    <circle cx="20" cy="82" r="9" fill="#5A5568" stroke="#3A3548" stroke-width="2.5"/><circle cx="20" cy="82" r="3" fill="#C9D3E2"/>
+    ${dzLeaf(22, 52, 4, 8, -25)}${dzLeaf(46, 50, 4, 9, 10)}${dzLeaf(64, 52, 4, 8, 25)}
+    ${dzFlower(18, 48, 4.2, '#FF6B7A')}${dzFlower(31, 44, 4.4, '#FFD36E', '#fff')}${dzFlower(44, 46, 4.2, '#FF8FB3')}${dzFlower(57, 42, 4.4, '#B89CF0')}${dzFlower(68, 50, 4, '#FFFFFF', '#FFC24D')}
+    ${dzHL('M16 62H36')}` },
+  scarecrow: { n: '稻草人', e: '🌾', foot: [.2, .6], max: 1, cat: 'garden', price: 60, w: 6, tip: '帮你们看着花园', art:
+    `${dzSH(22)}<rect x="47" y="40" width="6" height="52" fill="#9A6F4A"/><rect x="14" y="44" width="72" height="6" rx="3" fill="#9A6F4A"/>
+    <path d="M30 46H70L66 74H34Z" fill="#E8735F" stroke="#B5523A" stroke-width="3" stroke-linejoin="round"/>
+    <path d="M40 46V74M50 46V74M60 46V74M32 56H68M33 65H67" stroke="#B5523A" stroke-width="1.4" opacity=".7"/>
+    <path d="M14 47l-6 -4M14 47l-7 2M14 47l-5 5M86 47l6 -4M86 47l7 2M86 47l5 5" stroke="#E8C46A" stroke-width="2.2" stroke-linecap="round"/>
+    <circle cx="50" cy="32" r="12" fill="#F2D9A0" stroke="#C9A55C" stroke-width="3"/>
+    <circle cx="45" cy="31" r="1.8" fill="#4A3A3A"/><circle cx="55" cy="31" r="1.8" fill="#4A3A3A"/><path d="M44 37q6 4 12 0" stroke="#4A3A3A" stroke-width="1.6" fill="none"/>
+    <path d="M28 24H72" stroke="#C99B4E" stroke-width="5" stroke-linecap="round"/><path d="M38 24Q38 8 50 8Q62 8 62 24Z" fill="#E8C46A" stroke="#C99B4E" stroke-width="3" stroke-linejoin="round"/>
+    <path d="M38 20H62" stroke="#E8735F" stroke-width="3"/>` },
+  rosearch: { n: '玫瑰拱门', e: '🌹', foot: null, max: 1, cat: 'garden', price: 120, w: 9.5, walk: true, tip: '可以从下面走过去', art:
+    `${dzSH(40)}<path d="M18 92V40Q18 8 50 8Q82 8 82 40V92" stroke="#FFFFFF" stroke-width="7" fill="none"/>
+    <path d="M18 92V40Q18 8 50 8Q82 8 82 40V92" stroke="#C9D3E2" stroke-width="2" fill="none" transform="translate(0 0)"/>
+    ${[[18, 80], [16, 64], [20, 50], [24, 30], [34, 15], [50, 10], [66, 15], [76, 30], [80, 50], [84, 64], [82, 80]].map(([x, y], i) => dzLeaf(x, y, 5, 3, i * 37, '#6FBF73', '#3F8F4F')).join('')}
+    ${[[17, 72], [20, 56], [21, 38], [29, 21], [42, 11], [58, 11], [71, 21], [79, 38], [80, 56], [83, 72]].map(([x, y], i) => dzRose(x, y, 4, i % 3 ? '#FF5C7A' : '#FF9EB5', i % 3 ? '#D63C5C' : '#E0708F')).join('')}` },
+  // ── 屋里 ─────────────────────────────────────────────────────────────────────────────────────────────
+  ruground: { n: '圆地毯', e: '🧶', foot: null, max: 2, cat: 'room', price: 50, w: 13, flat: true, tip: '软软的，铺在地上', art:
+    `<ellipse cx="50" cy="84" rx="47" ry="12" fill="#F8B7CC" stroke="#E58AAB" stroke-width="2.5"/>
+    <ellipse cx="50" cy="84" rx="38" ry="9.2" fill="#FFF0E0"/><ellipse cx="50" cy="84" rx="28" ry="6.6" fill="#FFD6A8"/><ellipse cx="50" cy="84" rx="16" ry="3.8" fill="#FFF0E0"/>
+    ${[0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11].map((k) => { const a = k / 12 * Math.PI * 2; return `<circle cx="${(50 + Math.cos(a) * 47).toFixed(1)}" cy="${(84 + Math.sin(a) * 12).toFixed(1)}" r="1.4" fill="#E58AAB"/>`; }).join('')}` },
+  rugheart: { n: '爱心地毯', e: '💗', foot: null, max: 2, cat: 'room', price: 60, w: 11, flat: true, tip: '一颗粉色的大爱心', art:
+    `<path d="M50 96C26 88 4 80 6 72C8 64 26 62 50 70C74 62 92 64 94 72C96 80 74 88 50 96Z" fill="#FF8FB3" stroke="#E0508F" stroke-width="2.6" stroke-linejoin="round"/>
+    <path d="M50 90C34 85 18 80 19 74C20 69 34 68 50 74C66 68 80 69 81 74C82 80 66 85 50 90Z" fill="#FFB3CB"/>
+    ${dzHL('M22 72Q30 69 38 71')}` },
+  beanbag: { n: '懒人沙发', e: '🛋️', foot: [.42, 1.2], max: 2, cat: 'room', price: 60, w: 6.5, tip: '一坐就陷进去', art:
+    `${dzSH(36)}<path d="M12 90Q2 72 14 56Q26 40 48 40Q72 40 84 56Q96 72 88 90Z" fill="#FFC24D" stroke="#D9962A" stroke-width="3" stroke-linejoin="round"/>
+    <path d="M26 62Q50 48 74 62Q64 74 50 74Q36 74 26 62Z" fill="#E89A22" opacity=".75"/><path d="M30 62Q50 52 70 62" stroke="#D9962A" stroke-width="2" fill="none"/>
+    <path d="M18 82Q50 94 82 82" stroke="#D9962A" stroke-width="2" fill="none" opacity=".6"/><path d="M72 46q6 6 8 14" stroke="#D9962A" stroke-width="1.8" fill="none" opacity=".6"/>
+    ${dzHL('M22 58Q30 48 42 46')}` },
+  piano: { n: '小钢琴', e: '🎹', foot: [.44, 1.6], max: 1, cat: 'room', price: 180, w: 11, tip: '立式钢琴和一张小凳子', art:
+    `${SH}<rect x="10" y="18" width="70" height="72" rx="4" fill="#5B3A2E" stroke="#3A2218" stroke-width="3"/>
+    <rect x="8" y="46" width="74" height="10" rx="2" fill="#6E4636" stroke="#3A2218" stroke-width="3"/>
+    <rect x="12" y="48" width="66" height="6" fill="#FFFFFF"/>${[18, 24, 34, 40, 46, 56, 62, 72].map((x) => `<rect x="${x}" y="48" width="2.6" height="3.6" fill="#2E2A3C"/>`).join('')}
+    <rect x="28" y="24" width="20" height="14" rx="1" fill="#FFF6EC" stroke="#C9A98A" stroke-width="1.6"/><path d="M31 29h14M31 33h10" stroke="#9A6F4A" stroke-width="1.2"/>
+    <rect x="14" y="62" width="62" height="24" rx="2" fill="#6E4636" stroke="#3A2218" stroke-width="2"/>
+    <rect x="70" y="70" width="24" height="7" rx="3" fill="#E58AAB" stroke="#B9536F" stroke-width="2.4"/><path d="M74 77V92M90 77V92" stroke="#3A2218" stroke-width="3"/>
+    ${dzHL('M16 22H40')}` },
+  fireplace: { n: '暖暖壁炉', e: '🔥', foot: [.44, 1.2], max: 1, cat: 'room', price: 160, w: 11, glow: true, tip: '冬天最暖，晚上会亮', art:
+    `${SH}<rect x="8" y="30" width="84" height="62" rx="3" fill="#F2E6D8" stroke="#C9A98A" stroke-width="3"/>
+    <rect x="4" y="24" width="92" height="9" rx="3" fill="#C99B74" stroke="#9A6F4A" stroke-width="3"/>
+    <path d="M26 92V58Q26 44 50 44Q74 44 74 58V92Z" fill="#3A2A2A" stroke="#C9A98A" stroke-width="3"/>
+    <path d="M34 90L66 86M36 86L64 90" stroke="#8A5A3A" stroke-width="4" stroke-linecap="round"/>
+    <path class="hm-bulbglass" d="M38 86Q34 72 44 62Q42 72 50 74Q48 62 56 56Q56 66 62 70Q66 78 62 86Z" fill="#FF9E3D" stroke="#E8601C" stroke-width="2" stroke-linejoin="round"/>
+    <path class="hm-bulbglass" d="M45 86Q43 78 49 72Q50 78 55 80Q57 84 55 86Z" fill="#FFE27A"/>
+    <rect x="14" y="14" width="10" height="10" rx="1" fill="#FFF6EC" stroke="#9A6F4A" stroke-width="1.8"/><path d="M70 24V16M66 18q4 -6 8 0" stroke="#5DB565" stroke-width="2" fill="none"/><path d="M64 24h12l-1 -6h-10z" fill="#E58A5C"/>
+    ${dzHL('M8 27H30')}` },
+  wardrobe: { n: '衣柜', e: '🚪', foot: [.44, 1.2], max: 1, cat: 'room', price: 120, w: 9, tip: '两扇门，挂得下你们俩的衣服', art:
+    `${SH}<rect x="14" y="10" width="72" height="80" rx="4" fill="#E9C9A6" stroke="#9A6F4A" stroke-width="3"/>
+    <path d="M10 10H90" stroke="#C99B74" stroke-width="6" stroke-linecap="round"/><path d="M50 14V86" stroke="#9A6F4A" stroke-width="2.4"/>
+    <rect x="20" y="18" width="25" height="40" rx="2" fill="#F2DBC0" stroke="#C9A98A" stroke-width="2"/><rect x="55" y="18" width="25" height="40" rx="2" fill="#F2DBC0" stroke="#C9A98A" stroke-width="2"/>
+    <circle cx="45" cy="54" r="2.2" fill="#9A6F4A"/><circle cx="55" cy="54" r="2.2" fill="#9A6F4A"/>
+    <rect x="20" y="66" width="60" height="16" rx="2" fill="#D9B58E" stroke="#9A6F4A" stroke-width="2"/><rect x="45" y="72" width="10" height="3" rx="1.5" fill="#9A6F4A"/>
+    <path d="M18 90V93M82 90V93" stroke="#9A6F4A" stroke-width="3"/>${dzHL('M24 22V40')}` },
+  dresser: { n: '梳妆台', e: '🪞', foot: [.42, 1.2], max: 1, cat: 'room', price: 100, w: 8, tip: '一面椭圆镜子和小抽屉', art:
+    `${SH}<ellipse cx="50" cy="28" rx="18" ry="22" fill="#DDEFFA" stroke="#C9A55C" stroke-width="4"/><path d="M42 16Q46 12 52 14" stroke="#fff" stroke-width="3" fill="none" stroke-linecap="round"/>
+    <rect x="12" y="50" width="76" height="10" rx="3" fill="#FFF6EC" stroke="#C9A98A" stroke-width="3"/>
+    <rect x="16" y="60" width="24" height="30" rx="2" fill="#FFE3EC" stroke="#C9A98A" stroke-width="2.4"/><rect x="60" y="60" width="24" height="30" rx="2" fill="#FFE3EC" stroke="#C9A98A" stroke-width="2.4"/>
+    <circle cx="28" cy="70" r="1.8" fill="#C9A98A"/><circle cx="28" cy="80" r="1.8" fill="#C9A98A"/><circle cx="72" cy="70" r="1.8" fill="#C9A98A"/><circle cx="72" cy="80" r="1.8" fill="#C9A98A"/>
+    <rect x="72" y="40" width="7" height="10" rx="2" fill="#FFB3CB" stroke="#E0508F" stroke-width="1.6"/><circle cx="75.5" cy="38" r="2" fill="#FFD6E2"/>
+    <path d="M22 50V44M20 46q2 -6 4 0" stroke="#5DB565" stroke-width="1.6" fill="none"/><circle cx="22" cy="42" r="2.6" fill="#FF8FB3"/>` },
+  desk: { n: '小书桌', e: '💻', foot: [.44, 1.4], max: 1, cat: 'room', price: 100, w: 10, tip: '一台电脑、一盏台灯、一摞书', art:
+    `${SH}<rect x="8" y="52" width="84" height="8" rx="3" fill="#D6AE86" stroke="#9A6F4A" stroke-width="3"/>
+    <rect x="12" y="60" width="6" height="32" fill="#B98A5E"/><rect x="82" y="60" width="6" height="32" fill="#B98A5E"/><rect x="58" y="60" width="22" height="18" rx="2" fill="#C99B74" stroke="#9A6F4A" stroke-width="2"/><rect x="66" y="67" width="6" height="2.4" rx="1" fill="#9A6F4A"/>
+    <rect x="34" y="30" width="28" height="19" rx="2" fill="#5A5568" stroke="#3A3548" stroke-width="2.4"/><rect x="37" y="33" width="22" height="13" fill="#BFE3F5"/><path d="M30 52H66L62 49H34Z" fill="#9AA6B8"/>
+    <path d="M76 52V36L84 30" stroke="#5A5568" stroke-width="2.4" fill="none"/><path class="hm-bulbglass" d="M80 26L92 32L86 38Z" fill="#FFE9A8" stroke="#D9B45C" stroke-width="2"/>
+    <rect x="12" y="42" width="16" height="4" rx="1" fill="#7FB2EC"/><rect x="13" y="46" width="15" height="3.5" rx="1" fill="#FF8FB3"/><rect x="12" y="38.5" width="14" height="3.5" rx="1" fill="#9FE09A"/>
+    ${dzHL('M12 54H30')}` },
+  rocker: { n: '摇椅', e: '🪑', foot: [.4, 1.2], max: 1, cat: 'room', price: 80, w: 7, tip: '坐上去会慢慢摇', art:
+    `${dzSH(34)}<path d="M14 88Q50 98 86 86" stroke="#9A6F4A" stroke-width="5" fill="none" stroke-linecap="round"/>
+    <path d="M24 90L28 62M70 90L66 62M30 30L26 62M30 30L66 30" stroke="#B98A5E" stroke-width="4.5" stroke-linecap="round"/>
+    <path d="M30 32L30 58M38 32V58M46 32V58M54 32V58M62 32V58" stroke="#C99B74" stroke-width="3"/>
+    <rect x="22" y="56" width="52" height="9" rx="4" fill="#9ED3F5" stroke="#5F9FCB" stroke-width="2.6"/>
+    <path d="M22 60L14 58M74 60L80 56" stroke="#B98A5E" stroke-width="4" stroke-linecap="round"/>` },
+  cattree: { n: '猫爬架', e: '🐈', foot: [.36, 1], max: 1, cat: 'room', price: 70, w: 6, tip: '宠物最喜欢待在最上面', art:
+    `${dzSH(30)}<rect x="22" y="82" width="56" height="10" rx="3" fill="#EADBC8" stroke="#C9A98A" stroke-width="2.6"/>
+    <rect x="30" y="40" width="9" height="42" fill="#D9B98C" stroke="#B5925F" stroke-width="2"/><rect x="60" y="56" width="9" height="26" fill="#D9B98C" stroke="#B5925F" stroke-width="2"/>
+    ${[44, 50, 56, 62, 68, 74].map((y) => `<path d="M30 ${y}H39" stroke="#B5925F" stroke-width="1.2"/>`).join('')}
+    <rect x="50" y="50" width="30" height="7" rx="3" fill="#EADBC8" stroke="#C9A98A" stroke-width="2.4"/>
+    <rect x="18" y="32" width="34" height="9" rx="4" fill="#EADBC8" stroke="#C9A98A" stroke-width="2.6"/>
+    <path d="M22 32Q22 16 35 16Q48 16 48 32Z" fill="#F8B7CC" stroke="#E58AAB" stroke-width="2.6"/><ellipse cx="35" cy="30" rx="9" ry="4" fill="#FFE3EC"/>
+    <path d="M74 57V70" stroke="#9A6F4A" stroke-width="1.2"/><circle cx="74" cy="72" r="3.4" fill="#FF8FB3" stroke="#E0508F" stroke-width="1.4"/>` },
+  monstera: { n: '龟背竹', e: '🪴', foot: [.3, .7], max: 3, cat: 'room', price: 50, w: 6.5, tip: '裂开的大叶子，屋里一下子绿了', art:
+    `${dzSH(26)}<path d="M34 72H66L62 92H38Z" fill="#FFF6EC" stroke="#C9A98A" stroke-width="3" stroke-linejoin="round"/><rect x="31" y="68" width="38" height="7" rx="3" fill="#FFF6EC" stroke="#C9A98A" stroke-width="3"/>
+    <path d="M50 70Q46 56 30 46M50 70Q56 54 72 44M50 70V36" stroke="#3F8F4F" stroke-width="2.6" fill="none"/>
+    ${dzMon(28, 42, 1, -50, '#5DB565')}${dzMon(72, 40, 1, 48, '#5DB565')}${dzMon(50, 26, 1.12, 0, '#6CC274')}` },
+  aquarium: { n: '鱼缸', e: '🐠', foot: [.44, 1.2], max: 1, cat: 'room', price: 150, w: 9, tip: '小鱼在里面游来游去', art:
+    `${SH}<rect x="12" y="62" width="76" height="30" rx="3" fill="#C99B74" stroke="#9A6F4A" stroke-width="3"/><path d="M50 64V90" stroke="#9A6F4A" stroke-width="2"/>
+    <rect x="14" y="22" width="72" height="40" rx="3" fill="#9ED3F5" fill-opacity=".85" stroke="#6FA9D0" stroke-width="3"/>
+    <rect x="12" y="18" width="76" height="6" rx="2" fill="#5A5568"/>
+    <path d="M18 60Q22 46 20 38M24 60Q30 50 26 42M76 60Q72 48 78 40" stroke="#5DB565" stroke-width="3" fill="none" stroke-linecap="round"/>
+    <path d="M14 58Q50 54 86 58V60H14Z" fill="#E8D3A8"/>
+    <path class="hm-dz-fish" d="M44 38q8 -6 16 0q-8 6 -16 0zM60 38l6 -4v8z" fill="#FF9E3D"/><circle cx="47" cy="37.5" r="1" fill="#2E2A3C"/>
+    <path d="M30 48q5 -4 10 0q-5 4 -10 0zM40 48l4 -3v6z" fill="#FF8FB3"/>
+    <circle cx="66" cy="30" r="1.6" fill="none" stroke="#fff" stroke-width="1"/><circle cx="69" cy="26" r="1.1" fill="none" stroke="#fff" stroke-width="1"/>
+    ${dzHL('M18 28V40')}` },
+  cafe: { n: '早餐小圆桌', e: '☕', foot: [.42, 1.4], max: 1, cat: 'room', price: 70, w: 8, tip: '两杯咖啡、一枝花', art:
+    `${SH}<ellipse cx="50" cy="56" rx="30" ry="7" fill="#FFFFFF" stroke="#9AA6B8" stroke-width="3"/><path d="M50 62V90M38 92H62" stroke="#9AA6B8" stroke-width="4" stroke-linecap="round"/>
+    <path d="M34 50h10v-8h-10z" fill="#FFF6EC" stroke="#C9A98A" stroke-width="1.8"/><path d="M44 44q4 0 4 3q0 3 -4 3" stroke="#C9A98A" stroke-width="1.6" fill="none"/>
+    <path d="M58 50h10v-8h-10z" fill="#FFE3EC" stroke="#E58AAB" stroke-width="1.8"/><path d="M68 44q4 0 4 3q0 3 -4 3" stroke="#E58AAB" stroke-width="1.6" fill="none"/>
+    <path d="M37 38q2 -4 0 -8M41 38q2 -4 0 -8M61 38q2 -4 0 -8M65 38q2 -4 0 -8" stroke="#C9D3E2" stroke-width="1.6" fill="none"/>
+    <path d="M50 52V34" stroke="#5DB565" stroke-width="1.8"/><path d="M47 52h6l-1 -6h-4z" fill="#BFE3F5" stroke="#8FB9D0" stroke-width="1.4"/>${dzFlower(50, 31, 2.6, '#FF6B7A')}
+    <rect x="10" y="70" width="16" height="5" rx="2" fill="#F8B7CC" stroke="#E58AAB" stroke-width="2"/><path d="M13 75V92M23 75V92" stroke="#B98A5E" stroke-width="2.6"/>
+    <rect x="74" y="70" width="16" height="5" rx="2" fill="#F8B7CC" stroke="#E58AAB" stroke-width="2"/><path d="M77 75V92M87 75V92" stroke="#B98A5E" stroke-width="2.6"/>` },
+  // ── 墙上 ─────────────────────────────────────────────────────────────────────────────────────────────
+  picture: { n: '风景画', e: '🖼️', foot: null, max: 3, cat: 'wall', price: 40, w: 6.5, tip: '山、太阳和一条小路', art:
+    `<rect x="10" y="22" width="80" height="62" rx="3" fill="#C99B74" stroke="#9A6F4A" stroke-width="3"/><rect x="17" y="29" width="66" height="48" fill="#BFE3F5"/>
+    <circle cx="66" cy="42" r="6" fill="#FFD36E"/><path d="M17 66L36 46L50 60L62 50L83 68V77H17Z" fill="#6FBF73"/><path d="M17 72L40 60L62 70L83 64V77H17Z" fill="#9FD39A"/>
+    <path d="M48 77Q50 70 56 66" stroke="#FFF0D6" stroke-width="3" fill="none"/>${dzHL('M14 26H34')}` },
+  heartpic: { n: '爱心挂画', e: '💖', foot: null, max: 2, cat: 'wall', price: 40, w: 5, tip: '粉色的心', art:
+    `<rect x="16" y="20" width="68" height="68" rx="4" fill="#FFFFFF" stroke="#E58AAB" stroke-width="3"/><rect x="22" y="26" width="56" height="56" fill="#FFF0F4"/>
+    <path d="M50 74C30 60 26 50 30 42C34 34 46 34 50 44C54 34 66 34 70 42C74 50 70 60 50 74Z" fill="#FF8FB3" stroke="#E0508F" stroke-width="2.6" stroke-linejoin="round"/>
+    ${dzHL('M36 42Q38 38 42 38')}` },
+  usframe: { n: '我们的合照框', e: '📷', foot: null, max: 2, cat: 'wall', price: 50, w: 5.5, tip: '你们俩手拉手（以后也可以放你们自己的照片）', art:
+    `<rect x="12" y="18" width="76" height="70" rx="4" fill="#FFE9A8" stroke="#D9A23A" stroke-width="3"/><rect x="19" y="25" width="62" height="56" fill="#E8F4FF"/>
+    <path d="M19 66H81V81H19Z" fill="#B5E0A0"/>
+    <circle cx="40" cy="48" r="9" fill="#FFF6EC" stroke="#7FB2EC" stroke-width="2.4"/><path d="M33 72q7 -14 14 0" fill="#7FB2EC"/>
+    <circle cx="60" cy="48" r="9" fill="#FFF6EC" stroke="#FF8FB3" stroke-width="2.4"/><path d="M53 72q7 -14 14 0" fill="#FF8FB3"/><path d="M60 38l-5 -3v6zM60 38l5 -3v6z" fill="#FF6B9A"/>
+    <path d="M45 64Q50 60 55 64" stroke="#C9A98A" stroke-width="2.4" fill="none" stroke-linecap="round"/>
+    <path d="M50 32c-3 -4 -8 0 0 5c8 -5 3 -9 0 -5z" fill="#FF8FB3"/>` },
+  fairy: { n: '星星串灯', e: '✨', foot: null, max: 2, cat: 'wall', price: 60, w: 16, glow: true, tip: '挂在墙上，晚上一闪一闪', art:
+    `<path d="M4 30Q50 62 96 30" stroke="#8A7A6A" stroke-width="1.6" fill="none"/>
+    ${[.08, .2, .32, .44, .56, .68, .8, .92].map((t, i) => { const x = 4 + 92 * t, y = 30 + 4 * 32 * t * (1 - t); const s = 4.6; const c = ['#FFE27A', '#FFC2D6', '#FFE27A', '#BFE3F5'][i % 4]; const pts = Array.from({ length: 10 }, (_, k) => { const a = -Math.PI / 2 + k * Math.PI / 5, r = k % 2 ? s * .45 : s; return `${(x + Math.cos(a) * r).toFixed(1)},${(y + 6 + Math.sin(a) * r).toFixed(1)}`; }).join(' '); return `<polygon class="hm-bulbglass" points="${pts}" fill="${c}" stroke="rgba(0,0,0,.15)" stroke-width="1"/>`; }).join('')}` },
+  mirror: { n: '圆镜子', e: '🪞', foot: null, max: 1, cat: 'wall', price: 50, w: 5, tip: '照一照今天的你们', art:
+    `<circle cx="50" cy="52" r="34" fill="#E3F2FC" stroke="#C9A55C" stroke-width="5"/><circle cx="50" cy="52" r="28" fill="#D2EBFA"/>
+    <path d="M32 44Q36 32 48 28M34 54Q38 40 52 34" stroke="#fff" stroke-width="3.4" fill="none" stroke-linecap="round" opacity=".85"/>
+    <path d="M50 18V10" stroke="#C9A55C" stroke-width="2.4"/><circle cx="50" cy="9" r="2.4" fill="#C9A55C"/>` },
+  macrame: { n: '编织挂毯', e: '🧶', foot: null, max: 1, cat: 'wall', price: 40, w: 5, tip: '手工编的，软软的', art:
+    `<rect x="16" y="14" width="68" height="5" rx="2.5" fill="#B98A5E"/><path d="M28 14L50 6L72 14" stroke="#C9A98A" stroke-width="1.6" fill="none"/>
+    <path d="M22 19H78L72 66L50 82L28 66Z" fill="#FFF3E2" stroke="#D9C2A0" stroke-width="2.6" stroke-linejoin="round"/>
+    <path d="M30 26L50 46L70 26M30 38L50 58L70 38M36 56L50 70L64 56" stroke="#D9B58E" stroke-width="2.4" fill="none"/>
+    <circle cx="50" cy="46" r="3" fill="#FF8FB3"/><circle cx="50" cy="58" r="2.4" fill="#FFC24D"/>
+    ${[30, 36, 42, 50, 58, 64, 70].map((x) => `<path d="M${x} ${x < 50 ? 66 + (x - 28) * .7 : 66 + (72 - x) * .7}v${12 + (x % 7)}" stroke="#E8D6BC" stroke-width="2" stroke-linecap="round"/>`).join('')}` },
+  wallshelf: { n: '墙上小架子', e: '📚', foot: null, max: 2, cat: 'wall', price: 60, w: 8, tip: '摆一盆小植物、几本书、一支蜡烛', art:
+    `<rect x="8" y="62" width="84" height="7" rx="2" fill="#D6AE86" stroke="#9A6F4A" stroke-width="2.6"/><path d="M18 69L24 80M82 69L76 80" stroke="#9A6F4A" stroke-width="2.4"/>
+    <path d="M16 62H30L28 50H18Z" fill="#E58A5C" stroke="#B9653C" stroke-width="2"/>${dzLeaf(20, 42, 3, 8, -20, '#5DB565')}${dzLeaf(26, 40, 3, 9, 15, '#6CC274')}
+    <rect x="38" y="40" width="6" height="22" rx="1" fill="#7FB2EC" stroke="#5F8CC8" stroke-width="1.4"/><rect x="45" y="36" width="6" height="26" rx="1" fill="#FF8FB3" stroke="#E0508F" stroke-width="1.4"/><rect x="52" y="44" width="6" height="18" rx="1" fill="#FFD36E" stroke="#D9A23A" stroke-width="1.4" transform="rotate(10 55 53)"/>
+    <rect x="68" y="50" width="9" height="12" rx="2" fill="#FFF6EC" stroke="#C9A98A" stroke-width="1.6"/><path class="hm-bulbglass" d="M72.5 49q-3 -4 0 -9q3 5 0 9z" fill="#FFC24D"/>` },
+  wreath: { n: '花环', e: '💐', foot: null, max: 2, cat: 'wall', price: 40, w: 5, tip: '一圈叶子和小花，系着蝴蝶结', art:
+    `<circle cx="50" cy="50" r="28" fill="none" stroke="#5DB565" stroke-width="12"/><circle cx="50" cy="50" r="28" fill="none" stroke="#3F8F4F" stroke-width="1.6" stroke-dasharray="6 5"/>
+    ${[0, 1, 2, 3, 4, 5, 6, 7].map((k) => { const a = k / 8 * Math.PI * 2 - .3; return dzFlower(+(50 + Math.cos(a) * 28).toFixed(1), +(50 + Math.sin(a) * 28).toFixed(1), 2.8, ['#FF8FB3', '#FFFFFF', '#FFD36E', '#B89CF0'][k % 4], k % 4 === 1 ? '#FFC24D' : '#fff'); }).join('')}
+    <path d="M50 80L40 74L40 86ZM50 80L60 74L60 86Z" fill="#FF6B7A" stroke="#D63C5C" stroke-width="1.6"/><circle cx="50" cy="80" r="3" fill="#FF6B7A" stroke="#D63C5C" stroke-width="1.6"/>` },
+};
+
+const DZ = 'hm_d_', DECO_ORDER = Object.keys(DECO);
+// the festival pieces bought before 布置 came out stand where you put them now — still only in their festival, and in
+// the row on the lawn they always stood in until you move them
+const FEST_PIECES = {
+  hm_lamp: { own: 'hm_lamp', n: '花园小路灯', svg: POSTLAMP, w: 2.8, glow: 1, foot: [.12, .4] },
+  hm_snowman: { own: 'hm_snowman', fest: 'xmas', n: '雪人', svg: SNOWMAN, w: 5.6, foot: [.3, .6] },
+  hm_lion: { own: 'hm_lion', fest: 'cny', n: '舞狮摆件', svg: LION, w: 5.6, foot: [.3, .6] },
+  hm_mailbox: { own: 'hm_mailbox', fest: 'vday', n: '情侣信箱', svg: MAIL, w: 3.4, foot: [.15, .4] },
+  hm_rabbit: { own: 'hm_rabbit', fest: 'midautumn', n: '兔子灯', svg: RABBIT, w: 5.4, glow: 1 },
+  'hm_rabbit~2': { own: 'hm_rabbit', fest: 'midautumn', n: '小兔子灯', svg: RABBIT, w: 4.6, glow: 1 },
+  hm_pumpkin: { own: 'hm_pumpkin', fest: 'halloween', n: '南瓜灯', svg: PUMPKIN, w: 5, glow: 1, cls: 'hm-pumpkin' },
+  'hm_pumpkin~2': { own: 'hm_pumpkin', fest: 'halloween', n: '小南瓜灯', svg: PUMPKIN, w: 4.2, glow: 1, cls: 'hm-pumpkin' },
+};
+const FEST_ORDER = Object.keys(FEST_PIECES);
+const arOf = (svg) => { const m = /viewBox="0 0 ([\d.]+) ([\d.]+)"/.exec(svg); return m ? +m[2] / +m[1] : 1; };   // how tall it stands for its width
+const dzId = (key, copy) => DZ + key + (copy > 1 ? '_' + copy : '');
+const dzCache = new Map();
+// what a piece id is: a copy of a catalog piece (hm_d_bush_2), a festival piece (hm_rabbit~2), or nothing (null)
+function dzDef(id) {
+  if (typeof id !== 'string' || id.length > 40) return null;
+  if (dzCache.has(id)) return dzCache.get(id);
+  let d = null;
+  if (Object.prototype.hasOwnProperty.call(FEST_PIECES, id)) {
+    const f = FEST_PIECES[id];
+    d = { id, n: f.n, cat: 'garden', w: f.w, glow: !!f.glow, flat: false, walk: false, cls: f.cls || '', foot: f.foot || null, svg: f.svg, ar: arOf(f.svg), fest: f.fest || '', own: f.own };
+  } else {
+    const m = /^hm_d_([a-z]+)(?:_([23]))?$/.exec(id), it = m && Object.prototype.hasOwnProperty.call(DECO, m[1]) ? DECO[m[1]] : null, copy = m && m[2] ? +m[2] : 1;
+    if (it && copy <= it.max) d = { id, key: m[1], copy, n: it.n + (copy > 1 ? ` ${copy}` : ''), cat: it.cat, w: it.w, glow: !!it.glow, flat: !!it.flat, walk: !!it.walk, cls: '', foot: it.foot, svg: `<svg viewBox="0 0 100 100" aria-hidden="true">${it.art}</svg>`, ar: 1, fest: '', own: id };
+  }
+  dzCache.set(id, d);
+  return d;
+}
+const dzCopies = (key) => { let n = 0; for (let c = 1; c <= DECO[key].max; c++) if (owns(dzId(key, c))) n++; return n; };
+const dzNext = (key) => { for (let c = 1; c <= DECO[key].max; c++) if (!owns(dzId(key, c))) return dzId(key, c); return null; };
+// 去摆 from the shop: the first copy you own that is still 收起, else the first one (it gets selected where it stands)
+const dzGoId = (key) => { const deco = (G.view && G.view.deco) || {}; let first = null; for (let c = 1; c <= DECO[key].max; c++) { const id = dzId(key, c); if (!owns(id)) continue; if (!deco[id]) return id; first = first || id; } return first; };
+// every piece you can place: each copy you own, and the festival pieces you own
+function dzOwned() {
+  const out = [];
+  for (const k of DECO_ORDER) for (let c = 1; c <= DECO[k].max; c++) { const id = dzId(k, c); if (owns(id)) out.push(id); }
+  for (const id of FEST_ORDER) if (owns(FEST_PIECES[id].own)) out.push(id);
+  return out;
+}
+const dzOut = (def) => !def.fest || showFest(def.fest);   // a festival piece is only out in its festival
+// where each piece stands now: its place in the save, else (a festival piece) its old spot in the row on the lawn
+function dzPieces() {
+  const deco = (G.view && G.view.deco) || {}, out = [];
+  let fx0 = 4;
+  for (const id of dzOwned()) {
+    const def = dzDef(id); if (!def || !dzOut(def)) continue;
+    const at = deco[id];
+    if (at) { const [x, y] = dzClamp(def, at[0], at[1]); out.push({ id, def, x, y, fl: !!at[2], placed: true }); }
+    else if (FEST_PIECES[id]) { out.push({ id, def, x: fx0 + def.w / 2, y: 98.6, fl: false, placed: false }); fx0 += def.w + 2.2; }
+  }
+  return out;
+}
+const dzSig = () => JSON.stringify([G.lv, (G.view && G.view.deco) || {}, dzOwned(), G.festKey, G.arr ? G.arr.sel : '']);
+const dzScale = (def, y) => { const fi = floorOfY(y), F = floorsOf()[fi] || floorsOf()[0]; return def.cat === 'wall' ? depthS(F.back, fi) : depthS(y, fi); };
+// Where a piece may stand, the house's own way: as boxes in the scene's units (x across, y down in %), each with the
+// x-range it allows at a depth — a room's side walls lean in towards the back, so a piece stays inside them at whatever
+// depth it stands, by its own half-width (a wide piano never pokes through a wall). Garden pieces: the garden's lawn up to
+// the house, the strip of lawn in front of the house, the balcony (it's outdoors). Room pieces: every room's floor but the
+// stairs. Wall pieces: a room's back wall, low enough that they stay under the ceiling.
+const dzHalf = (def, y) => def.w * dzScale(def, y) / 2 * .86;   // (a drawing has a little air at its sides)
+function dzRegions(def) {
+  const L = LVS[G.lv], F = L.floors, out = [];
+  const flat = (x0, x1, y0, y1) => ({ y0, y1, xr: (y, hw) => [x0 + hw, x1 - hw] });
+  const room = (r, y0, y1) => { const Fr = F[r.f], dx = dxOf(r); return { y0, y1, xr: (y, hw) => { const u = clamp((Fr.front - y) / (Fr.front - Fr.back), 0, 1); return [r.x0 + dx * u + .3 + hw, r.x1 - dx * u - .3 - hw]; } }; };
+  if (def.cat === 'garden') {
+    out.push(flat(.8, L.garden - .4, F[0].back - .6, 99));
+    out.push(flat(L.garden + .4, L.world - .8, F[0].front + 1.2, 99));
+    for (const r of L.rooms) if (r.open) out.push(room(r, F[r.f].back + 1.2, F[r.f].front - .4));
+    return out;
+  }
+  for (const r of L.rooms) {
+    if (/^hall/.test(r.id)) continue;
+    const Fr = F[r.f], dx = dxOf(r);
+    if (def.cat === 'room') out.push(room(r, Fr.back + 1.2, Fr.front - .3));
+    else if (!r.open) { const h = def.w * depthS(Fr.back, r.f) * def.ar * 4 / 3; out.push(flat(r.x0 + dx + .6, r.x1 - dx - .6, Math.min(r.top + DC + 1 + h, Fr.back - 1.5), Fr.back - 1.5)); }
+  }
+  return out;
+}
+// the nearest point inside them (going into the room counts more, as everywhere in the house)
+function dzClamp(def, x, y) {
+  let best = null, bd = Infinity;
+  for (const R of dzRegions(def)) {
+    const cy = clamp(y, R.y0, R.y1); let [xa, xb] = R.xr(cy, dzHalf(def, cy));
+    if (xa > xb) xa = xb = (xa + xb) / 2;   // (a room narrower than the piece: its middle)
+    const cx = clamp(x, xa, xb), d = Math.hypot(cx - x, (cy - y) * 1.6);
+    if (d < bd) { bd = d; best = [cx, cy]; }
+  }
+  return best || [x, y];
+}
+// …and never inside anything else: what takes up room is a piece's footprint on a floor (the same one you walk round) or
+// its picture on a wall. A rug may lie under things, but not in the pond.
+function dzRect(def, x, y) {
+  const w = def.w * dzScale(def, y);
+  if (def.cat === 'wall') return { x0: x - w / 2, x1: x + w / 2, y0: y - w * def.ar * 4 / 3, y1: y };
+  if (def.flat) return { x0: x - w * .45, x1: x + w * .45, y0: y - 1.2, y1: y, flat: 1 };
+  const f = def.foot || (def.walk ? [.42, .8] : [.3, .6]);
+  return { x0: x - w * f[0], x1: x + w * f[0], y0: y - f[1], y1: y + .25 };
+}
+// a thing on the screen, in the scene's units
+function dzWorldRect(el) {
+  const r = el.getBoundingClientRect(); if (!r.width || !UI.scene) return null;
+  const sc = UI.scene.getBoundingClientRect(), u = G.W / 100;
+  return { x0: (r.left - sc.left) / u + G.camX, x1: (r.right - sc.left) / u + G.camX, y0: (r.top - sc.top - G.top) / G.H * 100, y1: (r.bottom - sc.top - G.top) / G.H * 100 };
+}
+// what a piece may not stand on: on a floor, everything with a footprint (the house's furniture, the 小窝's pieces, the
+// pots, the garden's tree and pet house), the pond, the pieces you placed; on a wall, the windows, the clock, the 小窝's
+// window and pictures, the other wall pieces
+function dzSolids(def, self) {
+  const out = [], L = LVS[G.lv], wall = def.cat === 'wall';
+  if (wall) {
+    for (const r of L.rooms) if (r.win) {
+      const F = L.floors[r.f], dx = dxOf(r), a0 = r.x0 + dx, b0 = r.x1 - dx, top = r.top + DC, [cxf, ww, whh] = r.win, cx = a0 + (b0 - a0) * cxf, wy = top + (F.back - top) * .22;
+      out.push({ x0: cx - ww / 2 - 1, x1: cx + ww / 2 + 1, y0: wy - 1, y1: wy + whh + 1 });
+    }
+    if (UI.house) for (const el of $$('.hm-clock, .hm-mwin, .hm-pwall, .hm-mpw', UI.house)) { const q = dzWorldRect(el); if (q) out.push(q); }
+  } else {
+    for (const o of G.obst || []) if (o.what !== 'deco') out.push({ x0: o.x0 + BODY_X, x1: o.x1 - BODY_X, y0: o.y0 + BODY_Y, y1: o.y1 - BODY_Y });
+    if (L.pond) { const [px, py, pw, ph] = L.pond; out.push({ x0: px, x1: px + pw, y0: py, y1: py + ph, pond: 1 }); }
+  }
+  for (const p of dzPieces()) if (p.id !== self && (p.def.cat === 'wall') === wall) { const q = dzRect(p.def, p.x, p.y); if (q && !q.flat) out.push(q); }
+  return out;
+}
+function dzHit(q, solids) { for (const o of solids) { if (q.flat && !o.pond) continue; if (q.x0 < o.x1 && q.x1 > o.x0 && q.y0 < o.y1 && q.y1 > o.y0) return true; } return false; }
+// where it may stand, nearest to (x, y), clear of everything: rings outwards from the wanted spot (with nowhere clear in
+// reach, it stands where it may and overlaps)
+function dzFree(def, x, y, self, solids) {
+  solids = solids || dzSolids(def, self);
+  const [cx, cy] = dzClamp(def, x, y);
+  if (!dzHit(dzRect(def, cx, cy), solids)) return [cx, cy];
+  for (let r = .6; r <= 30; r += .6) {
+    let best = null, bd = Infinity;
+    const n = Math.max(8, Math.round(r * 3));
+    for (let k = 0; k < n; k++) {
+      const a = k / n * Math.PI * 2, [qx, qy] = dzClamp(def, x + Math.cos(a) * r, y + Math.sin(a) * r / 1.6);
+      if (dzHit(dzRect(def, qx, qy), solids)) continue;
+      const d = Math.hypot(qx - x, (qy - y) * 1.6); if (d < bd) { bd = d; best = [qx, qy]; }
+    }
+    if (best) return best;
+  }
+  return [cx, cy];
+}
+// a piece put out from the tray: in the middle of what you are looking at, somewhere clear
+function dzSpot(def, cx, self) {
+  const F = floorsOf()[0], y = def.cat === 'garden' ? (cx < LVS[G.lv].garden ? G0 + 3 : 96.5) : def.cat === 'room' ? (F.back + F.front) / 2 : F.back - 3;
+  return dzFree(def, cx, y, self).map(v => Math.round(v * 10) / 10);
+}
+// while you drag, where it may go glows softly: the lawns, the floors or the walls it belongs on
+function dzZones(def) {
+  const L = LVS[G.lv], polys = dzRegions(def).map((R) => { const [a0, a1] = R.xr(R.y0, 0), [b0, b1] = R.xr(R.y1, 0); return `<polygon points="${a0.toFixed(2)},${R.y0.toFixed(2)} ${a1.toFixed(2)},${R.y0.toFixed(2)} ${b1.toFixed(2)},${R.y1.toFixed(2)} ${b0.toFixed(2)},${R.y1.toFixed(2)}"/>`; }).join('');
+  return `<svg class="hm-dz-zones" viewBox="0 0 ${L.world} 100" preserveAspectRatio="none" style="width:${L.world}%" aria-hidden="true">${polys}</svg>`;
+}
+// the width you can see the house in: the whole screen, but for the tray at the side of a phone on its side
+const viewW = () => (G.arr && G.viewW ? G.viewW : G.VW);
+function dzHtml(p) {
+  const { def, x, y } = p, fi = floorOfY(y), F = floorsOf()[fi] || floorsOf()[0], s = dzScale(def, y), sel = !!(G.arr && G.arr.sel === p.id);
+  // you walk round it — but never across the front of a floor, which is how you get from room to room
+  if (def.foot && !def.flat && !def.walk && def.cat !== 'wall' && y <= F.front + .01 && y < passY(fi) - .3 && G.obst) addObst(x, y, def.w * s * def.foot[0], def.foot[1], fi, 'deco');
+  const z = sel ? 9000 : def.cat === 'wall' ? 2 : def.flat ? 3 : Math.round(y * 10);
+  let tool = '';
+  if (sel) {   // its two buttons ride above it (below it when that would be under the buttons at the top)
+    const topPx = G.top + (y - def.w * s * def.ar * 4 / 3) / 100 * G.H, below = topPx < (G.hudB || 0) + 64;
+    tool = `<div class="hm-dz-tool${below ? ' hm-dz-below' : ''}"><button type="button" data-a="arr-flip">↔ 翻转</button><button type="button" data-a="arr-stow">${FEST_PIECES[p.id] ? '↶ 放回原处' : '↶ 收起'}</button></div>`;
+  }
+  return `<div class="hm-abs hm-thing hm-dz-item${def.glow ? ' hm-glows' : ''}${def.cls ? ' ' + def.cls : ''}${sel ? ' hm-dz-sel' : ''}" data-dz="${p.id}" style="left:${x}%;top:${y}%;width:${(def.w * s).toFixed(2)}%;z-index:${z}">${p.fl ? `<div class="hm-dz-fl">${def.svg}</div>` : def.svg}${tool}</div>`;
+}
+function renderDeco() {
+  if (!UI.props) return;
+  for (const el of $$('.hm-dz-item', UI.props)) el.remove();
+  G.obst = (G.obst || []).filter(o => o.what !== 'deco');
+  const D = G.arr && G.arr.drag;
+  UI.props.insertAdjacentHTML('beforeend', dzPieces().map(p => (D && D.moved && p.id === D.id ? { ...p, x: D.x, y: D.y } : p)).map(dzHtml).join(''));
+  G.dzSig = dzSig();
+  if (G.arr) arrTray();
+}
+
+/* ── 🎨 布置 mode: the walking buttons give way to a tray of your pieces; tap one in the house to pick it up, drag it,
+   ↔ 翻转 or ↶ 收起 it; 完成. The house shrinks to stand above the tray (onResize), so what you drag is never under it;
+   a drag on empty ground moves the view, and a piece dragged to the side of the screen moves the view with it. Each drop
+   is one save action, on both phones at once; while you drag, the partner's phone sees the piece move ('dz'). ── */
+const DZ_TABS = [['garden', '花园'], ['room', '屋里'], ['wall', '墙上']];
+function arrOpen(pick) {
+  if (!G.open || !UI.root) return;
+  closeSheet(); closeActs(); stopHold(); hideHint();
+  if (!G.arr) {
+    G.arr = { sel: null, tab: 'garden', camT: G.camX, drag: null, pan: null, edge: 0, sentAt: 0 };
+    UI.root.classList.add('hm-dz-on');
+    UI.root.insertAdjacentHTML('beforeend', `<div class="hm-dz-top"><span class="hm-dz-ic" aria-hidden="true">🎨</span><div class="hm-dz-tt"><b>布置我们的家</b><small>点一下选中 · 拖到想放的地方</small></div><button type="button" class="hm-dz-done" data-a="arr-done">完成</button></div><div class="hm-dz-tray" role="region" aria-label="你们的东西"></div>`);
+    UI.dzTop = UI.root.querySelector('.hm-dz-top'); UI.dzTray = UI.root.querySelector('.hm-dz-tray');
+  }
+  const d = pick && dzDef(pick); if (d) G.arr.tab = d.cat;
+  renderDeco(); onResize();
+  if (d) arrPick(pick);
+}
+function arrClose() {
+  if (!G.arr) return;
+  G.arr = null;
+  UI.root.classList.remove('hm-dz-on');
+  for (const el of [UI.dzTop, UI.dzTray]) if (el && el.parentNode) el.parentNode.removeChild(el);
+  UI.dzTop = UI.dzTray = null;
+  G.camT = null;   // the view goes back to following you
+  renderDeco(); onResize();
+}
+function arrTray() {
+  if (!G.arr || !UI.dzTray) return;
+  const own = dzOwned().map(dzDef).filter(Boolean), deco = G.view.deco || {}, tab = G.arr.tab;
+  const row = UI.dzTray.querySelector('.hm-dz-cards'), left = row ? row.scrollLeft : 0;
+  const tabs = DZ_TABS.map(([k, n]) => { const c = own.filter(d => d.cat === k).length; return `<button type="button" class="hm-dz-tab${k === tab ? ' on' : ''}" data-dz-tab="${k}" role="tab" aria-selected="${k === tab}">${n}${c ? ` ${c}` : ''}</button>`; }).join('');
+  const cards = own.filter(d => d.cat === tab).map(d => {
+    const out = dzOut(d), at = !!deco[d.id] || (!!FEST_PIECES[d.id] && out), sel = G.arr.sel === d.id;
+    const st = !out ? `${FESTS[d.fest].n}那几天出来` : sel ? '选中了 · 拖它走' : at ? '摆着 · 点一下选中' : '收起了 · 点一下摆出来';
+    return `<button type="button" class="hm-dz-card${sel ? ' on' : ''}${at ? ' out' : ''}" data-dz-card="${d.id}"${out ? '' : ' disabled'}><span class="hm-dz-art">${d.svg}</span><b>${esc(d.n)}</b><small>${st}</small></button>`;
+  }).join('');
+  UI.dzTray.innerHTML = `<div class="hm-dz-tabs" role="tablist">${tabs}</div><div class="hm-dz-cards">${cards}<button type="button" class="hm-dz-card hm-dz-shop" data-a="arr-shop"><span class="hm-dz-art" aria-hidden="true">🛍️</span><b>去小店</b><small>${cards ? '再添一些' : '这里还没有东西'}</small></button></div>`;
+  const nr = UI.dzTray.querySelector('.hm-dz-cards'); if (nr) nr.scrollLeft = left;
+}
+// a tray card or 去摆: select a piece where it stands (and bring it into view), or put one out where you are looking
+function arrPick(id) {
+  const def = dzDef(id); if (!def || !G.arr) return;
+  if (!dzOut(def)) return say(`${def.n}只在${FESTS[def.fest].n}那几天出来`);
+  const p = dzPieces().find(q => q.id === id);
+  G.arr.sel = id;
+  if (p) { arrFocus(p.x); renderDeco(); return; }
+  const vis = viewW() / (G.W / 100), [x, y] = dzSpot(def, G.arr.camT + vis / 2, id);
+  act({ t: 'place', k: id, x, y, fl: 0 });
+  say(`${def.n}摆出来了 · 拖到想放的地方`);
+}
+function arrFocus(x) { const vis = viewW() / (G.W / 100), max = LVS[G.lv].world - vis; if (max > 0) G.arr.camT = clamp(x - vis / 2, 0, max); }
+function arrFlip() { const p = G.arr && dzPieces().find(q => q.id === G.arr.sel); if (p) act({ t: 'place', k: p.id, x: p.x, y: p.y, fl: p.fl ? 0 : 1 }); }
+function arrStow() {
+  const id = G.arr && G.arr.sel, def = dzDef(id); if (!def) return;
+  G.arr.sel = null;
+  if ((G.view.deco || {})[id]) act({ t: 'stow', k: id }); else renderDeco();
+  say(FEST_PIECES[id] ? `${def.n}放回原来的地方了` : `${def.n}收起来了 · 在下面这一排`);
+}
+function arrDown(e) {
+  const A = G.arr; if (!A || e.button > 0 || e.target.closest('.hm-dz-tool')) return;
+  const el = e.target.closest('.hm-dz-item'), [wx, wy] = sceneXY(e);
+  if (el) {
+    const id = el.dataset.dz, p = dzPieces().find(q => q.id === id); if (!p) return;
+    e.preventDefault();
+    if (A.sel !== id) { A.sel = id; renderDeco(); }
+    A.drag = { id, pid: e.pointerId, ox: p.x - wx, oy: p.y - wy, x: p.x, y: p.y, fl: p.fl, sx: e.clientX, sy: e.clientY, cx: e.clientX, cy: e.clientY, moved: false, solids: dzSolids(p.def, id) };
+  } else A.pan = { pid: e.pointerId, sx: e.clientX, cam0: A.camT, moved: false };
+  try { UI.scene.setPointerCapture(e.pointerId); } catch (err) {}
+}
+function arrMove(e) {
+  const A = G.arr; if (!A) return;
+  if (A.drag && e.pointerId === A.drag.pid) {
+    const D = A.drag; D.cx = e.clientX; D.cy = e.clientY;
+    if (!D.moved && Math.hypot(e.clientX - D.sx, e.clientY - D.sy) < 5) return;
+    if (!D.moved) { D.moved = true; const el = UI.props.querySelector(`.hm-dz-item[data-dz="${D.id}"]`); if (el) el.classList.add('hm-dz-drag'); UI.props.insertAdjacentHTML('afterbegin', dzZones(dzDef(D.id))); try { navigator.vibrate && navigator.vibrate(8); } catch (err) {} }
+    A.edge = e.clientX < 44 ? -1 : e.clientX > viewW() - 44 ? 1 : 0;
+    arrDragTo();
+  } else if (A.pan && e.pointerId === A.pan.pid) {
+    const dx = e.clientX - A.pan.sx; if (Math.abs(dx) > 5) A.pan.moved = true;
+    if (A.pan.moved) { const vis = viewW() / (G.W / 100), max = Math.max(0, LVS[G.lv].world - vis); A.camT = clamp(A.pan.cam0 - dx / (G.W / 100), 0, max); }
+  }
+}
+// the piece under the finger, kept where it may stand; the partner's phone is told every 120 ms
+function arrDragTo() {
+  const A = G.arr, D = A && A.drag, def = D && dzDef(D.id); if (!def) return;
+  const [wx, wy] = sceneXY({ clientX: D.cx, clientY: D.cy }), [x, y] = dzFree(def, wx + D.ox, wy + D.oy, D.id, D.solids);
+  D.x = x; D.y = y;
+  const el = UI.props.querySelector(`.hm-dz-item[data-dz="${D.id}"]`);
+  if (el) { el.style.left = x.toFixed(2) + '%'; el.style.top = y.toFixed(2) + '%'; el.style.width = (def.w * dzScale(def, y)).toFixed(2) + '%'; }
+  const now = performance.now(); if (now - A.sentAt > 120) { A.sentAt = now; send('dz', { k: D.id, x: r1(x), y: r1(y) }); }
+}
+function arrUp(e) {
+  const A = G.arr; if (!A) return;
+  if (A.drag && e.pointerId === A.drag.pid) {
+    const D = A.drag; A.drag = null; A.edge = 0;
+    for (const z of $$('.hm-dz-zones', UI.props)) z.remove();
+    if (D.moved) act({ t: 'place', k: D.id, x: r1(D.x), y: r1(D.y), fl: D.fl ? 1 : 0 });
+  } else if (A.pan && e.pointerId === A.pan.pid) {
+    const moved = A.pan.moved; A.pan = null;
+    if (!moved && A.sel) { A.sel = null; renderDeco(); }   // a tap on nothing lets go of the selection
+  }
+}
+// the keyboard while arranging: ← → ↑ ↓ move the piece you picked, F turns it round, Delete puts it away, Esc is 完成
+function arrKey(e) {
+  const k = keyName(e), p = G.arr.sel && dzPieces().find(q => q.id === G.arr.sel);
+  if (KEY_V[k] && !/^[wasd]$/.test(k)) {
+    e.preventDefault(); if (!p) { say('先点一样东西选中它'); return true; }
+    const [dx, dy] = KEY_V[k], [x, y] = dzFree(p.def, p.x + dx * 1.5, p.y + dy * (p.def.cat === 'wall' ? 1.5 : 1), p.id);
+    act({ t: 'place', k: p.id, x: r1(x), y: r1(y), fl: p.fl ? 1 : 0 }); arrFocus(x); return true;
+  }
+  if (k === 'f' && !e.repeat) { e.preventDefault(); arrFlip(); return true; }
+  if ((k === 'Delete' || k === 'Backspace') && !e.repeat) { e.preventDefault(); arrStow(); return true; }
+  if (KEY_MENU[k]) { e.preventDefault(); return true; }   // the menus wait until 完成
+  return KEY_V[k] ? (e.preventDefault(), true) : false;   // W A S D don't walk while arranging
+}
+// the save's places as any phone wrote them: well-formed [x, y, flip] for ids that look like pieces, at most 160 (a
+// piece this phone doesn't know yet — from a newer app — is kept, so an older phone saving doesn't wipe it)
+function dzNorm(o) {
+  const out = {};
+  if (!o || typeof o !== 'object' || Array.isArray(o)) return out;
+  let n = 0;
+  for (const [k, v] of Object.entries(o)) {
+    if (n >= 160) break;
+    if (!/^hm_[a-z0-9_~]{1,36}$/.test(k) || !Array.isArray(v) || v.length < 2) continue;
+    const x = +v[0], y = +v[1];
+    if (!isFinite(x) || !isFinite(y) || x < -5 || x > 160 || y < 0 || y > 100) continue;
+    out[k] = [x, y, v[2] ? 1 : 0]; n++;
+  }
+  return out;
+}
+// the partner placed, moved or put away a piece: on this phone at once (their phone saves it)
+function dzHeardOp(o) {
+  if (!o || o.who !== CHAR[peerK()] || !dzDef(o.k)) return;
+  const op = { t: o.t, k: o.k, x: +o.x, y: +o.y, fl: o.fl ? 1 : 0, who: o.who, id: String(o.id || '').slice(0, 24), date: G.today };
+  if (op.t === 'place' && !(okX(op.x) && okY(op.y))) return;
+  if (!apply(G.view, op)) return;
+  G.remote.push({ op, at: Date.now() });
+  recompute();
+  const now = Date.now(); if (now - (G.dzSaidAt || 0) > 6000) { G.dzSaidAt = now; say(`🎨 ${nameOf(peerK())} 在布置家里`); }
+}
+// …and while they drag one, it moves here too (only their drop is saved)
+function dzHeardDrag(m) {
+  const def = dzDef(m.k);
+  if (!def || !okX(m.x) || !okY(m.y) || !UI.props || (G.arr && G.arr.drag && G.arr.drag.id === m.k)) return;
+  const el = UI.props.querySelector(`.hm-dz-item[data-dz="${m.k}"]`); if (!el) return;
+  const [x, y] = dzClamp(def, m.x, m.y);
+  el.style.left = x + '%'; el.style.top = y + '%'; el.style.width = (def.w * dzScale(def, y)).toFixed(2) + '%';
+  if (!el.classList.contains('hm-dz-sel')) el.style.zIndex = def.cat === 'wall' ? 2 : def.flat ? 3 : Math.round(y * 10);
+}
+// 🎁 小店: everything for 布置, by where it goes, always on sale; the festival things in their own tab
+const SHOP_TABS = [['garden', '花园'], ['room', '屋里'], ['wall', '墙上'], ['fest', '节日']];
+function shopHtml() {
+  // during a festival the shop opens on its 节日 tab: those pieces are only on sale for a few days
+  const tab = SHOP_TABS.some(t => t[0] === G.shopTab) ? G.shopTab : Object.keys(FESTS).some(f => festWin(f, G.today).on) ? 'fest' : 'garden';
+  let c = 0; try { c = API.coins(); } catch (e) {}
+  const count = (k) => DECO_ORDER.filter(x => DECO[x].cat === k).length;
+  const tabs = `<div class="hm-dz-tabs hm-dz-stabs" role="tablist">${SHOP_TABS.map(([k, n]) => `<button type="button" class="hm-dz-tab${k === tab ? ' on' : ''}" data-shop-tab="${k}" role="tab" aria-selected="${k === tab}">${n}${k === 'fest' ? '' : ` ${count(k)}`}</button>`).join('')}</div>`;
+  if (tab === 'fest') return tabs + festShopHtml();
+  const cards = DECO_ORDER.filter(k => DECO[k].cat === tab).map(k => {
+    const it = DECO[k], have = dzCopies(k), next = dzNext(k), poor = c < it.price;
+    const buyB = next ? `<button type="button" class="hm-buy" data-buy="${next}"${poor ? ' disabled' : ''}>${poor ? `还差 🪙 ${it.price - c}` : `${have ? '再买一个' : '买'} 🪙 ${it.price}`}</button>` : '';
+    const goB = have ? `<button type="button" class="hm-dz-go" data-dz-go="${dzGoId(k)}">去摆</button>` : '';
+    const tags = [it.glow ? '<span class="hm-tagx keep">晚上会亮</span>' : '', it.flat ? '<span class="hm-tagx keep">可以踩上去</span>' : '', k === 'rosearch' ? '<span class="hm-tagx keep">可以走过去</span>' : '',
+      it.max > 1 ? `<span class="hm-tagx">${have ? `有 ${have} 个 · 最多 ${it.max}` : `最多 ${it.max} 个`}</span>` : have ? '<span class="hm-tagx">已经是你们的 ✓</span>' : ''].join('');
+    return `<div class="hm-item hm-dz-it"><span class="hm-dz-art" aria-hidden="true"><svg viewBox="0 0 100 100">${it.art}</svg></span><b>${it.n}</b><span class="hm-tip">${it.tip}</span>${tags ? `<div class="hm-tags">${tags}</div>` : ''}<div class="hm-dz-btns">${buyB}${goB}</div></div>`;
+  }).join('');
+  const where = tab === 'wall' ? '挂在每个房间的墙上' : tab === 'room' ? '摆在每个房间的地上，阳台也行' : '摆在花园、门前的草地上，阳台也行';
+  return `${tabs}<p class="hm-how">买来的东西在「🎨 布置」里${where}，以后想挪就挪。一直都有得买，不用等节日。🪙 你们有 ${c} 小窝币。</p><div class="hm-items">${cards}</div>`;
+}
+
 /* ── the three houses. x is in % of the scene's WIDTH and may run past 100 (a bigger house is a wider world and the
    view follows you); y is in % of the scene's height. A room is a box seen from the front with its front wall taken
    away: `top` is the front edge of its ceiling, and it stands on its storey's floor `f`. Furniture is [kind, x, y of its
@@ -171,13 +772,13 @@ const LVS = {
 
 /* ── the shared save ──────────────────────────────────────────────────────────────────────────── */
 // { v, pots: [null | { id, seed, at, w: { date: bits } }], picked, album: { seed: n }, log: [[date, who, seed]], pos: { char1: {x, f, at} } }
-const blank = () => ({ v: 1, pots: [], picked: 0, album: {}, log: [], pos: {} });
+const blank = () => ({ v: 1, pots: [], picked: 0, album: {}, log: [], pos: {}, deco: {} });
 const clone = (d) => JSON.parse(JSON.stringify(d));
 function norm(d) {
   const b = blank();
   if (!d || typeof d !== 'object') return b;
   return { ...b, ...d, pots: Array.isArray(d.pots) ? d.pots.slice(0, 6) : [], album: d.album && typeof d.album === 'object' ? d.album : {},
-    log: Array.isArray(d.log) ? d.log : [], pos: d.pos && typeof d.pos === 'object' ? d.pos : {}, picked: Number.isInteger(d.picked) && d.picked >= 0 ? d.picked : 0 };
+    log: Array.isArray(d.log) ? d.log : [], pos: d.pos && typeof d.pos === 'object' ? d.pos : {}, picked: Number.isInteger(d.picked) && d.picked >= 0 ? d.picked : 0, deco: dzNorm(d.deco) };
 }
 // How far a planting has got, from its waterings alone — derived, so two phones can never disagree.
 // One of you watering = one step, both of you the same day = two. A growing plant left WILT days droops;
@@ -227,6 +828,17 @@ function apply(data, op) {
     d.pos[op.who] = { x: Math.round(op.x * 10) / 10, ...(typeof op.y === 'number' && isFinite(op.y) ? { y: Math.round(op.y * 10) / 10 } : {}), f: op.f ? 1 : 0, at: op.at };
     return d;
   }
+  // 🎨 布置: put a piece somewhere (or move it, or turn it round), or put it away
+  if (op.t === 'place') {
+    if (!dzDef(op.k) || !(typeof op.x === 'number' && isFinite(op.x) && op.x >= -5 && op.x <= 160) || !(typeof op.y === 'number' && isFinite(op.y) && op.y >= 0 && op.y <= 100)) return null;
+    d.deco = { ...d.deco, [op.k]: [Math.round(op.x * 10) / 10, Math.round(op.y * 10) / 10, op.fl ? 1 : 0] };
+    return d;
+  }
+  if (op.t === 'stow') {
+    if (!d.deco[op.k]) return null;
+    const n = { ...d.deco }; delete n[op.k]; d.deco = n;
+    return d;
+  }
   return null;
 }
 const fold = (data, ops) => ops.reduce((acc, op) => apply(acc, op) || acc, norm(data));
@@ -237,6 +849,8 @@ function landed(data, op) {
   if (op.t === 'plant') return !!p && p.id === op.id;
   if (op.t === 'water') return !!p && p.id === op.id && !!((p.w || {})[op.date] & BIT[op.who]);
   if (op.t === 'pick') return d.log.some(e => e[3] === op.id && e[1] === op.who);
+  if (op.t === 'place') { const v = d.deco[op.k]; return !!v && v[0] === Math.round(op.x * 10) / 10 && v[1] === Math.round(op.y * 10) / 10 && v[2] === (op.fl ? 1 : 0); }
+  if (op.t === 'stow') return !d.deco[op.k];
   return false;
 }
 // who got there first, from the save
@@ -821,16 +1435,7 @@ function festDecor(L) {
   if (owns('hm_lights') && showFest('xmas')) { const n = Math.round((rx1 - rx0) / 4.6); for (let k = 0; k <= n; k++) { const x = rx0 + 3 + k * (rx1 - rx0 - 6) / n; h += box('hm-bulb', x, rb + .6, 1.3, 0, '', `height:auto;background:${['#FF6F9F', '#FFD75E', '#7FC4FF', '#7FD8A8'][k % 4]};animation-delay:${-(k * .37).toFixed(2)}s`); } }
   if (owns('hm_couplet') && showFest('cny')) { h += box('hm-couplet', d.x - 4.4, d.y0 + .4, 1.9, (d.y1 - d.y0) * .72, '春满人间'); h += box('hm-couplet', d.x + 1.6, d.y0 + .4, 1.9, (d.y1 - d.y0) * .72, '福到我家'); }
   if (owns('hm_arch') && showFest('vday')) for (let k = 0; k <= 6; k++) { const a = Math.PI * k / 6; h += `<span class="hm-abs hm-ah" style="left:${(d.x + Math.cos(a) * 3.4).toFixed(2)}%;top:${(d.y0 - Math.sin(a) * 4.2 + .8).toFixed(2)}%">💗</span>`; }
-  // the garden's own pieces stand in a row on the lawn in front of where you walk
-  const front = [];
-  if (owns('hm_lamp')) front.push([POSTLAMP, 2.8, 'hm-glows']);
-  if (owns('hm_snowman') && showFest('xmas')) front.push([SNOWMAN, 5.6, '']);
-  if (owns('hm_lion') && showFest('cny')) front.push([LION, 5.6, '']);
-  if (owns('hm_mailbox') && showFest('vday')) front.push([MAIL, 3.4, '']);
-  if (owns('hm_rabbit') && showFest('midautumn')) front.push([RABBIT, 5.4, 'hm-glows'], [RABBIT, 4.6, 'hm-glows']);
-  if (owns('hm_pumpkin') && showFest('halloween')) front.push([PUMPKIN, 5, 'hm-glows hm-pumpkin'], [PUMPKIN, 4.2, 'hm-glows hm-pumpkin']);
-  let fx0 = 4;
-  for (const [svg, w, cls] of front) { p += propSvg(svg, fx0 + w / 2, 98.6, w, cls); fx0 += w + 2.2; }
+  // the garden's own pieces (路灯, 雪人, 兔子灯…) are 🎨 布置's now: renderDeco puts them where you put them, or in their old row
   return { h, p };
 }
 function renderHouse(opening) {
@@ -870,6 +1475,7 @@ function renderProps(L, room, fd) {
   p += fd.p;
   L.pots.forEach(([x, y], i) => { p += potHtml(i); addObst(x, y, 1.5, 1, floorOfY(y), 'pot'); });
   UI.props.innerHTML = p;
+  renderDeco();
   G.lastPots = potsSig();
   sizeMini();
   controls();
@@ -880,12 +1486,131 @@ function clockTick() {
   const now = new Date(), m = now.getMinutes(), hr = now.getHours() % 12 + m / 60;
   for (const c of UI.house.querySelectorAll('.hm-clock')) { c.children[0].style.transform = `rotate(${(hr * 30).toFixed(1)}deg)`; c.children[1].style.transform = `rotate(${m * 6}deg)`; }
 }
+/* ── the night sky (2026-11-30: 「can add some animation on the star and add 流星」) ──
+   Thirty stars that twinkle (three sizes; the four brightest are four-pointed and turn a little as they flare), a faint
+   Milky Way, the moon in its real phase (the app's own moonSvg, §7.15), and 流星. When a 流星 falls is worked out from the
+   clock and the couple — 15-second slots, each seeded by the couple and the slot — so both phones show the same one at
+   the same moment and nothing is sent. On a real meteor shower's peak nights they come several to a slot. While one is
+   in the sky, a tap on the open sky makes a wish: your partner's phone sees it, and a wish on the same 流星 together
+   ends in hearts. Nothing here runs by day, behind a hidden page, or under reduced motion. */
+const skyHash = (s) => { let h = 2166136261; for (let i = 0; i < s.length; i++) { h ^= s.charCodeAt(i); h = Math.imul(h, 16777619); } return h >>> 0; };
+const skyRng = (s) => { let a = skyHash(String(s)); return () => { a = (a + 0x6D2B79F5) | 0; let t = Math.imul(a ^ (a >>> 15), 1 | a); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; }; };
+// x, y in % of the sky; s 1 small, 2 medium, 3 bright (four-pointed); tw/td the twinkle's length and phase
+const STARS = (() => {
+  const r = skyRng('hm-stars'), out = [];
+  while (out.length < 30) {
+    const x = +(2 + r() * 96).toFixed(1), y = +(3 + r() * 56).toFixed(1);
+    if (x > 76 && y < 30) continue;   // the moon's corner
+    const n = out.length, s = n < 4 ? 3 : n < 12 ? 2 : 1;
+    out.push({ x, y, s, c: ['#FFFFFF', '#FFF3D2', '#E4ECFF'][Math.floor(r() * 3)], tw: +(2.6 + r() * 3.4).toFixed(2), td: -+(r() * 6).toFixed(2) });
+  }
+  return out;
+})();
+const SPK = '<svg viewBox="0 0 10 10" aria-hidden="true"><path d="M5 0Q5.7 4.3 10 5Q5.7 5.7 5 10Q4.3 5.7 0 5Q4.3 4.3 5 0Z"/></svg>';
+function starsHtml() {
+  let h = '<i class="hm-milky"></i>';
+  for (const st of STARS) {
+    const pos = `left:${st.x}%;top:${st.y}%;--hm-tw:${st.tw}s;--hm-td:${st.td}s`;
+    h += st.s === 3 ? `<i class="hm-star hm-spk" style="${pos}">${SPK}</i>` : `<i class="hm-star${st.s === 2 ? ' hm-st2' : ''}" style="${pos};background:${st.c}"></i>`;
+  }
+  return h;
+}
+// the moon as it really is tonight; 中秋 keeps its big golden one (it is full then anyway)
+function moonHtml() {
+  if (!G.night || (G.fests && G.fests.has('midautumn')) || !API || typeof API.moon !== 'function') return '';
+  try { const m = API.moon(); return m && m.svg ? m.svg : ''; } catch (e) { return ''; }
+}
+// the real meteor showers, by the evening their peak night begins (the evening before and after count too)
+const SHOWERS = [['01-03', '象限仪座'], ['04-22', '天琴座'], ['05-05', '宝瓶座η'], ['08-12', '英仙座'], ['10-21', '猎户座'], ['11-17', '狮子座'], ['12-13', '双子座']];
+function showerOf(ymd) {
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(ymd || '')) return '';
+  const [y, mo, d] = ymd.split('-').map(Number), t = Date.UTC(y, mo - 1, d);
+  for (const [md, n] of SHOWERS) for (const yy of [y - 1, y, y + 1]) {
+    const [pm, pd] = md.split('-').map(Number);
+    if (Math.abs(t - Date.UTC(yy, pm - 1, pd)) <= 86400000) return n;
+  }
+  return '';
+}
+// the night a moment belongs to: before 06:00 it is still the night that began the evening before
+function nightOf(ymd) {
+  const h = new Date().getHours();
+  if (h >= 6 || !/^\d{4}-\d{2}-\d{2}$/.test(ymd || '')) return ymd;
+  const [y, m, d] = ymd.split('-').map(Number), p = new Date(y, m - 1, d - 1);
+  return `${p.getFullYear()}-${String(p.getMonth() + 1).padStart(2, '0')}-${String(p.getDate()).padStart(2, '0')}`;
+}
+const MSLOT = 15000;
+// the 流星 of one slot: the same list on both phones (fractions of the sky, so a phone and a laptop agree on where)
+function meteorsIn(slot, shower) {
+  const r = skyRng(`${(API && API.matchId) || 'demo'}:${slot}`), n = shower ? 2 + Math.floor(r() * 3) : (r() < .6 ? 1 : 0), out = [];
+  for (let k = 0; k < n; k++) {
+    const right = r() < .5;
+    out.push({ id: slot * 8 + k, t: slot * MSLOT + Math.floor(r() * (MSLOT - 1200)), x: right ? .04 + r() * .5 : .46 + r() * .5, y: .04 + r() * .3,
+      a: right ? 16 + r() * 22 : 142 + r() * 22, len: .7 + r() * .6, dist: .26 + r() * .22, dur: Math.round(650 + r() * 650) });
+  }
+  return out.sort((p, q) => p.t - q.t);
+}
+// the next one still to come: after now, and after the last one flown (a phone whose clock stands still must not fly it twice)
+function nextMeteor(now = Date.now()) {
+  const after = Math.max(now, G.metLastT || 0);
+  let s = Math.floor(after / MSLOT);
+  for (let i = 0; i < 16; i++, s++) { const m = meteorsIn(s, G.shower).find((q) => q.t > after); if (m) return m; }
+  return null;
+}
+function meteorArm() {
+  clearTimeout(G.metT); G.metT = 0;
+  if (!G.open || !G.night || REDUCE || document.hidden) return;
+  if (G.metLastT && Date.now() < G.metLastT - 60000) G.metLastT = 0;   // the clock went back (a phone set by hand)
+  const m = nextMeteor(), wait = m ? m.t - Date.now() : Infinity;
+  G.metT = wait <= 60000 ? setTimeout(() => { G.metT = 0; meteorFly(m); meteorArm(); }, Math.max(0, wait)) : setTimeout(meteorArm, 60000);
+}
+function meteorFly(m) {
+  if (!UI.sky || !G.open || !G.night || REDUCE || document.hidden || !m) return;
+  const W = G.VW || innerWidth, H = G.skyH || innerHeight * .4, len = Math.round(Math.min(W, 900) * .16 * m.len) + 30;
+  // a short sky (a phone on its side) shortens the fall, so it ends in the sky and not behind the house
+  const x = m.x * W, y = m.y * H, a = m.a * Math.PI / 180, d = Math.min(Math.min(W, 900) * m.dist, Math.max(40, (H * .94 - y) / Math.max(.05, Math.sin(a)))), dx = Math.cos(a) * d, dy = Math.sin(a) * d;
+  const el = document.createElement('i'); el.className = 'hm-meteor'; el.innerHTML = `<b style="width:${len}px"></b>`;
+  UI.sky.appendChild(el);
+  const at = (f, sc) => `translate(${(x + dx * f).toFixed(1)}px,${(y + dy * f).toFixed(1)}px) rotate(${m.a.toFixed(1)}deg) scaleX(${sc})`;
+  // the wish window runs on the page's own clock: the wall clock is only for agreeing with the other phone
+  G.metLastT = Math.max(G.metLastT || 0, m.t || 0);
+  G.metLive = { id: m.id, until: performance.now() + m.dur + 1800, wished: {} };
+  try {
+    const an = el.animate([{ transform: at(0, .15), opacity: 0 }, { transform: at(.16, 1), opacity: 1, offset: .16 }, { transform: at(.74, 1), opacity: .95, offset: .74 }, { transform: at(1, .5), opacity: 0 }], { duration: m.dur, easing: 'linear' });
+    an.onfinish = () => el.remove();
+  } catch (e) { el.remove(); }
+  setTimeout(() => el.remove(), m.dur + 200);
+}
+// the open sky at a point (scene units): above the roof over the house, well above the fence beside it
+function inAir(x, y) {
+  const L = LVS[G.lv], [rx0, rx1, ra, rb] = L.roof, mid = (rx0 + rx1) / 2, half = (rx1 - rx0) / 2;
+  if (x >= rx0 && x <= rx1) return y < ra + (rb - ra) * Math.abs(x - mid) / half - 1;
+  return y < L.floors[0].back - 12;
+}
+const metLive = () => G.metLive && performance.now() < G.metLive.until ? G.metLive : null;
+// by 'me' (a tap on the sky) or 'peer' (heard on the wire, for the same 流星 or one a moment off on their clock)
+function wish(by, id) {
+  const k = by === 'peer' ? peerK() : meK(), a = P[k], live = metLive();
+  if (!a) return false;
+  if (by !== 'peer' && !live) return false;
+  const same = live && (by !== 'peer' || id === live.id);
+  if (same) { if (live.wished[k]) return false; live.wished[k] = 1; }
+  bubble(a, '🌠 许了个愿');
+  fx(a.x, a.y - 19, '✨');
+  if (by === 'peer') say(`🌠 ${nameOf(k)} 对着流星许了个愿`);
+  else send('wish', { id: live.id });
+  if (same && live.wished.cs && live.wished.yy) later(() => {
+    const p = P.cs, q = P.yy;
+    if (p.fi === q.fi && Math.abs(p.x - q.x) < 30) hearts((p.x + q.x) / 2, Math.min(p.y, q.y) - 18, 5);
+    say('💞 你们对着同一颗流星许了愿');
+  }, 500);
+  return true;
+}
 // The sky fills the whole screen: sun or moon, clouds, stars, and what a festival puts in the air.
 function renderSky() {
   if (!UI.sky) return;
   const on = (id) => G.fests.has(id);
-  let h = '<div class="hm-sun"></div>';
-  for (const [x, y] of [[8, 14], [22, 24], [36, 10], [55, 18], [70, 8], [14, 36], [48, 30], [88, 26], [80, 42], [30, 48]]) h += `<i class="hm-star" style="left:${x}%;top:${y}%"></i>`;
+  const moon = moonHtml();
+  let h = `<div class="hm-sun${moon ? ' hm-moon' : ''}">${moon}</div>` + starsHtml();
   h += '<i class="hm-cloud" style="left:6%;top:20%;width:24%"></i><i class="hm-cloud" style="left:58%;top:10%;width:18%"></i><i class="hm-cloud" style="left:72%;top:44%;width:20%"></i>';
   // birds now and then across the day sky (never at night, never with reduced motion)
   if (!REDUCE && !G.night) h += '<i class="hm-bird" style="top:22%;animation-delay:-3s"></i><i class="hm-bird" style="top:27%;animation-delay:-4.2s"></i><i class="hm-bird hm-bird2" style="top:16%;animation-delay:-14s"></i>';
@@ -1028,6 +1753,7 @@ function recompute() {
   for (const op of G.pending) v = apply(v, op) || v;
   G.view = v;
   renderPots();
+  if (dzSig() !== G.dzSig) renderDeco();
   if (v.picked !== before) renderPanel();
 }
 // Save everything not yet saved, on top of the newest save. A refused write (the partner saved first)
@@ -1157,7 +1883,7 @@ function nearPot(x, y) {
 }
 const sceneXY = (e) => { const r = UI.scene.getBoundingClientRect(); return [(e.clientX - r.left) / (G.W / 100) + G.camX, (e.clientY - r.top - G.top) / G.H * 100]; };
 function onScenePointer(e) {
-  if (e.button > 0 || !G.open) return;
+  if (e.button > 0 || !G.open || G.arr) return;
   if (UI.acts && !UI.acts.hidden) { closeActs(); return; }
   if (e.target.closest('.hm-hint')) return;
   const potEl = e.target.closest('.hm-pot');
@@ -1168,6 +1894,7 @@ function onScenePointer(e) {
   // walk to the partner — to where they are going, if they are still on their way
   if (edge) { e.preventDefault(); const b = P[peerK()], t = b.path.length ? b.path[b.path.length - 1] : b; walkMe(t.x + (t.x > P[meK()].x ? -6 : 6), t.y, t.fi >= 0 ? t.fi : 0); return; }
   // the floor under the tap, at the depth of the tap (a tap on a wall or in the air: the back of that floor)
+  if (metLive() && inAir(tx, ty)) { e.preventDefault(); wish('me'); return; }
   const fi = floorOfY(ty), [b0, f0] = band(fi), y = clamp(ty, b0, f0);
   walkMe(tx, y, fi); const [mx, my] = clampPos(tx, y, fi); mark(mx, my);
 }
@@ -1303,7 +2030,9 @@ function onLive(m) {
       } break;
     case 'hand': if (!m.on) letGo(false); break;
     case 'wave': fx(b.x, b.y - 17, '👋'); handWave(b); say(`👋 ${nameOf(peerK())} 在跟你招手`); break;
-    case 'op': if (m.op && typeof m.op === 'object' && ['plant', 'water', 'pick'].includes(m.op.t) && m.op.who === CHAR[peerK()] && Number.isInteger(m.op.pot) && m.op.pot >= 0 && m.op.pot < 6) {
+    case 'wish': if (Number.isInteger(m.id) && m.id >= 0) wish('peer', m.id); break;
+    case 'op': if (m.op && typeof m.op === 'object' && (m.op.t === 'place' || m.op.t === 'stow')) { dzHeardOp(m.op); break; }
+      if (m.op && typeof m.op === 'object' && ['plant', 'water', 'pick'].includes(m.op.t) && m.op.who === CHAR[peerK()] && Number.isInteger(m.op.pot) && m.op.pot >= 0 && m.op.pot < 6) {
         const op = { t: m.op.t, pot: m.op.pot, id: String(m.op.id || '').slice(0, 24), seed: m.op.seed, who: m.op.who, date: /^\d{4}-\d{2}-\d{2}$/.test(m.op.date || '') ? m.op.date : G.today };
         if (apply(G.view, op)) {
           G.remote.push({ op, at: Date.now() });
@@ -1315,6 +2044,7 @@ function onLive(m) {
         }
       } break;
     case 'saved': if (Number.isInteger(m.rev) && m.rev > G.srv.rev) loadSave(true); break;
+    case 'dz': dzHeardDrag(m); break;
     case 'lv': case 'own': refreshOwned(); break;
     case 'bye': case 'away':
       G.partner.on = false; G.partner.away = true; b.hv = null; b.el.classList.add('hm-off'); letGo(false);
@@ -1470,9 +2200,11 @@ function frame(t) {
 }
 // a bigger house is wider than the screen: the view keeps you in its middle part
 function camera(dt) {
-  const L = LVS[G.lv], vis = G.VW / (G.W / 100), max = L.world - vis, a = P[meK()];
+  const L = LVS[G.lv], vis = viewW() / (G.W / 100), max = L.world - vis, a = P[meK()];
+  if (G.arr && G.arr.drag && G.arr.edge && max > 0) { G.arr.camT = clamp(G.arr.camT + G.arr.edge * 28 * dt, 0, max); arrDragTo(); }
   let t;
-  if (max <= 0) t = max / 2;                     // the whole house fits: keep it in the middle
+  if (G.arr) t = max <= 0 ? max / 2 : clamp(G.arr.camT, 0, max);   // arranging: the view is yours to move
+  else if (max <= 0) t = max / 2;                     // the whole house fits: keep it in the middle
   else {
     t = G.camT == null ? a.x - vis * .45 : G.camT;
     if (a.x - t > vis * .66) t = a.x - vis * .66; else if (a.x - t < vis * .34) t = a.x - vis * .34;
@@ -1533,7 +2265,7 @@ function setLevel(lv, celebrate) {
 }
 function renderCoins() { if (UI.coins) { let c = 0; try { c = API.coins(); } catch (e) {} UI.coins.textContent = `🪙 ${c}`; } }
 async function buy(id) {
-  const it = HOUSE[id];
+  const dz = !HOUSE[id] && dzDef(id), it = HOUSE[id] || (dz && dz.key ? { n: DECO[dz.key].n, e: DECO[dz.key].e, price: DECO[dz.key].price, dz: dz.key } : null);
   if (!it || owns(id)) return;
   if (it.needs && !owns(it.needs)) return say(`先${HOUSE[it.needs].n}`);
   if (it.fest && !festWin(it.fest, G.today).on) return say(`${FESTS[it.fest].n}的时候才卖`);
@@ -1548,6 +2280,7 @@ async function buy(id) {
   renderCoins();
   // a new house is something to look at: the sheet gets out of the way (the shop stays open for more)
   if (it.lv) { closeSheet(); setLevel(levelOf(), true); send('lv', { lv: G.lv }); }
+  else if (it.dz) { renderPanel(); renderDeco(); say(`${it.e} ${it.n}买好了 · 点「去摆」放进家里`); send('own', { id }); }
   else { renderHouse(); renderPanel(); say(`${it.e} ${it.n}放好了${it.fest ? `，以后每年${FESTS[it.fest].n}都会摆出来` : ''}`); send('own', { id }); }
 }
 
@@ -1556,7 +2289,7 @@ const SHEETS = {
   help: { t: '❓ 怎么玩', html: () => helpHtml() },
   garden: { t: '🌱 花园', html: () => gardenHtml() },
   house: { t: '🏠 房子', html: () => houseHtml() },
-  shop: { t: '🎁 节日小店', html: () => shopHtml() },
+  shop: { t: '🎁 小店', html: () => shopHtml() },
 };
 // an open sheet follows what happens behind it (a flower picked, a partner's upgrade…)
 function renderPanel() {
@@ -1590,6 +2323,7 @@ function helpHtml() {
       <p>开了花点一下收进图鉴：宠物 <b>+${PICK_EXP} EXP</b>，小窝币 <b>+${PICK_EXP / 2}</b>。收满 3 / 6 / 10 / 15 朵会解锁新种子；节日还有限定种子。</p></section>
     <section><h4>💞 一起</h4><p>两个人都打开「我们的家」的时候，对方手机上马上看到你走路、浇水、收花。走到 ${o} 身边点 💞 互动：抱抱、亲亲、击掌、牵手（牵着手谁走，另一个就跟着走）；客厅有沙发就能一起 🛋️ 坐下。宠物跟着最后走动的那个人。</p></section>
     <section><h4>🏠 房子</h4><p>客厅就是你们的小窝，家具摆在哪这里就在哪。在「🏠 房子」里用小窝币升级成小平房、两层小楼（和小窝的家具同一个钱包）。</p></section>
+    <section><h4>🎨 布置</h4><p>「🎁 小店」里一直有东西卖：秋千、樱花树、钢琴、地毯、挂画……买了以后在「🏠 房子 › 🎨 布置」里摆：点一下选中，按住拖到想放的地方——花园、门前的草地、每个房间的地上，画和串灯挂在墙上；可以 ↔ 翻转、↶ 收起。两个人看到的是同一个家，一个在摆的时候，另一个看得到它在动。电脑上用方向键挪、F 翻转、Delete 收起。</p></section>
     <section><h4>🎁 节日</h4><p>节日那几天，家里自己换上节日的样子。「🎁 小店」卖节日装饰，买了以后每年这个节日都会自己摆出来。</p></section>
   </div>`;
 }
@@ -1630,9 +2364,10 @@ function houseHtml() {
   };
   return `<div class="hm-lvs">${[1, 2, 3].map(lvRow).join('')}</div>
     <p class="hm-how">升级用小窝币，和小窝的家具是同一个钱包：宠物长大会攒，花园收花也会攒。两个人谁升级都一样，房子是你们两个的。</p>
+    <button type="button" class="hm-wide" data-a="arr">🎨 布置我们的家（花园、门前、屋里、墙上）</button>
     <button type="button" class="hm-wide" data-a="nest">🛋️ 布置客厅（打开小窝摆家具）</button>`;
 }
-function shopHtml() {
+function festShopHtml() {
   let c = 0; try { c = API.coins(); } catch (e) {}
   const on = Object.keys(FESTS).filter(f => festWin(f, G.today).on);
   const items = Object.keys(HOUSE).filter(id => !HOUSE[id].lv && (!HOUSE[id].fest || on.includes(HOUSE[id].fest)));
@@ -1709,8 +2444,25 @@ html[data-theme="dark"] .hm-root{--hm-ink:#F0EAF8;--hm-sub:#CFC5E6;--hm-line:rgb
 .hm-cloud::before{width:42%;aspect-ratio:1;left:14%;bottom:30%}
 .hm-cloud::after{width:30%;aspect-ratio:1;left:50%;bottom:25%}
 .hm-night .hm-cloud{background:rgba(160,170,220,.22)}
-.hm-star{position:absolute;width:3px;height:3px;border-radius:50%;background:#FFF8DC;display:none}
+/* the night sky: stars that twinkle, a faint Milky Way, the real moon, 流星 (every class hm-, §1.1) */
+.hm-star{position:absolute;width:2px;height:2px;margin:-1px 0 0 -1px;border-radius:50%;background:#FFF8DC;display:none;box-shadow:0 0 3px rgba(255,248,220,.7)}
+.hm-star.hm-st2{width:3px;height:3px;margin:-1.5px 0 0 -1.5px;box-shadow:0 0 5px 1px rgba(255,248,220,.55)}
+.hm-star.hm-spk{width:11px;height:11px;margin:-5.5px 0 0 -5.5px;background:none;box-shadow:none}
+.hm-star.hm-spk svg{display:block;width:100%;height:100%;fill:#FFF8E6;filter:drop-shadow(0 0 2.5px rgba(255,240,200,.95))}
 .hm-night .hm-star{display:block}
+.hm-milky{position:absolute;left:-15%;top:-4%;width:130%;height:50%;transform:rotate(-13deg);background:radial-gradient(50% 30% at 46% 50%,rgba(200,208,255,.15),rgba(200,208,255,.05) 55%,rgba(200,208,255,0) 76%);display:none;pointer-events:none}
+.hm-night .hm-milky{display:block}
+.hm-sun.hm-moon{background:none;box-shadow:none;filter:drop-shadow(0 0 10px rgba(244,237,202,.5))}
+.hm-sun.hm-moon svg{display:block;width:100%;height:100%}
+.hm-meteor{position:absolute;left:0;top:0;width:0;height:0;pointer-events:none;opacity:0;transform-origin:0 0}
+.hm-meteor b{position:absolute;right:0;top:-1px;height:2px;border-radius:2px;background:linear-gradient(90deg,rgba(220,232,255,0),rgba(220,232,255,.5) 55%,#fff)}
+.hm-meteor b::after{content:'';position:absolute;right:-2.5px;top:-2px;width:6px;height:6px;border-radius:50%;background:#fff;box-shadow:0 0 8px 3px rgba(196,216,255,.85)}
+@media (prefers-reduced-motion:no-preference){
+.hm-night .hm-star{animation:hm-tw var(--hm-tw,3.6s) ease-in-out var(--hm-td,0s) infinite}
+.hm-night .hm-star.hm-spk{animation-name:hm-spk}
+}
+@keyframes hm-tw{0%,100%{opacity:.32;transform:scale(.75)}50%{opacity:1;transform:scale(1.15)}}
+@keyframes hm-spk{0%,100%{opacity:.55;transform:scale(.72) rotate(0deg)}50%{opacity:1;transform:scale(1.18) rotate(22deg)}}
 .hm-hill{border-radius:50% 50% 0 0;background:rgba(150,205,140,.75)}
 .hm-night .hm-hill{background:rgba(70,110,90,.7)}
 .hm-rn{transform:translate(-50%,-50%);font-size:clamp(9px,calc(var(--hm-u) * 1.6),14px);font-weight:800;line-height:1.5;color:#6B4A30;background:#FFF6EA;border:1.5px solid #C99B74;padding:0 6px;border-radius:8px;white-space:nowrap;z-index:8;pointer-events:none}
@@ -2026,6 +2778,55 @@ html[data-theme="dark"] .hm-root{--hm-ink:#F0EAF8;--hm-sub:#CFC5E6;--hm-line:rgb
 .hm-night .hm-pumpkin .hm-jack{fill:#FFD75E}
 .hm-night .hm-xtree .hm-bx{fill:#FFF3B0}
 .hm-night .hm-bulbglass{fill:#FFF3B0}
+/* 🎨 布置: the pieces, the tray, the top bar, the shop's tabs (every class hm-dz-, §1.1) */
+.hm-dz-fl{transform:scaleX(-1)}
+.hm-dz-fl>svg,.hm-dz-item>svg{display:block;width:100%;height:auto}
+.hm-dz-water{stroke-dasharray:4 3;animation:hm-dz-flow 1.1s linear infinite}
+@keyframes hm-dz-flow{to{stroke-dashoffset:-7}}
+.hm-dz-spin{transform-box:fill-box;transform-origin:50% 50%;animation:hm-dz-turn 5s linear infinite}
+@keyframes hm-dz-turn{to{transform:rotate(360deg)}}
+.hm-dz-fish{animation:hm-dz-swim 6s ease-in-out infinite alternate}
+@keyframes hm-dz-swim{from{transform:translateX(-7px)}to{transform:translateX(7px)}}
+.hm-dz-on .hm-top,.hm-dz-on .hm-menu,.hm-dz-on .hm-ctl,.hm-dz-on .hm-todo,.hm-dz-on .hm-edge,.hm-dz-on .hm-acts{display:none!important}
+.hm-dz-on .hm-dz-item{pointer-events:auto;cursor:grab;touch-action:none}
+.hm-dz-on .hm-dz-item:active{cursor:grabbing}
+.hm-dz-sel{outline:2.5px dashed var(--hm-pink);outline-offset:4px;border-radius:12px;background:rgba(224,80,143,.07)}
+@media (hover:hover) and (pointer:fine){.hm-dz-on .hm-dz-item:not(.hm-dz-sel):hover{outline:2px dashed rgba(224,80,143,.45);outline-offset:4px;border-radius:12px}}
+.hm-dz-tool{position:absolute;left:50%;bottom:100%;transform:translate(-50%,-10px);display:flex;gap:6px;white-space:nowrap;pointer-events:auto;z-index:2}
+.hm-dz-tool.hm-dz-below{bottom:auto;top:100%;transform:translate(-50%,10px)}
+.hm-dz-tool button{border:0;border-radius:999px;padding:0 13px;min-height:38px;font-weight:800;font-size:13.5px;font-family:inherit;background:var(--hm-solid);color:var(--hm-ink);box-shadow:var(--hm-sh)}
+.hm-dz-top{position:absolute;z-index:30;top:calc(8px + env(safe-area-inset-top,0px));left:max(10px,env(safe-area-inset-left,0px));right:max(10px,env(safe-area-inset-right,0px));max-width:720px;margin:0 auto;display:flex;align-items:center;gap:10px;padding:9px 10px 9px 14px;background:var(--hm-solid);color:var(--hm-ink);border-radius:20px;box-shadow:var(--hm-sh)}
+.hm-dz-ic{font-size:22px;line-height:1}
+.hm-dz-tt{min-width:0}.hm-dz-tt b{display:block;font-size:15px;font-weight:900}.hm-dz-tt small{display:block;font-size:12px;color:var(--hm-sub);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.hm-dz-done{margin-left:auto;flex:none;min-height:42px;padding:0 20px;border:0;border-radius:999px;font-weight:900;font-size:15px;color:#fff;background:linear-gradient(180deg,#F57FB0,#E0508F);box-shadow:0 4px 12px -6px rgba(224,80,143,.9)}
+.hm-dz-tray{position:absolute;z-index:30;bottom:calc(8px + env(safe-area-inset-bottom,0px));left:max(10px,env(safe-area-inset-left,0px));right:max(10px,env(safe-area-inset-right,0px));max-width:720px;margin:0 auto;display:grid;gap:8px;padding:10px 10px 11px;background:var(--hm-solid);color:var(--hm-ink);border-radius:22px;box-shadow:0 -6px 24px -10px rgba(40,20,80,.45)}
+.hm-dz-tabs{display:flex;gap:6px;flex-wrap:wrap}
+.hm-dz-tab{border:0;border-radius:999px;padding:0 13px;min-height:34px;font-weight:800;font-size:13.5px;background:var(--hm-line);color:var(--hm-ink)}
+.hm-dz-tab.on{background:var(--hm-pink);color:#fff}
+.hm-dz-cards{display:flex;gap:8px;overflow-x:auto;overscroll-behavior:contain;touch-action:pan-x;scroll-snap-type:x proximity;padding:1px 1px 3px;scrollbar-width:thin}
+.hm-dz-card{flex:0 0 88px;scroll-snap-align:start;display:flex;flex-direction:column;align-items:center;gap:2px;padding:6px 4px 7px;border:1.5px solid var(--hm-line);border-radius:16px;background:var(--hm-solid);color:var(--hm-ink);font-family:inherit}
+.hm-dz-card b{max-width:100%;font-size:12px;font-weight:800;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.hm-dz-card small{font-size:10.5px;line-height:1.25;color:var(--hm-sub);text-align:center}
+.hm-dz-card.on{border-color:var(--hm-pink);background:var(--hm-pink-soft)}
+.hm-dz-card:disabled{opacity:.5}
+.hm-dz-art{width:56px;height:56px;display:flex;align-items:center;justify-content:center;font-size:30px;line-height:1}
+.hm-dz-art svg{width:100%;height:100%;display:block}
+/* a phone on its side: the tray stands at the right, the top bar is a small pill at the left, the house keeps its height */
+.hm-short .hm-dz-top{right:auto;max-width:min(360px,calc(100% - 236px));padding:6px 8px 6px 12px}.hm-short .hm-dz-tt small{display:none}.hm-short .hm-dz-done{min-height:38px;padding:0 16px}
+.hm-short .hm-dz-tray{left:auto;top:calc(8px + env(safe-area-inset-top,0px));width:196px;margin:0;padding:8px;gap:6px;grid-template-rows:auto minmax(0,1fr);align-content:stretch}
+.hm-short .hm-dz-tab{min-height:30px;font-size:12px;padding:0 9px}
+.hm-short .hm-dz-cards{flex-direction:column;overflow-x:hidden;overflow-y:auto;touch-action:pan-y;scroll-snap-type:y proximity}
+.hm-short .hm-dz-card{flex:0 0 auto;flex-direction:row;justify-content:flex-start;gap:8px;padding:5px 8px}
+.hm-short .hm-dz-card b{flex:1;min-width:0;text-align:left}.hm-short .hm-dz-card small{display:none}.hm-short .hm-dz-art{width:38px;height:38px;flex:none}
+.hm-dz-zones{position:absolute;left:0;top:0;height:100%;z-index:1;pointer-events:none;overflow:visible}
+.hm-dz-zones polygon{fill:rgba(224,80,143,.1);stroke:rgba(224,80,143,.6);stroke-width:1.4px;stroke-dasharray:5 4;vector-effect:non-scaling-stroke}
+@media (prefers-reduced-motion:no-preference){.hm-dz-zones{animation:hm-dz-in .18s ease-out}}
+@keyframes hm-dz-in{from{opacity:0}}
+.hm-dz-drag>svg,.hm-dz-drag>.hm-dz-fl{filter:drop-shadow(0 7px 5px rgba(40,20,60,.28));translate:0 -3%}
+.hm-dz-stabs{margin-bottom:2px}
+.hm-dz-it .hm-dz-art{width:76px;height:76px;align-self:center}
+.hm-dz-btns{display:flex;gap:6px;margin-top:auto}.hm-dz-btns .hm-buy{flex:1;margin-top:0;padding:0 8px}
+.hm-dz-go{min-height:42px;padding:0 13px;border-radius:12px;border:1.5px solid var(--hm-pink);background:transparent;color:var(--hm-pink);font-weight:800;font-family:inherit}
 @media (prefers-reduced-motion:reduce){.hm-root *{animation:none!important;transition:none!important}}
 `;
   document.head.appendChild(st);
@@ -2088,6 +2889,8 @@ function build() {
   UI.hills.innerHTML = hills;
   root.addEventListener('click', onClick);
   UI.scene.addEventListener('click', onScenePointer);
+  UI.scene.addEventListener('pointerdown', arrDown); UI.scene.addEventListener('pointermove', arrMove);
+  UI.scene.addEventListener('pointerup', arrUp); UI.scene.addEventListener('pointercancel', arrUp);
   UI.world.addEventListener('keydown', (e) => { const p = e.target.closest && e.target.closest('.hm-pot'); if (p && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); e.stopPropagation(); potAction(+p.dataset.i); } });
   // the stick: eight ways, like the keys (the same on both phones: the partner's phone walks them the same way)
   const joy = UI.joy;
@@ -2141,21 +2944,24 @@ function onResize() {
   } else { UI.menu.style.right = ''; UI.title.style.maxWidth = ''; UI.root.classList.remove('hm-icons'); }
   const rr = UI.root.getBoundingClientRect();
   // the buttons at the top: the title row, the menus, and (upright) the "next thing" chip under them
-  const menuB = UI.menu.getBoundingClientRect().bottom - rr.top, top = short ? menuB + 6 : menuB + 4 + 40 + 6, sb = UI.safeb.offsetHeight || 0;
+  const arr = !!(G.arr && UI.dzTop && UI.dzTray), menuB = (arr ? UI.dzTop : UI.menu).getBoundingClientRect().bottom - rr.top, top = arr || short ? menuB + 6 : menuB + 4 + 40 + 6, sb = UI.safeb.offsetHeight || 0;
   const want = clamp(vw / 9.5, 58, 110), world = LVS[G.lv].world;
   const fit = (reserve) => Math.max(1, Math.min(vw / want, (vh - sb - top - reserve) / 75));
   let s = fit(0);
   // the buttons at the bottom stand on the lawn; if the lawn is too thin under them, the house moves up
   // the bottom buttons' real height (they get smaller on a narrow phone, and on the narrowest ⬆/⬇ sits
   // above ◀ ▶), with their margin and a little air
-  const lawn = (k) => (100 - floorsOf()[0].front - 3.4) / 100 * 75 * k, ctl = Math.max(UI.ctlL.offsetHeight, UI.ctlR.offsetHeight, 46) + 16;
-  const sideRoom = (vw - world * s) / 2 >= 200;   // a wide screen: the buttons stand beside the house
-  let reserve = sideRoom ? 0 : Math.max(0, ctl - lawn(s));
-  if (reserve) { s = fit(reserve); reserve = Math.max(0, ctl - lawn(s)); }
+  const lawn = (k) => (100 - floorsOf()[0].front - 3.4) / 100 * 75 * k, ctl = arr ? (short ? 0 : UI.dzTray.offsetHeight + 14) : Math.max(UI.ctlL.offsetHeight, UI.ctlR.offsetHeight, 46) + 16;
+  const sideRoom = !arr && (vw - world * s) / 2 >= 200;   // a wide screen: the buttons stand beside the house
+  let reserve = sideRoom ? 0 : arr ? ctl : Math.max(0, ctl - lawn(s));
+  if (arr) s = fit(reserve);   // arranging: the whole house stands above the tray, the lawn in front of it too
+  else if (reserve) { s = fit(reserve); reserve = Math.max(0, ctl - lawn(s)); }
+  G.viewW = arr && short ? Math.max(200, vw - UI.dzTray.getBoundingClientRect().width - 26) : 0;
   G.VW = vw; G.VH = vh; G.W = 100 * s; G.H = 75 * s; G.top = vh - sb - reserve - G.H; G.hudB = top; G.camPx = null;
   UI.band.style.cssText = `top:${G.top.toFixed(1)}px;width:${G.W.toFixed(1)}px;height:${G.H.toFixed(1)}px;--hm-u:${s.toFixed(3)}px`;
   UI.ground.style.top = (G.top + (floorsOf()[0].back - 3) / 100 * G.H).toFixed(1) + 'px';
-  UI.sky.style.cssText = `top:${top.toFixed(1)}px;height:${Math.max(60, G.top + .55 * G.H - top).toFixed(1)}px`;
+  G.skyH = Math.max(60, G.top + .55 * G.H - top);
+  UI.sky.style.cssText = `top:${top.toFixed(1)}px;height:${G.skyH.toFixed(1)}px`;
   UI.root.style.setProperty('--hm-u', s.toFixed(3) + 'px');
   UI.todo.style.top = short ? '' : (menuB + 4).toFixed(0) + 'px';
   UI.toast.style.top = (top + 2).toFixed(0) + 'px';
@@ -2173,8 +2979,9 @@ const keyName = (e) => (e.key && e.key.length === 1 ? e.key.toLowerCase() : e.ke
 const KEY_V = { ArrowLeft: [-1, 0], a: [-1, 0], ArrowRight: [1, 0], d: [1, 0], ArrowUp: [0, -1], w: [0, -1], ArrowDown: [0, 1], s: [0, 1] };
 function keysV() { let x = 0, y = 0; for (const k of G.keys || []) { const v = KEY_V[k]; if (v) { x += v[0]; y += v[1]; } } return { x: clamp(x, -1, 1), y: clamp(y, -1, 1) }; }
 function onKey(e) {
-  if (e.key === 'Escape') { if (UI.acts && !UI.acts.hidden) closeActs(); else if (G.sheet) closeSheet(); else close(); return; }
+  if (e.key === 'Escape') { if (UI.acts && !UI.acts.hidden) closeActs(); else if (G.sheet) closeSheet(); else if (G.arr) arrClose(); else close(); return; }
   if (e.ctrlKey || e.metaKey || e.altKey || (e.target && e.target.closest && e.target.closest('input, textarea, select, [contenteditable="true"]'))) return;
+  if (G.arr && !G.sheet && arrKey(e)) return;
   const k = keyName(e);
   if (KEY_MENU[k]) { e.preventDefault(); if (G.sheetKind === KEY_MENU[k]) closeSheet(); else openSheet(KEY_MENU[k]); return; }
   if (G.sheet || (UI.hint && !UI.hint.hidden && (k === ' ' || k === 'Enter'))) return;   // a sheet or the welcome card: their own buttons
@@ -2229,6 +3036,15 @@ function onClick(e) {
   if (b.dataset.a === 'sit') return sitDown();
   if (b.dataset.a === 'nest') { close(); try { API.openNest(); } catch (err) {} return; }
   if (b.dataset.seed) { const i = +b.dataset.potI; closeSheet(); return goTo(i, { t: 'plant', pot: i, seed: b.dataset.seed }); }
+  if (b.dataset.a === 'arr') return arrOpen();
+  if (b.dataset.a === 'arr-done') return arrClose();
+  if (b.dataset.a === 'arr-flip') return arrFlip();
+  if (b.dataset.a === 'arr-stow') return arrStow();
+  if (b.dataset.a === 'arr-shop') { const t = G.arr ? G.arr.tab : 'garden'; arrClose(); G.shopTab = t; return openSheet('shop'); }
+  if (b.dataset.dzTab && G.arr) { G.arr.tab = b.dataset.dzTab; return arrTray(); }
+  if (b.dataset.dzCard) return arrPick(b.dataset.dzCard);
+  if (b.dataset.dzGo) return arrOpen(b.dataset.dzGo);
+  if (b.dataset.shopTab) { G.shopTab = b.dataset.shopTab; return renderPanel(); }
   if (b.dataset.buy) return buy(b.dataset.buy);
   if (b.dataset.pot) { closeSheet(); return potAction(+b.dataset.pot); }
   const go = b.dataset.go, a = P[meK()], L = LVS[G.lv];
@@ -2241,7 +3057,7 @@ function onClick(e) {
 }
 function onVis() {
   if (!G.open) return;
-  if (document.hidden) { if (G.keys) G.keys.clear(); stopHold(); const a = P[meK()]; send('away', { x: r1(a.x), y: r1(a.y), f: a.fi }); return; }
+  if (document.hidden) { if (G.keys) G.keys.clear(); stopHold(); meteorArm(); const a = P[meK()]; send('away', { x: r1(a.x), y: r1(a.y), f: a.fi }); return; }
   tickDay(); loadSave(true);
   hello();   // the channel reopens on its own a moment after the phone wakes
 }
@@ -2261,7 +3077,7 @@ function tickDay(force, opening) {
   const night = per === 'night', dusk = per === 'dusk';
   const changed = t !== G.today || night !== G.night || dusk !== G.dusk;
   if (t !== G.today) festCache.clear();
-  G.today = t; G.night = night; G.dusk = dusk;
+  G.today = t; G.night = night; G.dusk = dusk; G.shower = night ? showerOf(nightOf(t)) : '';
   const all = themesAt(t), fest = all.length ? topFest(t, all) : null, fests = all.map(x => x.id).join();
   const season = seasonOf(t);
   if (force || changed || fest !== G.fest || season !== G.season || fests !== G.festKey) {
@@ -2280,12 +3096,14 @@ function tickDay(force, opening) {
     else { renderHouse(); renderSky(); }
     renderPanel();
   }
+  meteorArm();
 }
 function open(api) {
   API = api;
   if (G.open) close(true);
   G.me = api.me === 'yy' ? 'yy' : 'cs';
-  G.open = true; G.last = 0; G.hold = null; G.keys = new Set(); G.joy = null; G.hand = null; G.closeT = 0; G.camX = 0; G.camT = null; G.camPx = null; G.lead = 'me'; G.edge = null; G.verSaid = 0; G.sheet = null; G.sheetKind = '';
+  G.open = true; G.last = 0; G.metLastT = 0; G.metLive = null; G.hold = null; G.keys = new Set(); G.joy = null; G.hand = null; G.closeT = 0; G.camX = 0; G.camT = null; G.camPx = null; G.lead = 'me'; G.edge = null; G.verSaid = 0; G.sheet = null; G.sheetKind = '';
+  G.arr = null; G.dzSig = ''; G.dzSaidAt = 0; G.shopTab = null;
   G.partner = { at: 0, on: false, x: 0, f: 0, away: false };
   G.srv = { data: blank(), rev: 0, loaded: false }; G.remote = [];
   G.pending = store.get(pendKey(), []).filter(op => op && op.t && op.who === CHAR[G.me]);
@@ -2304,6 +3122,7 @@ function open(api) {
   P[peerK()].el.classList.add('hm-off');
   for (const k of ['cs', 'yy']) P[k].el.querySelector('.hm-tag').textContent = (k === meK() ? '我 · ' : '') + nameOf(k);
   tickDay(true, true); renderCoins(); status();
+  if (G.night && G.shower && !REDUCE) { const k = 'hm_shower_' + nightOf(G.today); if (!store.get(k, 0)) { store.set(k, 1); later(() => say(`🌠 今晚是${G.shower}流星雨 · 抬头看看天上，看到流星点一下天空许个愿`), 1800); } }
   document.addEventListener('keydown', onKey);
   document.addEventListener('keyup', onKeyUp);
   window.addEventListener('blur', onBlur);
@@ -2328,11 +3147,11 @@ function close(quiet) {
     if (apply(G.view, op)) { G.pending.push(op); store.set(pendKey(), G.pending); flushOnClose(); }
   }
   if (a) send('bye', { x: r1(a.x), y: r1(a.y), f: a.fi }); else send('bye', {});
-  G.open = false;
+  G.open = false; G.arr = null;
   closeSheet();
   if (G.raf) cancelAnimationFrame(G.raf); G.raf = 0;
   cancelAnimationFrame(G.propsRaf); G.propsRaf = 0; cancelAnimationFrame(G.houseRaf); G.houseRaf = 0;
-  clearInterval(G.beat); clearInterval(G.poll); clearInterval(G.tick); clearTimeout(G.helloT);
+  clearInterval(G.beat); clearInterval(G.poll); clearInterval(G.tick); clearTimeout(G.helloT); clearTimeout(G.metT); G.metT = 0; G.metLive = null;
   for (const t of G.timers) clearTimeout(t); G.timers = [];
   try { G.ro && G.ro.disconnect(); } catch (e) {}
   document.removeEventListener('keydown', onKey);
@@ -2398,6 +3217,13 @@ window.HomeGame = {
     classes: () => ({ cs: P.cs.el.className, yy: P.yy.el.className }),
     obst: () => clone(G.obst || []), blocked: (x, y, f = 0) => blocked(x, y, f), clearLine: (f, x0, y0, x1, y1) => clearLine(f, x0, y0, x1, y1),
     flush: () => flush(), load: () => loadSave(true),
+    DECO, FEST_PIECES, dzDef: (id) => { const d = dzDef(id); return d ? { ...d, svg: undefined } : null; },
+    dz: () => dzPieces().map(p => ({ id: p.id, x: p.x, y: p.y, fl: p.fl, placed: p.placed })), dzOwned: () => dzOwned(),
+    dzClamp: (id, x, y) => dzClamp(dzDef(id), x, y), dzFree: (id, x, y) => dzFree(dzDef(id), x, y, id), dzRect: (id, x, y) => dzRect(dzDef(id), x, y), dzSolids: (id) => dzSolids(dzDef(id), id), viewW: () => viewW(),
+    sky: () => ({ stars: UI.sky ? UI.sky.querySelectorAll('.hm-star').length : 0, spk: UI.sky ? UI.sky.querySelectorAll('.hm-spk').length : 0, moon: !!(UI.sky && UI.sky.querySelector('.hm-sun.hm-moon svg')),
+      shower: G.shower || '', armed: !!G.metT, next: nextMeteor(), live: metLive() ? { id: G.metLive.id, wished: { ...G.metLive.wished } } : null, flying: UI.sky ? UI.sky.querySelectorAll('.hm-meteor').length : 0 }),
+    meteorsIn: (slot, shower) => meteorsIn(slot, shower), showerOf: (d) => showerOf(d), nightOf: (d) => nightOf(d), fly: (m) => meteorFly(m || nextMeteor()), wish: () => wish('me'), inAir: (x, y) => inAir(x, y), STARS,
+    arr: () => (G.arr ? { sel: G.arr.sel, tab: G.arr.tab, camT: G.arr.camT, dragging: !!G.arr.drag } : null), arrOpen: (id) => arrOpen(id), arrClose: () => arrClose(), arrPick: (id) => arrPick(id),
   },
 };
 })();

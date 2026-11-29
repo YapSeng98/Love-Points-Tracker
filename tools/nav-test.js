@@ -439,6 +439,52 @@ const closeAll = (p) => p.evaluate(() => { document.querySelectorAll('.modal-ove
     await ctx.close();
   }
 
+  if (want(10)) {
+    // 2026-11-30 (「can add some animation on the star and add 流星」): on a phone the couple's card covers most of the night
+    // sky, so stars and 流星 live in the strip above it too — and a 流星 flies head first, along the way it points
+    console.log('\n10. The night sky on 首页: stars above the card, 流星 in view, head first; none by day');
+    for (const [w, h] of [[360, 740], [390, 844], [844, 390], [820, 1180], [1280, 800]]) {
+      const { p, ctx, errs } = await phone(browser, { when: NIGHT, w, h });
+      const d = await p.evaluate(() => {
+        const card = document.querySelector('.together-hero, .duo-card').getBoundingClientRect().top;
+        const stars = [...document.querySelectorAll('.sky-bg .star')].filter((e) => { const r = e.getBoundingClientRect(); return getComputedStyle(e).display !== 'none' && r.bottom < card - 2 && r.right > 0 && r.left < innerWidth; });
+        const out = [];
+        const box = document.querySelector('.together-hero, .duo-card').getBoundingClientRect();
+        for (const [i, name, per, del, a0, a1] of [[0, 'shoot', 11000, 5000, .895, .95], [1, 'shoot2', 17000, 9000, .93, .97]]) {
+          const el = document.querySelectorAll('.sky-bg .shooting-star')[i], an = el.getAnimations().find((x) => x.animationName.startsWith(name));
+          an.pause();
+          const at = (f) => { an.currentTime = del + per * f; const r = el.getBoundingClientRect(), m = new DOMMatrix(getComputedStyle(el).transform); return { cx: r.left + r.width / 2, cy: r.top + r.height / 2, bottom: r.bottom, left: r.left, right: r.right, rot: Math.atan2(m.b, m.a) * 180 / Math.PI }; };
+          const p0 = at(a0), p1 = at(a1), dir = Math.atan2(p1.cy - p0.cy, p1.cx - p0.cx) * 180 / Math.PI;
+          const head = getComputedStyle(el, '::after'), headRight = head.right === '-2.5px';
+          // the head is the end it flies toward: on the right flying right, on the left flying left
+          const ahead = Math.abs(((dir - (p0.rot + (headRight ? 0 : 180))) % 360 + 540) % 360 - 180);
+          // never behind the card: at every moment of its flight the head is above the card or beside it
+          let behind = 0; for (let k = 0; k <= 8; k++) { const q = at(a0 + (a1 - a0) * k / 8), hx = headRight ? q.right : q.left; if (q.cy > box.top - 2 && hx > box.left + 2 && hx < box.right - 2) behind++; }
+          out.push({ ahead: Math.round(ahead), above: !behind, seen: p1.right > 0 && p0.left < innerWidth });
+        }
+        return { card: Math.round(card), stars: stars.length, out };
+      });
+      ok(d.stars >= 4, `${w}×${h} night: ${d.stars} stars in the sky above the couple's card`);
+      d.out.forEach((m, i) => ok(m.ahead <= 3 && m.above && m.seen, `${w}×${h}: 流星 ${i + 1} flies head first along the way it points (${m.ahead}° off), never behind the card`));
+      ok(!errs.length, 'no errors ' + errs.join(' | '));
+      await ctx.close();
+    }
+    {
+      const { p, ctx, errs } = await phone(browser, { when: DAY });
+      const d = await p.evaluate(() => [...document.querySelectorAll('.sky-bg .star, .sky-bg .shooting-star')].filter((e) => getComputedStyle(e).display !== 'none').length);
+      ok(d === 0, `by day no stars and no 流星 (${d} shown)`);
+      ok(!errs.length, 'no errors ' + errs.join(' | '));
+      await ctx.close();
+    }
+    {
+      const { p, ctx, errs } = await phone(browser, { when: NIGHT, reduced: true });
+      const d = await p.evaluate(() => [...document.querySelectorAll('.sky-bg .star, .sky-bg .shooting-star')].filter((e) => getComputedStyle(e).animationName !== 'none').length);
+      ok(d === 0, `reduced motion: the stars stand still and no 流星 flies (${d} moving)`);
+      ok(!errs.length, 'no errors ' + errs.join(' | '));
+      await ctx.close();
+    }
+  }
+
   await browser.close();
   console.log(`\n${pass} passed, ${fail} failed`);
   process.exit(fail ? 1 : 0);

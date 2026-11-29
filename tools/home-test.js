@@ -12,7 +12,8 @@
 // network is down, and the screen at 360–1280 in both themes and with reduced motion. And the two of you together
 // (§12): 💞 互动 — 抱抱 亲亲 击掌 牵手, walking up to each other first and facing each other — hand in hand with whoever
 // walks leading, walking round the furniture instead of through it, and the house's own life (birds by day,
-// fireflies at night, butterflies in spring, a clock that keeps the phone's time, none of it under reduced motion).
+// fireflies at night, butterflies in spring, a clock that keeps the phone's time, none of it under reduced motion). §14 is the
+// night sky: stars that twinkle, the real moon, 流星 worked out the same on both phones, the real meteor showers, a wish.
 // Two phones are tools/home-live-test.js. BROWSER=webkit runs it all in WebKit (the iPhone's engine).
 
 const { chromium, webkit } = require(process.env.PLAYWRIGHT_CORE || '/Users/ycs/.npm/_npx/e41f203b7505f1fb/node_modules/playwright-core');
@@ -355,7 +356,7 @@ const go = async (p, where) => { await sheet(p, 'garden'); await p.click(`.hm-sh
     // the tree goes back in its box after the festival, and comes out again next year
     await at(p, '2027-03-01T15:00:00'); await enter(p);
     ok(await p.evaluate(() => !document.querySelector('.hm-xtree')), 'in March the tree is put away');
-    await sheet(p, 'shop');
+    await sheet(p, 'shop'); await p.click('.hm-sheet [data-shop-tab="fest"]'); await sleep(120);   // (outside a festival the shop opens on 花园)
     ok(await p.evaluate(() => /收起来的节日装饰/.test(document.querySelector('.hm-sheet-body').textContent) && !document.querySelector('[data-buy="hm_xtree"]')), '…the shop lists it as stored, and doesn\'t sell it now');
     await p.evaluate(() => App.closeHome());
     await at(p, '2027-12-15T15:00:00'); await enter(p);
@@ -537,7 +538,7 @@ const go = async (p, where) => { await sheet(p, 'garden'); await p.click(`.hm-sh
     await p.evaluate(() => App.closeHome()); await enter(p);
     ok(await p.evaluate(() => document.querySelector('.hm-hint').hidden), 'the welcome is shown once, not every visit');
     // every menu opens its sheet; each closes four ways
-    const titles = { help: '怎么玩', garden: '花园', house: '房子', shop: '节日小店' };
+    const titles = { help: '怎么玩', garden: '花园', house: '房子', shop: '小店' };   // (the 节日小店 became the 小店 with 🎨 布置: festivals are its 节日 tab)
     for (const k of Object.keys(titles)) {
       await p.click(`[data-sheet="${k}"]`); await sleep(150);
       const t = await p.evaluate(() => document.querySelector('.hm-sheet-top')?.textContent || '');
@@ -814,6 +815,286 @@ const go = async (p, where) => { await sheet(p, 'garden'); await p.click(`.hm-sh
     await enter(p);
     const life = await p.evaluate(() => ({ clocks: document.querySelectorAll('.hm-clock').length, moving: document.querySelectorAll('.hm-bird, .hm-fly, .hm-bfly').length, tree: getComputedStyle(document.querySelector('.hm-tree svg')).animationName }));
     ok(life.clocks === 1 && !life.moving && life.tree === 'none', `小平房 has its clock; reduced motion: no birds, fireflies or butterflies, the tree still (${JSON.stringify(life)})`);
+    await ctx.close();
+  }
+  }
+
+
+  if (want(13)) {
+  // 2026-11-29: 「can help add more decoration for the garden and house so can design itself」, 「can add all」 — 35 pieces
+  // in the 🎁 小店 (花园 / 屋里 / 墙上 tabs beside 节日), and 🎨 布置 to put them anywhere: the garden, the lawn in front of
+  // the house, any room's floor, a room's wall; dragged, flipped, put away, saved for both phones
+  console.log('\n13. 🎨 布置: the pieces, the shop, putting them anywhere');
+  const PIECES = ['hm_lv2', 'hm_lv3', 'hm_lamp', 'hm_d_piano', 'hm_d_swing', 'hm_d_ruground', 'hm_d_fairy', 'hm_d_mushlamp', 'hm_d_bush', 'hm_d_bush_2', 'hm_d_fountain', 'hm_d_sakura', 'hm_d_wardrobe'];
+  {
+    const { p, ctx, errs } = await open(browser, { data: seed({ owned: ['hm_lv2', 'hm_lv3', 'hm_lamp'], entries: POINTS(3000) }) });
+    await enter(p);
+    // the catalog
+    const cat = await p.evaluate(() => { const T = HomeGame.test, D = T.DECO, ks = Object.keys(D);
+      const cls = [...new Set(ks.flatMap((k) => (D[k].art.match(/class="([^"]+)"/g) || []).map((c) => c.slice(7, -1))))];
+      return { n: ks.length, by: ['garden', 'room', 'wall'].map((c) => ks.filter((k) => D[k].cat === c).length), bad: ks.filter((k) => !D[k].art || !(D[k].price > 0) || !D[k].w || !D[k].max || !D[k].e), cls,
+        copies: [T.dzDef('hm_d_bush_3') && T.dzDef('hm_d_bush_3').n, T.dzDef('hm_d_bush_4'), T.dzDef('hm_d_piano_2'), T.dzDef('hm_x'), T.dzDef('hm_rabbit~2') && T.dzDef('hm_rabbit~2').n] }; });
+    ok(cat.n === 35 && cat.by.join() === '14,13,8' && !cat.bad.length, `35 pieces: ${cat.by.join(' / ')} for the garden, the rooms and the walls, each with a drawing, a price and a size${cat.bad.length ? ' — missing: ' + cat.bad : ''}`);
+    ok(cat.cls.every((c) => /^hm-dz-|^hm-bulbglass$/.test(c)), `their drawings' classes are their own (${cat.cls.join(' ')}) — the pinwheel's first one was the pet's .hm-pin`);
+    ok(cat.copies[0] === '圆圆灌木 3' && cat.copies[1] === null && cat.copies[2] === null && cat.copies[3] === null && cat.copies[4] === '小兔子灯', `copies have their own ids, up to each piece's limit (${JSON.stringify(cat.copies)})`);
+    // the shop
+    await sheet(p, 'shop');
+    const shop = await p.evaluate(() => ({ title: document.querySelector('.hm-sheet-top b').textContent, tabs: [...document.querySelectorAll('.hm-sheet [data-shop-tab]')].map((x) => x.textContent), on: document.querySelector('.hm-sheet .hm-dz-tab.on').dataset.shopTab, cards: document.querySelectorAll('.hm-sheet .hm-dz-it').length, art: document.querySelectorAll('.hm-sheet .hm-dz-it svg').length }));
+    ok(shop.title.includes('小店') && shop.tabs.join('|') === '花园 14|屋里 13|墙上 8|节日' && shop.on === 'garden' && shop.cards === 14 && shop.art === 14, `🎁 小店 has 花园 / 屋里 / 墙上 / 节日, opens on 花园 on an ordinary day, every piece drawn (${shop.tabs.join(' ')}; ${shop.cards} cards)`);
+    const c0 = await p.evaluate(() => App.coinsTest ? App.coinsTest() : null);
+    for (const id of ['hm_d_swing', 'hm_d_flowerbed']) { await p.click(`.hm-sheet [data-buy="${id}"]`); await sleep(350); }
+    const second = await p.evaluate(() => { const b = document.querySelector('.hm-sheet [data-buy="hm_d_flowerbed_2"]'); return b ? b.textContent : null; });
+    await p.click('.hm-sheet [data-buy="hm_d_flowerbed_2"]'); await sleep(350);
+    const led = await p.evaluate(() => JSON.parse(localStorage.getItem('love_score_data')).decorOwned.filter((r) => /^hm_d_/.test(r.itemId)).map((r) => r.itemId + ':' + r.ptsSpent));
+    ok(led.join(' ') === 'hm_d_swing:120 hm_d_flowerbed:60 hm_d_flowerbed_2:60' && /再买一个/.test(second || ''), `bought through the 小窝's own ledger, a second 花坛 as 「再买一个」 (${led.join(' ')})`);
+    // 去摆: 布置 opens with it put out where you are looking, on a lawn
+    await p.click('.hm-sheet [data-dz-go="hm_d_swing"]'); await sleep(600);
+    const a = await p.evaluate(() => { const T = HomeGame.test, q = T.dz().find((x) => x.id === 'hm_d_swing'), c = q && T.dzClamp('hm_d_swing', q.x, q.y);
+      const tray = document.querySelector('.hm-dz-tray').getBoundingClientRect(), band = document.querySelector('.hm-band').getBoundingClientRect();
+      return { arr: T.arr(), q, inR: !!c && Math.abs(c[0] - q.x) < .06 && Math.abs(c[1] - q.y) < .06 && (q.y > T.geo().floors[0].front || q.x < 40), walk: getComputedStyle(document.querySelector('.hm-ctl')).display, menu: getComputedStyle(document.querySelector('.hm-menu')).display, above: band.bottom <= tray.top + 1 }; });
+    ok(a.arr && a.arr.sel === 'hm_d_swing' && a.q && a.q.placed && a.inR, `「去摆」 opens 🎨 布置 with the swing out and picked, on a lawn (${a.q && a.q.x}, ${a.q && a.q.y})`);
+    ok(a.walk === 'none' && a.menu === 'none' && a.above, `while arranging the walking buttons and menus give way to the tray, and the whole house stands above it (${a.walk}, ${a.menu}, above: ${a.above})`);
+    // a real drag: it follows the pointer and stays where garden pieces may stand
+    const box = await p.evaluate(() => { const e = document.querySelector('.hm-dz-item[data-dz="hm_d_swing"]').getBoundingClientRect(); return [e.left + e.width / 2, e.top + e.height * .6]; });
+    await p.mouse.move(box[0], box[1]); await p.mouse.down(); for (let k = 1; k <= 10; k++) { await p.mouse.move(box[0] - k * 9, box[1] - k * 3); await sleep(16); } await p.mouse.up(); await sleep(500);
+    const moved = await p.evaluate(() => HomeGame.test.dz().find((x) => x.id === 'hm_d_swing'));
+    ok(moved.x < a.q.x - 2, `dragged with a real pointer, it follows (${a.q.x} → ${moved.x}, ${moved.y})`);
+    await p.click('.hm-dz-tool [data-a="arr-flip"]'); await sleep(300);
+    const fl = await p.evaluate(() => ({ q: HomeGame.test.dz().find((x) => x.id === 'hm_d_swing'), dom: !!document.querySelector('.hm-dz-item[data-dz="hm_d_swing"] .hm-dz-fl') }));
+    ok(fl.q.fl && fl.dom, '↔ 翻转 turns it round');
+    // the rules of where things go: a room piece can't go on the lawn, a wall piece hangs under the ceiling
+    const rules = await p.evaluate(() => { const T = HomeGame.test, g = T.geo();
+      const lawnR = T.dzClamp('hm_d_piano', 20, 95), lawnG = T.dzClamp('hm_d_bush', 20, 95), deepG = T.dzClamp('hm_d_bush', 70, 85), wall = T.dzClamp('hm_d_fairy', 66, 20);
+      return { lawnR, lawnG, deepG, wall, F0: g.floors[0], F1: g.floors[1] }; });
+    ok(rules.lawnR[0] >= 40 && rules.lawnR[1] <= rules.F0.front, `a room piece dragged onto the lawn stays in a room (${rules.lawnR.map((v) => v.toFixed(1))})`);
+    ok(rules.lawnG[0] === 20 && rules.lawnG[1] === 95 && rules.deepG[1] > rules.F0.front, `a garden piece goes on the lawn, and inside the house it is pushed out onto the lawn in front (${rules.deepG.map((v) => v.toFixed(1))})`);
+    ok(rules.wall[1] > 24 && rules.wall[1] < rules.F1.back, `a wall piece hangs on a wall, under the ceiling (${rules.wall.map((v) => v.toFixed(1))})`);
+    // 收起 and 完成; the save keeps it, and the house shows it there next time
+    await p.click('.hm-dz-tray [data-dz-card="hm_d_flowerbed"]'); await sleep(400);
+    await p.click('.hm-dz-tool [data-a="arr-stow"]'); await sleep(400);
+    const st = await p.evaluate(() => ({ dz: HomeGame.test.dz().map((x) => x.id), card: document.querySelector('.hm-dz-tray [data-dz-card="hm_d_flowerbed"] small').textContent }));
+    ok(!st.dz.includes('hm_d_flowerbed') && /收起/.test(st.card), `↶ 收起 puts it back in the tray (「${st.card}」)`);
+    await p.click('[data-a="arr-done"]'); await sleep(500);
+    const done = await p.evaluate(() => ({ arr: HomeGame.test.arr(), walk: getComputedStyle(document.querySelector('.hm-ctl')).display }));
+    ok(!done.arr && done.walk !== 'none', '完成 brings the walking buttons back');
+    const sv = await saved(p);
+    ok(sv && sv.data && sv.data.deco && sv.data.deco.hm_d_swing && sv.data.deco.hm_d_swing[2] === 1 && !sv.data.deco.hm_d_flowerbed, `the house save holds where it stands and that it's turned (${JSON.stringify(sv && sv.data && sv.data.deco)})`);
+    await p.evaluate(() => App.closeHome()); await enter(p);
+    const back = await p.evaluate(() => ({ q: HomeGame.test.dz().find((x) => x.id === 'hm_d_swing'), dom: !!document.querySelector('.hm-dz-item[data-dz="hm_d_swing"] .hm-dz-fl') }));
+    ok(back.q && Math.abs(back.q.x - moved.x) < .11 && back.dom, 'opened again, it is where you left it, still turned');
+    ok(!errs.length, 'no page errors ' + errs.join(' | '));
+    await ctx.close();
+  }
+  // standing on the floors: walked round, under you, on the walls; the lamp you already had; at night; the keyboard
+  {
+    const deco = { hm_d_piano: [66, 80.6, 0], hm_d_wardrobe: [80, 90.6, 0], hm_d_ruground: [60, 86, 0], hm_d_fairy: [66, 70, 0], hm_d_mushlamp: [30, 96, 0], hm_d_fountain: [12, 95, 0] };
+    const { p, ctx, errs } = await open(browser, { when: '2026-11-25T21:10:00', data: seed({ owned: PIECES, save: { data: { v: 1, pots: [], picked: 0, album: {}, log: [], pos: {}, deco }, rev: 1 } }) });
+    await enter(p);
+    const r = await p.evaluate(() => { const T = HomeGame.test, g = T.geo(), el = (id) => document.querySelector(`.hm-dz-item[data-dz="${id}"]`), z = (id) => +el(id).style.zIndex, me = document.querySelector('.hm-ch');
+      return { all: T.dz().filter((q) => q.placed).length, behind: T.blocked(66, 80.1, 0), front: T.blocked(80, 90.4, 0), passY: g.passY[0], rug: z('hm_d_ruground'), wall: z('hm_d_fairy'), piano: z('hm_d_piano'), actor: me ? +getComputedStyle(me).zIndex : null,
+        glow: el('hm_d_mushlamp').classList.contains('hm-glows'), night: !!document.querySelector('.hm-scene.hm-night'), lamp: T.dz().find((q) => q.id === 'hm_lamp') }; });
+    ok(r.all === 6, `six pieces from the save stand in the house (${r.all})`);
+    ok(r.behind && !r.front, `you walk round the piano at the back of the 客厅, but a wardrobe across the front strip (y > ${r.passY.toFixed(1)}), where you go between rooms, never blocks the way`);
+    ok(r.rug < r.actor && r.wall < r.rug && r.piano > r.rug, `a rug lies under the two of you (z ${r.rug} < ${r.actor}), the star lights hang behind everything (${r.wall}), the piano stands by where it is (${r.piano})`);
+    ok(r.night && r.glow, 'at night the mushroom lamps glow like the house\'s own lamps');
+    ok(r.lamp && !r.lamp.placed && Math.abs(r.lamp.y - 98.6) < .01, `the 花园小路灯 you already had stands in its old place until you move it (${r.lamp && r.lamp.x}, ${r.lamp && r.lamp.y})`);
+    // a walk across the 客厅 goes round the piano
+    const walk = await p.evaluate(() => { const T = HomeGame.test; T.teleport(56, 0, 80.4); const path = T.route(76, 80.4, 0); return path.map((q) => [+q.x.toFixed(1), +q.y.toFixed(1)]); });
+    ok(walk.length >= 2 && walk.some((q) => q[1] > 81.2), `a walk past the piano goes round it (${JSON.stringify(walk)})`);
+    // where a piece may stand, the house's way: never inside the bed, a pot or the pond; a rug may lie under the bed; a wide
+    // piece stays inside the walls at any depth; a picture keeps clear of the window
+    const pl = await p.evaluate(() => { const T = HomeGame.test, g = T.geo(), hit = (a, b) => a.x0 < b.x1 && a.x1 > b.x0 && a.y0 < b.y1 && a.y1 > b.y0;
+      const bed = T.obst().find((o) => o.what === 'bed' && o.fi === 1), bedR = { x0: bed.x0 + 1.2, x1: bed.x1 - 1.2, y0: bed.y0 + .5, y1: bed.y1 - .5 };
+      const ward = T.dzFree('hm_d_wardrobe', (bedR.x0 + bedR.x1) / 2, bedR.y1 - .3), wardR = T.dzRect('hm_d_wardrobe', ward[0], ward[1]);
+      const pot = T.obst().find((o) => o.what === 'pot' && o.fi === 0), potR = { x0: pot.x0 + 1.2, x1: pot.x1 - 1.2, y0: pot.y0 + .5, y1: pot.y1 - .5 };
+      const bush = T.dzFree('hm_d_bush', (potR.x0 + potR.x1) / 2, potR.y1 - .2), bushR = T.dzRect('hm_d_bush', bush[0], bush[1]);
+      const pond = { x0: 3, x1: 27, y0: 93.6, y1: 98.6 }, fnt = T.dzFree('hm_d_fountain', 15, 96), fntR = T.dzRect('hm_d_fountain', fnt[0], fnt[1]), pic = T.dzFree('hm_d_picnic', 15, 96), picR = T.dzRect('hm_d_picnic', pic[0], pic[1]);
+      const rug = T.dzFree('hm_d_ruground', (bedR.x0 + bedR.x1) / 2, bedR.y1 - .3);
+      const F0 = g.floors[0], y = 84, pi = T.dzClamp('hm_d_piano', 30, y), u = (F0.front - y) / (F0.front - F0.back), half = T.DECO.piano.w * T.depth(y, 0) / 2 * .86;
+      const win = (() => { const r = { x0: 40, x1: 92, top: 24, f: 1, win: [.36, 7, 7.5] }, F1 = g.floors[1], dx = Math.min(4.2, 52 * .12), a0 = r.x0 + dx, b0 = r.x1 - dx, top = r.top + 2.4, cx = a0 + (b0 - a0) * .36, wy = top + (F1.back - top) * .22; return { x0: cx - 3.5, x1: cx + 3.5, y0: wy, y1: wy + 7.5, cx, cy: wy + 4 }; })();
+      const pc = T.dzFree('hm_d_picture', win.cx, win.cy + 4), pcR = T.dzRect('hm_d_picture', pc[0], pc[1]);
+      return { ward: !hit(wardR, bedR), bush: !hit(bushR, potR), fnt: !hit(fntR, pond), picnic: !hit(picR, pond), rug: Math.abs(rug[0] - (bedR.x0 + bedR.x1) / 2) < .1, piano: pi[0] - half >= 40 + Math.min(4.2, 52 * .12) * u - .01, pc: !hit(pcR, win), pi, pcp: pc }; });
+    ok(pl.ward && pl.bush, 'a piece dropped on the bed or on a pot slides to the nearest clear spot, the house\'s own footprints');
+    ok(pl.fnt && pl.picnic, 'nothing goes in the pond — not even the picnic blanket');
+    ok(pl.rug, 'a rug may lie under the bed');
+    ok(pl.piano, `a wide piece stays inside the walls, which lean in towards the back (the piano at ${pl.pi.map((v) => v.toFixed(1))})`);
+    ok(pl.pc, `a picture keeps clear of the window (${pl.pcp.map((v) => v.toFixed(1))})`);
+    // while you drag, where it may go glows; it goes when you let go
+    await p.evaluate(() => HomeGame.test.arrOpen('hm_d_mushlamp')); await sleep(400);
+    const mb = await p.evaluate(() => { const e = document.querySelector('.hm-dz-item[data-dz="hm_d_mushlamp"]').getBoundingClientRect(); return [e.left + e.width / 2, e.top + e.height * .6]; });
+    await p.mouse.move(mb[0], mb[1]); await p.mouse.down(); for (let k = 1; k <= 6; k++) { await p.mouse.move(mb[0] - k * 6, mb[1]); await sleep(16); }
+    const glow = await p.evaluate(() => ({ zones: document.querySelectorAll('.hm-dz-zones polygon').length, lift: !!document.querySelector('.hm-dz-drag') }));
+    await p.mouse.up(); await sleep(300);
+    const after = await p.evaluate(() => document.querySelectorAll('.hm-dz-zones').length);
+    ok(glow.zones >= 2 && glow.lift && after === 0, `while dragging, the lawns it may go on glow (${glow.zones}) and the piece lifts; they go when you let go`);
+    await p.evaluate(() => HomeGame.test.arrClose()); await sleep(200);
+    // the lamp moves too, and goes back to its old place
+    await p.evaluate(() => HomeGame.test.arrOpen('hm_lamp')); await sleep(400);
+    await p.evaluate(() => HomeGame.test.act({ t: 'place', k: 'hm_lamp', x: 22, y: 97, fl: 0 })); await sleep(300);
+    const lm = await p.evaluate(() => HomeGame.test.dz().find((q) => q.id === 'hm_lamp'));
+    await p.click('.hm-dz-tool [data-a="arr-stow"]'); await sleep(300);
+    const lm2 = await p.evaluate(() => HomeGame.test.dz().find((q) => q.id === 'hm_lamp'));
+    ok(lm.placed && lm.x === 22 && !lm2.placed && Math.abs(lm2.y - 98.6) < .01, `the lamp can be moved, and 「放回原处」 puts it back in its row (${lm.x} → ${lm2.x})`);
+    // the keyboard: ← moves the piece you picked, F turns it, Delete puts it away, Esc is 完成
+    await p.evaluate(() => HomeGame.test.arrPick('hm_d_piano')); await sleep(300);
+    const k0 = await p.evaluate(() => HomeGame.test.dz().find((q) => q.id === 'hm_d_piano'));
+    await p.keyboard.press('ArrowLeft'); await sleep(150); await p.keyboard.press('f'); await sleep(150);
+    const k1 = await p.evaluate(() => HomeGame.test.dz().find((q) => q.id === 'hm_d_piano'));
+    await p.keyboard.press('Delete'); await sleep(150);
+    const k2 = await p.evaluate(() => HomeGame.test.dz().some((q) => q.id === 'hm_d_piano'));
+    await p.keyboard.press('Escape'); await sleep(200);
+    const k3 = await p.evaluate(() => ({ arr: HomeGame.test.arr(), open: !!HomeGame.test.state() }));
+    ok(k1.x < k0.x && k1.fl && !k2 && !k3.arr && k3.open, `on a laptop: ← moves it (${k0.x} → ${k1.x}), F turns it, Delete puts it away, Esc is 完成 and leaves the house open`);
+    ok(!errs.length, 'no page errors ' + errs.join(' | '));
+    await ctx.close();
+  }
+  // during a festival the shop opens on 节日
+  {
+    const { p, ctx } = await open(browser, { when: '2026-12-20T15:00:00', data: seed({ owned: ['hm_lv2'], entries: POINTS(3000) }) });
+    await enter(p); await sheet(p, 'shop');
+    const on = await p.evaluate(() => document.querySelector('.hm-sheet .hm-dz-tab.on').dataset.shopTab);
+    ok(on === 'fest', `in the week before 圣诞 the shop opens on its 节日 tab (${on})`);
+    await ctx.close();
+  }
+  // every screen, both themes: the top bar and the tray fit, the house above the tray, nothing off the side; reduced motion
+  for (const [w, h, theme, reduced] of [[360, 740, 'light', false], [390, 844, 'dark', false], [844, 390, 'light', false], [1280, 800, 'dark', true]]) {
+    const { p, ctx, errs } = await open(browser, { w, h, theme, reduced, data: seed({ owned: PIECES, save: { data: { v: 1, pots: [], picked: 0, album: {}, log: [], pos: {}, deco: { hm_d_fountain: [12, 95, 0] } }, rev: 1 } }) });
+    await enter(p);
+    await p.evaluate(() => HomeGame.test.arrOpen('hm_d_fountain')); await sleep(500);
+    const m = await p.evaluate(() => { const q = (s) => document.querySelector(s).getBoundingClientRect(), top = q('.hm-dz-top'), tray = q('.hm-dz-tray'), band = q('.hm-band'), row = document.querySelector('.hm-dz-cards');
+      const water = document.querySelector('.hm-dz-water'), bg = getComputedStyle(document.querySelector('.hm-dz-tray')).backgroundColor;
+      return { inX: top.left >= 0 && top.right <= innerWidth && tray.left >= 0 && tray.right <= innerWidth, inY: top.top >= 0 && tray.bottom <= innerHeight, above: band.bottom <= tray.top + 1, under: band.top >= top.bottom - 1 || band.top > 0,
+        side: tray.top < 70 && top.right <= tray.left && HomeGame.test.viewW() <= tray.left, house: Math.round(band.height),
+        over: document.documentElement.scrollWidth - innerWidth, scrolls: row.scrollWidth > row.clientWidth || row.scrollHeight > row.clientHeight, cards: row.children.length, anim: water ? getComputedStyle(water).animationName : 'none', bg }; });
+    if (h < 520 && w > h) ok(m.inX && m.inY && m.side && m.over <= 0, `${w}×${h} ${theme}: held sideways the tray stands at the right, the top bar beside it, the house keeps its height (${JSON.stringify({ side: m.side, house: m.house, over: m.over })})`);
+    else ok(m.inX && m.inY && m.above && m.over <= 0, `${w}×${h} ${theme}: the top bar and the tray on the screen, the house above the tray, nothing off the side (${JSON.stringify({ above: m.above, over: m.over })})`);
+    if (w === 390) ok(m.scrolls, `…the tray's row scrolls sideways when there are more pieces than fit (${m.cards} cards)`);
+    if (reduced) ok(m.anim === 'none', `reduced motion: the fountain's water stands still (${m.anim})`);
+    else if (w === 360) ok(m.anim !== 'none', `the fountain's water runs (${m.anim})`);
+    if (theme === 'dark') ok(!/255, 255, 255/.test(m.bg), `dark: the tray is the house's dark card (${m.bg})`);
+    ok(!errs.length, 'no page errors ' + errs.join(' | '));
+    await ctx.close();
+  }
+  }
+
+  if (want(14)) {
+  console.log('\n14. The night sky: stars that twinkle, the real moon, 流星 the same on both phones, a wish (asked 2026-11-30)');
+  const night = '2026-11-25T21:30:00', shower = '2026-12-13T22:40:00';
+  // by day: no stars, no moon drawing, nothing waiting to fall
+  {
+    const { p, ctx, errs } = await open(browser);
+    await enter(p); await sleep(300);
+    const d = await p.evaluate(() => ({ ...HomeGame.test.sky(), shown: getComputedStyle(document.querySelector('.hm-sky .hm-star')).display }));
+    ok(d.shown === 'none' && !d.moon && !d.armed && !d.flying, `by day the stars are hidden, the sun is the sun, and no 流星 waits (${JSON.stringify({ shown: d.shown, moon: d.moon, armed: d.armed })})`);
+    ok(!errs.length, 'no page errors ' + errs.join(' | '));
+    await ctx.close();
+  }
+  // a night: thirty stars that twinkle, four bright ones, the moon as it really is tonight
+  {
+    const { p, ctx, errs } = await open(browser, { when: night, theme: 'time' });
+    await enter(p); await sleep(400);
+    const d = await p.evaluate(() => {
+      const sky = HomeGame.test.sky(), stars = [...document.querySelectorAll('.hm-sky .hm-star')];
+      const running = stars.filter((e) => e.getAnimations().some((a) => a.playState === 'running')).length;
+      const home = document.querySelector('.sky-bg .moon svg'), mine = document.querySelector('.hm-sun.hm-moon svg');
+      return { ...sky, shown: stars.filter((e) => getComputedStyle(e).display !== 'none').length, running, same: !!home && !!mine && home.outerHTML === mine.outerHTML };
+    });
+    ok(d.stars === 30 && d.shown === 30 && d.spk === 4, `30 stars at night, 4 of them four-pointed (${d.shown} shown)`);
+    ok(d.running === 30, `every star twinkles (${d.running} running)`);
+    ok(d.moon && d.same, 'the moon is drawn as it really is tonight — the same drawing as the home sky\'s (§7.15)');
+    ok(d.armed && !d.shower, `a 流星 is waiting to fall; an ordinary night is no shower (${JSON.stringify({ armed: d.armed, shower: d.shower })})`);
+    // the schedule: the same on any phone with the same couple; about one every 25 s; a shower night several a slot
+    const sch = await p.evaluate(() => { const T = HomeGame.test, s0 = Math.floor(Date.now() / 15000); let n = 0, bad = 0, sh = [];
+      for (let s = s0; s < s0 + 400; s++) for (const m of T.meteorsIn(s, '')) { n++; if (m.x < .03 || m.x > .97 || m.y < .03 || m.y > .35 || m.dur < 650 || m.dur > 1300 || !(m.a >= 16 && m.a <= 38 || m.a >= 142 && m.a <= 164) || m.t < s * 15000 || m.t >= (s + 1) * 15000) bad++; }
+      for (let s = s0; s < s0 + 100; s++) sh.push(T.meteorsIn(s, '双子座').length);
+      return { per: n / 400, bad, min: Math.min(...sh), max: Math.max(...sh), list: JSON.stringify(T.meteorsIn(s0 + 3, '')) + JSON.stringify(T.meteorsIn(s0 + 7, '双子座')), s0 }; });
+    ok(sch.per > .5 && sch.per < .7 && !sch.bad, `an ordinary night: ${(sch.per * 4).toFixed(1)} a minute, each one inside the sky, falling down and sideways (${sch.bad} out of bounds)`);
+    ok(sch.min >= 2 && sch.max <= 4, `a shower night: ${sch.min}–${sch.max} in every 15 s`);
+    const { p: p2, ctx: c2 } = await open(browser, { when: night, theme: 'time', w: 1280, h: 800 });
+    await enter(p2);
+    const other = await p2.evaluate((s0) => JSON.stringify(HomeGame.test.meteorsIn(s0 + 3, '')) + JSON.stringify(HomeGame.test.meteorsIn(s0 + 7, '双子座')), sch.s0);
+    ok(other === sch.list, 'another phone (another screen) works out exactly the same 流星 — nothing has to be sent');
+    await c2.close();
+    // the real showers, by the evening their peak night begins (±1), across a new year; after midnight it is still last night
+    const cal = await p.evaluate(() => { const T = HomeGame.test; return ['2026-12-12', '2026-12-13', '2026-12-14', '2026-12-15', '2027-01-02', '2027-01-04', '2026-12-31', '2026-08-12', '2026-11-17', '2026-11-25', '2027-05-05', '2026-10-21'].map((d) => T.showerOf(d)); });
+    ok(JSON.stringify(cal) === JSON.stringify(['双子座', '双子座', '双子座', '', '象限仪座', '象限仪座', '', '英仙座', '狮子座', '', '宝瓶座η', '猎户座']), `the meteor-shower calendar (${cal.join(',')})`);
+    await p.clock.setFixedTime(new Date('2026-12-14T02:10:00+08:00'));
+    ok(await p.evaluate(() => HomeGame.test.nightOf('2026-12-14')) === '2026-12-13', 'at 02:10 it is still the night that began the evening before');
+    await p.clock.setFixedTime(new Date(night + '+08:00'));
+    ok(!errs.length, 'no page errors ' + errs.join(' | '));
+    await ctx.close();
+  }
+  // a shower night: it says so once, and a 流星 falls by itself at its moment — behind the house, then gone
+  {
+    const { p, ctx, errs } = await open(browser, { when: shower, theme: 'time' });
+    await enter(p);
+    await p.waitForFunction(() => /双子座流星雨/.test(document.querySelector('.hm-toast')?.textContent || ''), null, { timeout: 4000 }).then(() => ok(true, 'a shower night says so when you come home: 「今晚是双子座流星雨」'), () => ok(false, 'a shower night says so when you come home'));
+    await p.evaluate(() => { window.__met = []; new MutationObserver((ms) => { for (const m of ms) for (const n of m.addedNodes) if (n.classList && n.classList.contains('hm-meteor')) window.__met.push({ parent: n.parentElement.className, at: performance.now() }); }).observe(document.querySelector('.hm-sky'), { childList: true }); });
+    const m = await p.evaluate(() => HomeGame.test.sky().next);
+    await p.clock.setFixedTime(new Date(m.t - 400)); await p.evaluate(() => HomeGame.test.tick());
+    await sleep(1100);
+    const seen = await p.evaluate(() => window.__met);
+    ok(seen.length >= 1 && seen[0].parent === 'hm-sky', `a 流星 falls on its own at its moment, in the sky behind the house (${JSON.stringify(seen[0] || null)})`);
+    await sleep(1600);
+    ok(await p.evaluate(() => HomeGame.test.sky().flying) === 0, 'and is gone again once it has fallen');
+    await p.evaluate(() => HomeGame.close()); await sleep(300); await enter(p); await sleep(2600);
+    ok(!/流星雨/.test(await toast(p)), 'coming home again the same night, it is not said twice');
+    ok(!errs.length, 'no page errors ' + errs.join(' | '));
+    await ctx.close();
+  }
+  // a wish: a tap on the open sky while a 流星 is in it — not a walk; once a 流星 each; after it, a tap walks again
+  {
+    const { p, ctx, errs } = await open(browser, { when: night, theme: 'time' });
+    await enter(p); await idle(p); await settle(p);
+    const sky = await p.evaluate(() => { const T = HomeGame.test, L = T.LVS[T.state().lv], [rx0, rx1, ra] = L.roof; return { x: (rx0 + rx1) / 2, y: ra - 8, air: T.inAir((rx0 + rx1) / 2, ra - 8), wall: T.inAir((rx0 + rx1) / 2, L.floors[0].back - 4) }; });
+    ok(sky.air && !sky.wall, 'the open sky is above the roof; a wall is not sky');
+    const [sx, sy] = await screenAt(p, sky.x, sky.y);
+    const onScene = await p.evaluate(([x, y]) => { const t = document.elementFromPoint(x, y); return !!t && !!t.closest('.hm-scene') && !t.closest('button'); }, [sx, sy]);
+    ok(onScene, 'that point is open sky on the screen (no button over it)');
+    const before = (await st(p)).cs;
+    await p.evaluate(() => HomeGame.test.fly({ id: 77, t: Date.now(), x: .3, y: .12, a: 26, len: 1, dist: .4, dur: 900 }));
+    await p.mouse.click(sx, sy); await sleep(250);
+    const w1 = await p.evaluate(() => ({ live: HomeGame.test.sky().live, say: [...document.querySelectorAll('.hm-say')].map((e) => e.textContent) }));
+    const after = (await st(p)).cs;
+    ok(w1.live && w1.live.wished.cs === 1 && w1.say.some((t) => /许了个愿/.test(t)), `a tap on the sky while a 流星 falls makes a wish (${w1.say.join(' / ')})`);
+    ok(Math.abs(after.x - before.x) < .01 && !after.path, 'and does not walk you anywhere');
+    await p.mouse.click(sx, sy); await sleep(200);
+    ok(await p.evaluate(() => document.querySelectorAll('.hm-say').length) === w1.say.length, 'one wish a 流星: a second tap on the same one does nothing more');
+    await sleep(2600);
+    await p.mouse.click(sx, sy); await sleep(300);
+    const s2 = (await st(p)).cs;
+    ok(!(await p.evaluate(() => HomeGame.test.sky().live)) && (s2.path || Math.abs(s2.x - before.x) > .5), 'once it has gone, a tap on the sky walks you to the back of the floor as before');
+    ok(!errs.length, 'no page errors ' + errs.join(' | '));
+    await ctx.close();
+  }
+  // reduced motion: the stars stand still and nothing falls; 中秋 keeps its big golden moon; other screens and themes
+  {
+    const { p, ctx, errs } = await open(browser, { when: night, theme: 'time', reduced: true });
+    await enter(p); await sleep(300);
+    const d = await p.evaluate(() => { HomeGame.test.fly({ id: 5, t: Date.now(), x: .3, y: .1, a: 25, len: 1, dist: .3, dur: 800 }); return { ...HomeGame.test.sky(), anim: [...document.querySelectorAll('.hm-sky .hm-star')].filter((e) => e.getAnimations().length).length }; });
+    ok(d.stars === 30 && !d.anim && !d.armed && !d.flying, `reduced motion: the stars are there and stand still, no 流星 (${JSON.stringify({ anim: d.anim, armed: d.armed, flying: d.flying })})`);
+    ok(!errs.length, 'no page errors ' + errs.join(' | '));
+    await ctx.close();
+  }
+  {
+    const { p, ctx, errs } = await open(browser, { when: '2026-09-25T21:00:00', theme: 'time' });
+    await enter(p); await sleep(300);
+    const d = await p.evaluate(() => ({ moon: HomeGame.test.sky().moon, fest: HomeGame.test.state().fest, w: document.querySelector('.hm-sun').getBoundingClientRect().width }));
+    ok(d.fest === 'midautumn' && !d.moon && d.w > 50, `中秋 night keeps its big golden full moon (${JSON.stringify(d)})`);
+    ok(!errs.length, 'no page errors ' + errs.join(' | '));
+    await ctx.close();
+  }
+  for (const [w, h, theme] of [[360, 740, 'light'], [844, 390, 'dark'], [1280, 800, 'light']]) {
+    const { p, ctx, errs } = await open(browser, { when: night, theme, w, h });
+    await enter(p); await sleep(300);
+    const d = await p.evaluate(() => { HomeGame.test.fly({ id: 9, t: Date.now(), x: .9, y: .3, a: 160, len: 1.3, dist: .48, dur: 1300 });
+      const el = document.querySelector('.hm-meteor'), an = el && el.getAnimations()[0]; if (an) { an.pause(); an.currentTime = 0; }
+      const r0 = el ? el.getBoundingClientRect() : null; if (an) an.currentTime = 1290; const r1 = el ? el.getBoundingClientRect() : null;
+      const sky = document.querySelector('.hm-sky').getBoundingClientRect();
+      return { ...HomeGame.test.sky(), r0: r0 && [r0.left, r0.top], r1: r1 && [r1.left, r1.top], sky: [sky.left, sky.top, sky.right, sky.bottom], over: document.documentElement.scrollWidth - innerWidth }; });
+    const inSky = d.r0 && d.r1 && [d.r0, d.r1].every(([x, y]) => x >= d.sky[0] - 2 && x <= d.sky[2] + 2 && y >= d.sky[1] - 2 && y <= d.sky[3] + 2);
+    ok(d.moon && d.stars === 30 && inSky && d.over <= 0, `${w}×${h} ${theme}: the moon and the stars, and a 流星 from the far side stays in the sky from start to end (${JSON.stringify({ r0: d.r0 && d.r0.map(Math.round), r1: d.r1 && d.r1.map(Math.round), sky: d.sky.map(Math.round) })})`);
+    ok(!errs.length, 'no page errors ' + errs.join(' | '));
     await ctx.close();
   }
   }

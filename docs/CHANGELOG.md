@@ -12,6 +12,39 @@ message. They are written to explain the reasoning, not just the diff.
 
 ---
 
+## 2026-11-30 — 星星会眨眼，还有流星
+
+- 「我们的家」的夜空：30 颗星星各自一闪一闪，最亮的四颗是四角星；淡淡的银河；月亮是今晚真实的样子（以前每晚都是满月）。
+- 流星：平常的夜里大约每 25 秒一颗，从屋后的天上划过；真的流星雨那几晚（双子座 12-13 前后、英仙座 8-12……）一阵一阵地来，进家门时会说一声。两部手机看到的是同一颗，同一刻。
+- 流星划过的时候点一下天空就是许愿：TA 的手机上会看到；两个人对着同一颗许愿，两边都会冒出爱心。
+- 首页：流星以前是尾巴朝前飞、而且在卡片后面看不见，现在两颗流星（一颗从左、一颗从右）头朝前从卡片上方的天空划过，那里也多了几颗星星。
+- 不想看动画（减少动态效果）时，星星不闪、没有流星。
+
+## 2026-11-29 (night) — 🎨 布置: decorate 我们的家 yourselves
+
+35 new things for the garden, the rooms and the walls — a swing for two, a cherry tree, a fountain, a picnic blanket, a
+rose arch, a piano, a fireplace, rugs, a wardrobe, a fish tank, pictures, star lights and more — in the 🎁 小店, which now
+always has something to buy (花园 / 屋里 / 墙上, and 节日 for the festival things). Buy one, then 🏠 房子 › 🎨 布置: tap it,
+drag it where you like — the garden, the lawn in front of the house, any room, the walls — turn it round or put it away.
+It follows the house's own rules: nothing ends up inside the bed, a pot, the pond or another piece; nothing pokes through
+a wall; what stands further back is behind what stands in front; you walk round the big things but never get shut out of
+a doorway. Where something may go glows while you drag it. Held sideways, the tray moves to the side so the house stays
+big. Both of you see the same house, and the one not arranging sees the pieces move. The lamp, snowman and other festival
+things you already had can be moved too.
+
+## 2026-11-29 (evening) — 卡丁车 with two people on one phone, smoother; a drift that went the wrong way
+
+Two people racing on one phone run more smoothly: on the slow-phone test the middle run went from 55 to 57 frames a
+second and the slowest from 31 to 54, with far fewer hitches, held sideways or face to face. Each half of the screen does
+less: it no longer draws road walls and stars that are past its edge, it reuses a ready picture of the other kart and
+driver instead of painting them piece by piece, and it redraws its words only when its own words change. The two halves'
+clocks always show the same time. Nothing looks different.
+
+Fixed: holding ← at speed next to the left edge of the road could start a drift to the RIGHT (and → by the right edge, a
+drift to the left) — the automatic drift took its direction from the steering help's pull back onto the road instead of
+from your hands, and the drift then slid you off the road anyway. A drift now always goes the way you steer, and none
+starts by itself while the steering help is pulling you back.
+
 ## 2026-11-29 — 卡丁车 smooth on slow phones, and which version you have
 
 卡丁车 runs smoothly on a slow phone now: on the slow-phone test it went from 24–34 frames a second to 57–60 on every
@@ -20,7 +53,7 @@ as you turn, trees, karts, drivers and pets are drawn once at a handful of sizes
 only redrawn when they change, and the pictures a race needs are made during the countdown instead of in the middle of
 the race. A phone that still can't keep up draws the world a little softer, never the words.
 
-设置 now says which version your phone has and when it went live — 「版本 v-100 · 11月29日 10:30 更新」 — and the first
+设置 now says which version your phone has and when it went live — 「版本 v-100 · 11月29日 12:01 更新」 — and the first
 time you open the app after an update it says 「已更新到 v-100 · …」 once.
 
 ## 2026-11-29 (late) — the same 3D CS and YY in every game

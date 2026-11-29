@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, viewport-fit=cover">
   <!-- HTML freshness marker: app.js checks this and force-reloads once if the
        cached index.html is older than the running app.js expects -->
-  <meta name="app-html-v" content="2026.11.25a">
+  <meta name="app-html-v" content="2026.11.30a">
   <title>🐾 恋爱积分簿</title>
   <script>
     // Stamp theme AND time-of-day before first paint (no flash).
@@ -2546,18 +2546,55 @@
       0%, 100% { opacity: 0.16; transform: scale(0.8); }
       50%      { opacity: 0.95; transform: scale(1.2); }
     }
-    /* Night: a shooting star streaks by every ~11s */
+    /* Night: 流星 — one every ~11s from the left, one every ~17s from the right, across the strip above
+       the couple's card (on a phone the rest of the sky is behind the cards). Bright head first, tail behind;
+       the path and the tilt are both in vw, so the streak points the way it flies on any screen. */
     .sky-bg .shooting-star {
-      position: absolute; top: 14%; left: -10%;
-      width: 110px; height: 2px; border-radius: 2px;
-      background: linear-gradient(90deg, rgba(255,255,255,0.95), rgba(255,255,255,0));
-      transform: rotate(14deg); opacity: 0;
-      animation: shoot 11s ease-in 5s infinite;
+      position: absolute; top: 0.6%; left: -12%;
+      width: 120px; height: 2px; border-radius: 2px;
+      background: linear-gradient(90deg, rgba(220,232,255,0), rgba(220,232,255,0.55) 55%, #fff);
+      opacity: 0;
+      animation: shoot 11s linear 5s infinite;
     }
+    .sky-bg .shooting-star::after {
+      content: ''; position: absolute; right: -2.5px; top: -2px; width: 6px; height: 6px; border-radius: 50%;
+      background: #fff; box-shadow: 0 0 8px 3px rgba(196,216,255,0.85);
+    }
+    .sky-bg .shooting-star.ss2 {
+      left: auto; right: -12%; top: 0.3%;
+      background: linear-gradient(270deg, rgba(220,232,255,0), rgba(220,232,255,0.55) 55%, #fff);
+      animation: shoot2 17s linear 9s infinite;
+    }
+    .sky-bg .shooting-star.ss2::after { right: auto; left: -2.5px; }
     @keyframes shoot {
-      0%, 90%  { opacity: 0; transform: translate3d(0,0,0) rotate(14deg); }
-      91%      { opacity: 0.9; }
-      97%, 100%{ opacity: 0; transform: translate3d(115vw, 42vh, 0) rotate(14deg); }
+      0%, 88%  { opacity: 0; transform: translate3d(0,0,0) rotate(11deg); }
+      89.5%    { opacity: 1; }
+      95%      { opacity: 0.9; }
+      97%, 100%{ opacity: 0; transform: translate3d(70vw, 13.6vw, 0) rotate(11deg); }
+    }
+    @keyframes shoot2 {
+      0%, 92%  { opacity: 0; transform: translate3d(0,0,0) rotate(-9deg); }
+      93%      { opacity: 1; }
+      97%      { opacity: 0.9; }
+      98.5%, 100% { opacity: 0; transform: translate3d(-60vw, 9.5vw, 0) rotate(-9deg); }
+    }
+    /* From a tablet up, the strip above the card is shallow and a wide screen's open sky is at the sides of the
+       centred column: each 流星 keeps to its own side (same tilt, a shorter way) rather than ending behind the card. */
+    @media (min-width: 600px) {
+      .sky-bg .shooting-star { animation-name: shoot-w; }
+      .sky-bg .shooting-star.ss2 { animation-name: shoot2-w; }
+      @keyframes shoot-w {
+        0%, 88%  { opacity: 0; transform: translate3d(0,0,0) rotate(11deg); }
+        89.5%    { opacity: 1; }
+        95%      { opacity: 0.9; }
+        97%, 100%{ opacity: 0; transform: translate3d(30vw, 5.83vw, 0) rotate(11deg); }
+      }
+      @keyframes shoot2-w {
+        0%, 92%  { opacity: 0; transform: translate3d(0,0,0) rotate(-9deg); }
+        93%      { opacity: 1; }
+        97%      { opacity: 0.9; }
+        98.5%, 100% { opacity: 0; transform: translate3d(-27vw, 4.28vw, 0) rotate(-9deg); }
+      }
     }
     /* Theme switching: sun+clouds by day, moon+stars by night */
     html[data-theme="dark"] .clouds-bg,
@@ -2640,7 +2677,7 @@
       background: linear-gradient(180deg, rgba(26,40,84,0.55), rgba(26,40,84,0.12) 34%, transparent 56%); }
     @media (prefers-reduced-motion: reduce) {
       .sky-bg .sun::before, .sky-bg .sun-core, .sky-bg .moon,
-      .sky-bg .star, .sky-bg .shooting-star { animation: none; }
+      .sky-bg .star, .sky-bg .shooting-star, .sky-bg .shooting-star.ss2 { animation: none; }
     }
 
     /* ── 节日效果：跨年/春节烟花、情人节爱心、中秋灯笼、圣诞彩灯、端午龙舟 ──
@@ -4102,7 +4139,14 @@
   <span class="star" style="--x:38%; --y:76%; --s:2.5px; --d:1.9s"></span>
   <span class="star" style="--x:68%; --y:72%; --s:2px;   --d:2.8s"></span>
   <span class="star" style="--x:90%; --y:82%; --s:2.5px; --d:1.2s"></span>
+  <!-- the strip above the couple's card: on a phone it is the only sky the cards leave open -->
+  <span class="star" style="--x:46%; --y:22px; --s:2px;   --d:0.7s"></span>
+  <span class="star" style="--x:41%; --y:60px; --s:2.5px; --d:2.2s"></span>
+  <span class="star" style="--x:54%; --y:42px; --s:2px;   --d:1.5s"></span>
+  <span class="star" style="--x:18%; --y:14px; --s:2px;   --d:3s"></span>
+  <span class="star" style="--x:74%; --y:9px;  --s:2px;   --d:0.4s"></span>
   <div class="shooting-star"></div>
+  <div class="shooting-star ss2"></div>
 </div>
 <div class="float-deco" style="top:10%;right:7%;animation-delay:0s">⭐</div>
 <div class="float-deco" style="top:22%;left:5%;animation-delay:1.8s">🐾</div>
