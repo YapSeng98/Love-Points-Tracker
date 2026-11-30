@@ -120,14 +120,14 @@ async function page(browser, when, { data = seed(), char, extraLS = {}, demo = t
     ok(await p.evaluate(() => localStorage.getItem('anniv_seen_2026-12-24') === '1'), '打开就记为看过');
     await sleep(2600); await p.screenshot({ path: (process.env.SHOTS || '/tmp') + '/02_date.png' });
     ok((await p.textContent('.anv-date')).trim() === '2024.12.24', '日期幕 2024.12.24');
-    await sleep(5500); await p.screenshot({ path: (process.env.SHOTS || '/tmp') + '/03_count.png' });
+    await p.waitForFunction(() => App._annivStateTest().scene === 'count', null, { timeout: 20000 }); await sleep(3800); await p.screenshot({ path: (process.env.SHOTS || '/tmp') + '/03_count.png' });
     ok((await p.textContent('.anv-count')).trim() === '731', '数字滚到 731');
     const s1 = await p.evaluate(() => App._annivStateTest());
-    ok(s1.built && s1.plan.join() === 'date,count,photos,things,letter,pet,end', '场景顺序 ' + s1.plan.join());
+    ok(s1.built && s1.plan.join() === 'open,date,count,photos,things,letter,pet,heart,end', '场景顺序（信封打开、两颗星星、照片串成的心） ' + s1.plan.join());
     ok(s1.data.things === 20, `「小事」按过去一年算、不含签到：${s1.data.things}`);
     ok(s1.data.letters === 3 && s1.data.photos.length === 4, '信 3 封、照片 4 张');
     ok(s1.data.quote === '遇见你，是我今年最好的运气', '引用的是 YY 写的信：' + s1.data.quote);
-    await sleep(2200); await p.screenshot({ path: (process.env.SHOTS || '/tmp') + '/04_photo.png' });
+    await p.waitForFunction(() => App._annivStateTest().scene === 'photos', null, { timeout: 20000 }); await sleep(1500); await p.screenshot({ path: (process.env.SHOTS || '/tmp') + '/04_photo.png' });
     const vis = await p.$$eval('.anv-pol.anv-on', a => a.length); ok(vis === 1, '一次只显示一张照片');
     // tap to pause / resume
     await p.mouse.click(195, 700); const tp = (await p.evaluate(() => App._annivStateTest())).t; await sleep(800);
@@ -139,20 +139,21 @@ async function page(browser, when, { data = seed(), char, extraLS = {}, demo = t
     ok((await p.evaluate(() => App._annivStateTest())).scene === 'things', '「这一年」幕');
     await p.waitForFunction(() => App._annivStateTest().scene === 'letter', null, { timeout: 20000 }).catch(() => {}); await sleep(3000); await p.screenshot({ path: (process.env.SHOTS || '/tmp') + '/06_letter.png' });
     ok((await p.evaluate(() => App._annivStateTest())).scene === 'letter', '「一句话」幕');
-    ok((await p.textContent('.anv-scene[data-s="letter"]')).includes('YY 写给你'), '「YY 写给你的第一封信里说」');
+    ok((await p.textContent('.anv-scene[data-s="letter"]')).includes('YY 写给你'), '「YY 写给你的第一封信里说」（电影里只用名字）');
     await p.waitForFunction(() => App._annivStateTest().scene === 'pet', null, { timeout: 15000 }).catch(() => {});
     await sleep(1800); await p.screenshot({ path: (process.env.SHOTS || '/tmp') + '/07_pet.png' });
     ok((await p.evaluate(() => App._annivStateTest())).scene === 'pet', '呆呆幕');
     ok(await p.$('.anv-pet svg') !== null && (await p.innerHTML('.anv-pet')).includes('#FF8FA0'), '呆呆戴派对帽');
-    await p.waitForFunction(() => !App._annivStateTest().playing, null, { timeout: 15000 });
+    await p.waitForFunction(() => !App._annivStateTest().playing, null, { timeout: 45000 });   // 呆呆, then the photo heart, then the end
     await sleep(3500); await p.screenshot({ path: (process.env.SHOTS || '/tmp') + '/08_end.png' });
     const st = await p.evaluate(() => App._annivStateTest());
     ok(st.scene === 'end' && !st.playing, '停在结尾');
-    ok((await p.textContent('.anv-names')).replace(/\s/g,'') === 'CS♥YY', 'CS ♥ YY');
+    ok((await p.textContent('.anv-names')).replace(/\s/g,'') === 'CS♥YY', '结尾：CS ♥ YY');
+    ok(await p.$('.anv-names .anv-hrt svg') !== null, '名字中间是画的心，不是 emoji');
     ok((await p.textContent('.anv-scene[data-s="end"]')).includes('第三年，也请多多指教'), '第三年，也请多多指教');
     // again
     await p.click('button[data-a="again"]'); await sleep(400);
-    ok((await p.evaluate(() => App._annivStateTest())).scene === 'date', '再看一次从头');
+    ok((await p.evaluate(() => App._annivStateTest())).scene === 'open', '再看一次从头（信封再打开一次）');
     // skip
     await p.click('.anv-skip'); await sleep(400);
     ok((await p.evaluate(() => App._annivStateTest())).scene === 'end', '跳过 → 结尾');
@@ -184,6 +185,7 @@ async function page(browser, when, { data = seed(), char, extraLS = {}, demo = t
   {
     const { p, ctx } = await page(browser, '2026-12-24T09:00:00+08:00', { char: 'char2' });
     ok((await p.textContent('.anv-env-to')).includes('给 YY 的'), '信封写「给 YY 的」');
+    ok(!(await p.evaluate(() => /宝贝|宝宝/.test(document.getElementById('anv-root').textContent))), '电影自己的字里没有「宝贝」或「宝宝」');
     await p.click('.anv-env', { force: true }); await sleep(1500);
     const s = await p.evaluate(() => App._annivStateTest());
     ok(s.data.quote === '今天好想你呀，下班一起吃火锅吧！', '引用的是 CS 写的信：' + s.data.quote);
@@ -226,7 +228,7 @@ async function page(browser, when, { data = seed(), char, extraLS = {}, demo = t
     const { p, ctx, errs } = await page(browser, '2026-12-24T09:00:00+08:00', { data: d });
     await p.click('.anv-env', { force: true }); await sleep(1500);
     const s = await p.evaluate(() => App._annivStateTest());
-    ok(s.plan.join() === 'date,count,things,end', '跳过照片、一句话、呆呆：' + s.plan.join());
+    ok(s.plan.join() === 'open,date,count,things,end', '跳过照片、一句话、呆呆、照片心：' + s.plan.join());
     ok(!errs.length, '无报错 ' + errs.join(' | '));
     await ctx.close();
   }
@@ -246,8 +248,9 @@ async function page(browser, when, { data = seed(), char, extraLS = {}, demo = t
   console.log('\n10. 宽屏 / iPad');
   for (const [w, h] of [[820, 1180], [1280, 800]]) {
     const { p, ctx } = await page(browser, '2026-12-24T09:00:00+08:00', { w, h });
-    await p.click('.anv-env', { force: true }); await sleep(10600);
-    await p.screenshot({ path: `shots/10_photo_${w}.png` });
+    await p.click('.anv-env', { force: true });
+    await p.waitForFunction(() => App._annivStateTest().scene === 'photos', null, { timeout: 30000 }); await sleep(1500);
+    await p.screenshot({ path: (process.env.SHOTS || '/tmp') + `/10_photo_${w}.png` });
     const box = await p.$eval('.anv-pol.anv-on', e => e.getBoundingClientRect().toJSON());
     ok(box.width <= 300 && box.top >= 0 && box.bottom <= h, `${w}px 照片在屏幕内，宽 ${Math.round(box.width)}`);
     await ctx.close();
@@ -313,7 +316,7 @@ async function page(browser, when, { data = seed(), char, extraLS = {}, demo = t
     const letter = s.plan.indexOf('letter'), things = s.plan.indexOf('things');
     ok(letter === things + 1, '接在「这一年」后面：' + s.plan.join());
     await p.evaluate(() => {}); 
-    await p.waitForFunction(() => App._annivStateTest().scene === 'letter', null, { timeout: 40000 });
+    await p.waitForFunction(() => App._annivStateTest().scene === 'letter', null, { timeout: 70000 });
     await sleep(6000);
     await p.screenshot({ path: SHOT('23_film_whisper.png') });
     const txt = (await p.textContent('.anv-scene[data-s="letter"]')).replace(/\s/g, '');

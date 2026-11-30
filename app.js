@@ -40,8 +40,8 @@ const App = (() => {
     sub: '很快就好，等一下再来看看吧',
   };
 
-  const APP_VERSION = 'v2026.11.30-106';  // bump on each deploy — shown in ⚙️设置 + console
-  const APP_BUILT = '2026-11-30 16:59';   // when this version went live, Singapore time — bump WITH APP_VERSION (设置 shows it)
+  const APP_VERSION = 'v2026.11.30-107';  // bump on each deploy — shown in ⚙️设置 + console
+  const APP_BUILT = '2026-11-30 17:16';   // when this version went live, Singapore time — bump WITH APP_VERSION (设置 shows it)
   // which version this is, as people say it: 'v-100', and when it went live: '11月29日 10:30'
   const appVer = () => { const n = (APP_VERSION.match(/-(\d+)$/) || [])[1], m = /^\d{4}-(\d\d)-(\d\d) (\d\d:\d\d)/.exec(APP_BUILT); return { n: n ? 'v-' + n : APP_VERSION, when: m ? `${+m[1]}月${+m[2]}日 ${m[3]}` : '' }; };
 
@@ -5459,9 +5459,83 @@ html[data-theme="dark"] .anw-ta{background:#1A1420;color:#FFE3EC;border-color:#5
 .anv-prog{position:absolute;left:22px;right:22px;bottom:calc(22px + env(safe-area-inset-bottom,0px));height:3px;background:rgba(255,255,255,.15);border-radius:3px;overflow:hidden;pointer-events:none}
 .anv-prog i{display:block;height:100%;width:0;background:#F29BB5}
 .anv-root button:focus-visible{outline:2px solid #F29BB5;outline-offset:3px}
+.anv-env-glow{position:absolute;inset:-40px -50px;border-radius:50%;background:radial-gradient(closest-side,rgba(255,170,200,.32),transparent);animation:anv-glow 3s ease-in-out infinite;pointer-events:none}
+@keyframes anv-glow{50%{opacity:.55;transform:scale(1.08)}}
+.anv-env-body{z-index:0}
+.anv-env-letter{position:absolute;left:12px;right:12px;top:10px;height:104px;z-index:1;background:linear-gradient(#FFFDF8,#FFF3E4);border-radius:4px;box-shadow:0 2px 6px rgba(0,0,0,.18);display:grid;place-items:center;transition:transform 1.1s cubic-bezier(.2,.8,.2,1) .35s}
+.anv-env-letter i{width:30px;opacity:.9}
+.anv-env-front{position:absolute;inset:0;z-index:2;border-radius:8px;background:linear-gradient(160deg,#F7D2DD,#EAB1C4);clip-path:polygon(0 34%,50% 70%,100% 34%,100% 100%,0 100%)}
+.anv-env-flap{z-index:3;transform-origin:50% 0;transition:transform .6s ease,z-index 0s linear .3s}
+.anv-env-seal{z-index:4;transition:transform .45s ease,opacity .45s ease}
+.anv-env-seal svg{width:18px}
+.anv-opening .anv-env{animation:none}
+.anv-opening .anv-env-flap{transform:perspective(400px) rotateX(180deg);z-index:0}
+.anv-opening .anv-env-seal{transform:scale(1.6);opacity:0}
+.anv-opening .anv-env-letter{transform:translateY(-78px)}
+.anv-opening .anv-env-glow{animation:anv-glow 1s ease-in-out infinite}
+.anv-cons{width:min(68vw,270px);height:auto;overflow:visible;margin-bottom:6px}
+.anv-cons-line{fill:none;stroke:rgba(255,206,222,.85);stroke-width:1.5;stroke-linecap:round;stroke-dasharray:100;stroke-dashoffset:100;animation:anv-draw 2.6s ease-in-out 1s forwards;filter:drop-shadow(0 0 3px rgba(255,160,195,.9))}
+@keyframes anv-draw{to{stroke-dashoffset:0}}
+.anv-cons-dot{fill:#fff;animation:anv-tw 2.6s ease-in-out infinite}
+@keyframes anv-tw{0%,100%{opacity:.2}50%{opacity:1}}
+.anv-cons-a{animation:anv-meetA 1.8s cubic-bezier(.2,.8,.2,1) .2s both}
+.anv-cons-b{animation:anv-meetB 1.8s cubic-bezier(.2,.8,.2,1) .2s both}
+@keyframes anv-meetA{from{transform:translate(-46px,14px);opacity:0}}
+@keyframes anv-meetB{from{transform:translate(46px,14px);opacity:0}}
+.anv-cons-n{font:600 12px -apple-system,'PingFang SC',sans-serif;fill:rgba(255,236,244,.85);text-anchor:middle;opacity:0;animation:anv-show .9s ease 3s forwards}
+@keyframes anv-show{to{opacity:1}}
+.anv-beat{position:relative;display:grid;place-items:center}
+.anv-beat::before{content:'';position:absolute;inset:-34px -50px;border-radius:50%;background:radial-gradient(closest-side,rgba(242,155,181,.38),transparent);animation:anv-hb 1.5s ease-in-out infinite;pointer-events:none}
+@keyframes anv-hb{0%,100%{transform:scale(.88);opacity:.55}14%{transform:scale(1.08);opacity:1}28%{transform:scale(.94)}42%{transform:scale(1.04);opacity:.9}}
+.anv-soft{font-size:16px;opacity:.78}
+.anv-pol{transform:translate(-50%,-50%);background:none;padding:0;box-shadow:none;border-radius:0}
+.anv-pol::before{content:'';position:absolute;left:-70vw;right:-70vw;top:-23px;height:1.5px;background:rgba(255,232,206,.55)}
+.anv-pol::after{content:'';position:absolute;left:-70vw;right:-70vw;top:-31px;height:16px;background:radial-gradient(circle at 50% 68%,#FFE6A6 0 2.6px,rgba(255,226,150,.38) 3.6px 6px,transparent 7px) 0 0/38px 16px repeat-x;animation:anv-bulb 2.4s ease-in-out infinite}
+@keyframes anv-bulb{50%{opacity:.5}}
+.anv-pol-in{position:relative;background:#FDFBF7;padding:10px 10px 50px;border-radius:3px;box-shadow:0 18px 40px rgba(0,0,0,.5);transform-origin:50% -20px;transform:rotate(var(--r,0deg))}
+.anv-pol.anv-on .anv-pol-in{animation:anv-swing 2.3s cubic-bezier(.25,1.3,.5,1) both}
+@keyframes anv-swing{0%{transform:rotate(calc(var(--r,0deg) - 11deg)) translateY(-30px);opacity:0}22%{opacity:1}58%{transform:rotate(calc(var(--r,0deg) + 3deg))}100%{transform:rotate(var(--r,0deg))}}
+.anv-pin{position:absolute;left:50%;top:-24px;width:12px;height:32px;margin-left:-6px;z-index:2;border-radius:3px;background:linear-gradient(90deg,#C99158,#F0C996 45%,#C18A55);box-shadow:0 2px 4px rgba(0,0,0,.35)}
+.anv-paper{position:relative;width:min(84vw,330px);box-sizing:border-box;background:linear-gradient(#FFFAF2,#FFF2E2);color:#5B3A47;border-radius:6px;padding:24px 22px 26px 34px;box-shadow:0 22px 50px rgba(0,0,0,.55);text-align:left;transform:rotate(-1.4deg)}
+.anv-paper::before{content:'';position:absolute;inset:0;border-radius:6px;background:repeating-linear-gradient(transparent 0 33px,rgba(214,168,182,.33) 33px 34px);pointer-events:none}
+.anv-paper::after{content:'';position:absolute;top:0;bottom:0;left:24px;width:1.5px;background:rgba(236,111,146,.35);pointer-events:none}
+.anv-paper.anv-rs{animation:anv-paperin 1.1s cubic-bezier(.2,.9,.3,1) both}
+@keyframes anv-paperin{from{opacity:0;transform:translateY(34px) rotate(-6deg)}}
+.anv-ptitle{position:relative;font-size:24px;color:#B4466A;margin-bottom:6px}
+.anv-list ul{position:relative;list-style:none;margin:0;padding:0;display:grid;gap:6px}
+.anv-list li{display:flex;align-items:center;gap:10px;font:19px/1.75 'Ma Shan Zheng','Kaiti SC','STKaiti','KaiTi',cursive}
+.anv-list li b{font:900 25px/1 'Songti SC','Noto Serif SC',serif;color:#D9557A;font-variant-numeric:tabular-nums;margin:0 2px}
+.anv-ck{width:20px;flex:none;display:block;animation:anv-pop .6s cubic-bezier(.3,1.7,.6,1) both;animation-delay:inherit}
+@keyframes anv-pop{from{transform:scale(0) rotate(-30deg)}}
+.anv-letterp{text-align:center;padding:26px 24px 30px 36px}
+.anv-letterp .anv-hint{position:relative;color:#9A7684;margin-bottom:8px}
+.anv-paper .anv-whisper,.anv-paper .anv-quote{position:relative;color:#5B3A47;margin:0 auto;max-width:none}
+.anv-paper .anv-quote{font-size:24px}
+.anv-sig{position:relative;text-align:right;font-size:20px;color:#B4466A;margin-top:10px}
+.anv-wax{position:absolute;right:-14px;bottom:-16px;width:48px;height:48px;border-radius:50%;background:radial-gradient(circle at 35% 30%,#E0536F,#A8263F);display:grid;place-items:center;box-shadow:0 4px 12px rgba(0,0,0,.45);animation:anv-stamp .7s cubic-bezier(.3,1.6,.5,1) both}
+.anv-wax svg{width:22px}
+@keyframes anv-stamp{from{transform:scale(2.4) rotate(-24deg);opacity:0}}
+.anv-float svg{display:block;width:100%;height:auto}
+.anv-conf{position:absolute;top:-24px;width:7px;height:12px;border-radius:2px;opacity:.9;animation:anv-confall 3.6s linear infinite;pointer-events:none}
+@keyframes anv-confall{to{transform:translateY(112vh) rotate(var(--rot,360deg))}}
+.anv-pheart{position:relative;width:min(84vw,340px);aspect-ratio:1/1;animation:anv-hb2 1.6s ease-in-out infinite}
+@keyframes anv-hb2{0%,100%{transform:scale(1)}14%{transform:scale(1.04)}28%{transform:scale(.99)}42%{transform:scale(1.025)}}
+.anv-tile{position:absolute;aspect-ratio:1/1;transform:translate(-50%,-50%) rotate(var(--tr,0deg));border-radius:10px;overflow:hidden;border:2.5px solid #FDFBF7;box-shadow:0 6px 16px rgba(0,0,0,.45);background:linear-gradient(160deg,#F7D9E2,#C9B1FF);animation:anv-fly 1s cubic-bezier(.2,.9,.3,1.2) both}
+.anv-tile img{width:100%;height:100%;object-fit:cover;display:block}
+.anv-tile{border-radius:8px;border-width:2px}
+.anv-pheart-c{position:absolute;left:50%;top:50%;width:30%;transform:translate(-50%,-50%);filter:drop-shadow(0 0 14px rgba(242,155,181,.75));animation:anv-cin 1s cubic-bezier(.3,1.6,.5,1) both}
+.anv-pheart-c svg{display:block;width:100%;height:auto}
+@keyframes anv-cin{from{transform:translate(-50%,-50%) scale(0);opacity:0}}
+@keyframes anv-fly{from{left:50%;top:50%;transform:translate(-50%,-50%) scale(.15) rotate(-40deg);opacity:0}}
+.anv-hrt{display:inline-block;width:.86em;margin:0 12px;vertical-align:-.06em;animation:anv-hb3 1.3s ease-in-out infinite}
+.anv-hrt svg{display:block;width:100%;height:auto}
+@keyframes anv-hb3{0%,100%{transform:scale(1)}15%{transform:scale(1.22)}30%{transform:scale(.96)}45%{transform:scale(1.12)}}
+.anv-sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
+.anv-names{text-shadow:0 0 26px rgba(242,155,181,.5)}
 @media (prefers-reduced-motion:reduce){
   .anv-root *{animation-duration:.01ms!important;animation-iteration-count:1!important}
-  .anv-date{width:10ch;border:0}.anv-fu{opacity:1;transform:none}.anv-float{display:none}
+  .anv-date{width:10ch;border:0}.anv-fu{opacity:1;transform:none}.anv-float,.anv-conf{display:none}
+  .anv-cons-line{stroke-dashoffset:0}
 }`;
     document.head.appendChild(st);
   }
@@ -5492,7 +5566,8 @@ html[data-theme="dark"] .anw-ta{background:#1A1420;color:#FFE3EC;border-color:#5
     if (S.usingSN) {
       try { const fresh = await Data.getPhotos(); if (fresh) S.photos = fresh; } catch (e) {}
     }
-    const t = now();
+    // the year that ends on the occasion's own day — a replay of 一周年 shows that year, not the last twelve months
+    const k = String(occ.key || ''), t = /^\d{4}-\d{2}-\d{2}$/.test(k) ? (() => { const [y, m, d] = k.split('-').map(Number); return new Date(y, m - 1, d); })() : now();
     const since = occ.kind === 'year'
       ? new Date(t.getFullYear() - 1, t.getMonth(), t.getDate())
       : (() => { const [y, m, d] = String(S.startDate).slice(0, 10).split('-').map(Number); return new Date(y, m - 1, d - 1); })();
@@ -5509,7 +5584,7 @@ html[data-theme="dark"] .anw-ta{background:#1A1420;color:#FFE3EC;border-color:#5
     const things = lists.flat().filter(e => inWin(e.date) && e.catName !== CHECKIN_CAT).length;
     const letters = (S.letters || []).filter(l => inWin(todayStr(new Date(l.date)))).length;
 
-    const other = _me() === 'char2' ? 'char1' : 'char2';
+    const other = _anvMe() === 'char2' ? 'char1' : 'char2';
     const theirs = (S.letters || [])
       .filter(l => (l.charId || 'char1') === other && l.text)
       .sort((a, b) => new Date(a.date) - new Date(b.date));
@@ -5518,7 +5593,8 @@ html[data-theme="dark"] .anw-ta{background:#1A1420;color:#FFE3EC;border-color:#5
 
     // A 悄悄话 the partner sealed for today beats a line lifted from a letter.
     let whisper = '';
-    try { whisper = String((await Data.getAnnivNote(occ.key))?.theirs || '').trim(); } catch (e) {}
+    // (played as the other phone, its 悄悄话 is the one this login wrote: `mine`)
+    try { const n = await Data.getAnnivNote(occ.key); whisper = String((_anvMe() !== _me() ? n?.mine : n?.theirs) || '').trim(); } catch (e) {}
 
     return { photos, things, letters, quote, whisper };
   }
@@ -5643,12 +5719,22 @@ html[data-theme="dark"] .anw-ta{background:#1A1420;color:#FFE3EC;border-color:#5
 
   let _anv = null;   // the running film, or null
 
+  // The film says CS and YY, its own words included (「给 YY 的」, 「YY 想对你说」): 宝贝 lives only inside what CS wrote
+  // himself (asked 2026-11-30, after a first cut that renamed YY to 宝贝: 「CS and YY … dun use 宝宝」, then 「给宝贝的 →
+  // this update to YY」). Kept as a table so a nickname can come back in one line if it is ever asked for.
+  const _ANV_CALL = {};
+  const _anvCall = (c) => _ANV_CALL[c] || charDisplayName(c);
+  const _anvHeart = (fill) => `<svg viewBox="0 0 24 22" aria-hidden="true"><path d="M12 21C5.5 15.6 1.5 12 1.5 7.4 1.5 4 4.1 1.5 7.3 1.5c2 0 3.7 1 4.7 2.6 1-1.6 2.7-2.6 4.7-2.6 3.2 0 5.8 2.5 5.8 5.9 0 4.6-4 8.2-10.5 13.6z" fill="${fill}"/></svg>`;
+  // Whose phone the film is played as: the login, unless a local preview (?films on localhost) plays the other side.
+  var _anvAs = null, _anvPreview = false;
+  const _anvMe = () => _anvAs || _me();
   function openAnniversary(occ, auto) {
     occ = occ || annivOccasion() || _annivLatest();
     if (!occ || document.getElementById('anv-root')) return;
     _anvStyle();
-    const me = charDisplayName(_me());
-    const other = charDisplayName(_me() === 'char2' ? 'char1' : 'char2');
+    const me = _anvCall(_anvMe());
+    const other = _anvCall(_anvMe() === 'char2' ? 'char1' : 'char2');
+    const meName = charDisplayName(_anvMe()), otherName = charDisplayName(_anvMe() === 'char2' ? 'char1' : 'char2');
     const root = document.createElement('div');
     root.id = 'anv-root';
     root.className = 'anv-root';
@@ -5660,7 +5746,7 @@ html[data-theme="dark"] .anw-ta{background:#1A1420;color:#FFE3EC;border-color:#5
       <div class="anv-pausemark" hidden>❚❚ 已暂停</div>
       <div class="anv-scene anv-on" data-s="env">
         <button type="button" class="anv-env" aria-label="打开信封">
-          <span class="anv-env-body"></span><span class="anv-env-flap"></span><span class="anv-env-seal">♥</span>
+          <span class="anv-env-glow"></span><span class="anv-env-body"></span><span class="anv-env-letter"><i>${_anvHeart('#F29BB5')}</i></span><span class="anv-env-front"></span><span class="anv-env-flap"></span><span class="anv-env-seal">${_anvHeart('#FFE3EA')}</span>
         </button>
         <div class="anv-env-to anv-hand">给 ${_escHtml(me)} 的</div>
         <div class="anv-hint">${_escHtml(occ.label)}快乐 · 轻点打开</div>
@@ -5672,7 +5758,7 @@ html[data-theme="dark"] .anw-ta{background:#1A1420;color:#FFE3EC;border-color:#5
     try { if (typeof Music !== 'undefined') Music.prepareFilm(); } catch (e) {}
 
     const st = _anv = {
-      occ, root, me, other, auto, plan: [], t: 0, playing: false, started: false,
+      occ, root, me, other, meName, otherName, auto, plan: [], t: 0, playing: false, started: false,
       cur: null, curPhoto: -1, last: 0, raf: 0, data: null, flakes: [],
       gather: _anvGather(occ).catch(() => ({ photos: [], things: 0, letters: 0, quote: '', whisper: '' })),
     };
@@ -5702,7 +5788,7 @@ html[data-theme="dark"] .anw-ta{background:#1A1420;color:#FFE3EC;border-color:#5
   function _anvStart() {
     const st = _anv;
     if (!st || st.started) return;
-    _anvMarkSeen(st.occ);             // opening it counts, even if they skip
+    if (!_anvPreview) _anvMarkSeen(st.occ);   // opening it counts, even if they skip (a local preview doesn't)
     try { if (typeof Music !== 'undefined') Music.startFilm(); } catch (e) {}
     const occ = st.occ;
     const [sy, sm, sd] = String(S.startDate).slice(0, 10).split('-');
@@ -5714,15 +5800,29 @@ html[data-theme="dark"] .anw-ta{background:#1A1420;color:#FFE3EC;border-color:#5
       root.insertBefore(el, root.querySelector('.anv-prog'));
       return el;
     };
+    // the envelope opens where it is: the flap lifts, the seal breaks, the letter rises
+    const env = root.querySelector('.anv-scene[data-s="env"]');
+    if (env) { env.dataset.s = 'open'; env.classList.add('anv-opening'); env.querySelector('.anv-later')?.remove(); env.querySelector('.anv-hint')?.remove(); }
+    // two stars, one each, come together and a line between them draws a heart
+    const cA = esc(charDisplayName('char1')), cB = esc(charDisplayName('char2'));   // names, not sentences: CS and YY
     add('date', `
+      <svg class="anv-cons" viewBox="0 0 240 160" aria-hidden="true">
+        <path class="anv-cons-line anv-rs" pathLength="100" d="M120 148C72 114 30 86 38 52 46 22 92 14 120 46 148 14 194 22 202 52 210 86 168 114 120 148Z"/>
+        ${[[120, 148], [62, 108], [37, 62], [120, 46], [203, 62], [178, 108], [88, 128], [152, 128]].map(([x, y], i) =>
+          `<circle class="anv-cons-dot" cx="${x}" cy="${y}" r="2" style="animation-delay:${(i * 0.37).toFixed(2)}s"/>`).join('')}
+        <g class="anv-cons-a anv-rs"><circle cx="76" cy="26" r="12" fill="#9CC8FF" opacity=".22"/><circle cx="76" cy="26" r="4.6" fill="#CFE4FF"/></g>
+        <g class="anv-cons-b anv-rs"><circle cx="164" cy="26" r="12" fill="#FF9EC0" opacity=".22"/><circle cx="164" cy="26" r="4.6" fill="#FFD3E2"/></g>
+        <text class="anv-cons-n anv-rs" x="78" y="76">${cA}</text><text class="anv-cons-n anv-rs" x="162" y="76">${cB}</text>
+      </svg>
       <div class="anv-cap anv-fu">${occ.kind === 'year' ? esc(occ.label) : '那一天'}</div>
       <div class="anv-date">${sy}.${sm}.${sd}</div>
-      <div class="anv-line anv-fu anv-d3">那天，我们开始了</div>`);
+      <div class="anv-line anv-fu anv-d3">那天，两颗星星遇见了</div>`);
     add('count', `
       <div class="anv-cap anv-fu">从那天起</div>
-      <div class="anv-count">1</div>
-      <div class="anv-line anv-fu anv-d2">是我们在一起的第 ${occ.days} 天</div>`);
-    st.plan = [{ id: 'date', d: 5 }, { id: 'count', d: 5 }];
+      <div class="anv-beat"><div class="anv-count">1</div></div>
+      <div class="anv-line anv-fu anv-d2">是我们在一起的第 ${occ.days} 天</div>
+      <div class="anv-line anv-soft anv-fu anv-d4">每一天，都有你</div>`);
+    st.plan = [{ id: 'open', d: 1.9 }, { id: 'date', d: 6 }, { id: 'count', d: 5.6 }];
     _anvReplan();
     root.querySelector('.anv-skip').hidden = false;
     root.querySelector('.anv-prog').hidden = false;
@@ -5754,25 +5854,27 @@ html[data-theme="dark"] .anw-ta{background:#1A1420;color:#FFE3EC;border-color:#5
         d.photos.map((p, i) => {
           const [, pm, pd] = String(p.date || '').split('-').map(Number);
           const when = pm && pd ? `${pm}月${pd}日` : '';
-          return `<div class="anv-pol" style="--r:${i % 2 ? 2.5 : -2.5}deg">
+          return `<div class="anv-pol" style="--r:${i % 2 ? 2.5 : -2.5}deg"><div class="anv-pol-in"><span class="anv-pin"></span>
             <div class="anv-ph"><img alt="" onerror="this.remove()" src="${esc(p.image)}" style="--kx:${i % 2 ? -3 : 3}%;--ky:${i % 3 ? -2 : 2}%"></div>
             <div class="anv-pcap"><b class="anv-hand">${esc(when)}</b>${p.caption ? `<small>${esc(p.caption)}</small>` : ''}</div>
-          </div>`;
+          </div></div>`;
         }).join('') +
         `<div class="anv-dots">${d.photos.map(() => '<i></i>').join('')}</div>`);
       plan.push({ id: 'photos', d: d.photos.length * 3.2, n: d.photos.length });
     }
 
     const lead = occ.kind === 'year' ? '这一年，我们一起' : `这 ${occ.n} 天，我们一起`;
-    const rows = [
-      d.things  ? `<div class="anv-stat anv-fu anv-d1">记下 <b>${d.things}</b> 件小事</div>` : '',
-      d.letters ? `<div class="anv-stat anv-fu anv-d2">写了 <b>${d.letters}</b> 封信</div>` : '',
-      (S.photos || []).length ? `<div class="anv-stat anv-fu anv-d3">存下 <b>${S.photos.length}</b> 张照片</div>` : '',
-    ].join('');
-    if (rows) {
-      add('things', `<div class="anv-cap anv-fu">${esc(lead)}</div>${rows}` +
-        (S.petSpecies ? `<div class="anv-line anv-fu anv-d4" style="font-size:16px;opacity:.85">还养大了一只${esc(petName())}</div>` : ''));
-      plan.push({ id: 'things', d: 7 });
+    const ck = `<span class="anv-ck">${_anvHeart('#EC6F92')}</span>`;
+    const items = [
+      d.things ? `记下 <b class="anv-num" data-to="${d.things}">0</b> 件小事` : '',
+      d.letters ? `写了 <b class="anv-num" data-to="${d.letters}">0</b> 封信` : '',
+      (S.photos || []).length ? `存下 <b class="anv-num" data-to="${S.photos.length}">0</b> 张照片` : '',
+      S.petSpecies ? `还养大了一只${esc(petName())}` : '',
+    ].filter(Boolean);
+    if (items.length) {
+      add('things', `<div class="anv-paper anv-list anv-rs"><div class="anv-ptitle anv-hand">${esc(lead)}</div>
+        <ul>${items.map((t, i) => `<li class="anv-fu anv-d${i + 1}">${ck}<span>${t}</span></li>`).join('')}</ul></div>`);
+      plan.push({ id: 'things', d: 7.6 });
     }
 
     if (d.whisper) {
@@ -5781,16 +5883,20 @@ html[data-theme="dark"] .anw-ta{background:#1A1420;color:#FFE3EC;border-color:#5
       const len = [...d.whisper].length;
       const fs = len <= 24 ? 28 : len <= 60 ? 23 : len <= 110 ? 20 : 17;
       const lines = d.whisper.match(/[^。！？!?\n]+[。！？!?]*/g) || [d.whisper];
-      add('letter', `
+      const end = 0.6 + lines.length * 0.9;
+      add('letter', `<div class="anv-paper anv-letterp anv-rs">
         <div class="anv-hint anv-fu">${esc(st.other)} 想对你说</div>
         <div class="anv-whisper anv-hand" style="font-size:${fs}px">${lines.map((l, i) =>
-          `<span class="anv-fu" style="animation-delay:${(0.6 + i * 0.9).toFixed(1)}s">${esc(l.trim())}</span>`).join('')}</div>`);
-      plan.push({ id: 'letter', d: Math.min(18, Math.max(7, 2 + lines.length * 0.9 + len * 0.08)) });
+          `<span class="anv-fu" style="animation-delay:${(0.6 + i * 0.9).toFixed(1)}s">${esc(l.trim())}</span>`).join('')}</div>
+        <div class="anv-sig anv-hand anv-fu" style="animation-delay:${(end + 0.4).toFixed(1)}s">—— ${esc(st.otherName)}</div>
+        <span class="anv-wax anv-rs" style="animation-delay:${(end + 1.1).toFixed(1)}s">${_anvHeart('#FFD9E3')}</span></div>`);
+      plan.push({ id: 'letter', d: Math.min(19, Math.max(7.5, 3 + lines.length * 0.9 + len * 0.08)) });
     } else if (d.quote) {
-      add('letter', `
+      add('letter', `<div class="anv-paper anv-letterp anv-rs">
         <div class="anv-hint anv-fu">${esc(st.other)} 写给你的第一封信里说</div>
-        <div class="anv-quote anv-hand anv-fu anv-d1">「${esc(d.quote)}」</div>`);
-      plan.push({ id: 'letter', d: 6.5 });
+        <div class="anv-quote anv-hand anv-fu anv-d1">「${esc(d.quote)}」</div>
+        <span class="anv-wax anv-rs" style="animation-delay:2.4s">${_anvHeart('#FFD9E3')}</span></div>`);
+      plan.push({ id: 'letter', d: 7 });
     }
 
     if (S.petSpecies) {
@@ -5801,14 +5907,38 @@ html[data-theme="dark"] .anw-ta{background:#1A1420;color:#FFE3EC;border-color:#5
           <div class="anv-pet anv-hop">${art}</div>
           <div class="anv-sign anv-hand anv-fu anv-d1">${occ.kind === 'year' ? '周年快乐！' : esc(occ.label) + '快乐！'}</div>
           <div class="anv-line anv-fu anv-d2" style="font-size:15px;opacity:.85">${esc(petName())}说：${esc(occ.next)}也要一起养我哦</div>
-          ${['💗','💕','✨','💖','💗','💕'].map((h, i) => `<span class="anv-float" style="left:${12 + i * 14}%;animation-delay:${i * .5}s">${h}</span>`).join('')}`);
+          ${['#FF9EC0', '#F7C0D0', '#EC6F92', '#FFD3E2', '#FF9EC0', '#F29BB5', '#EC6F92'].map((c, i) => `<span class="anv-float" style="left:${8 + i * 13}%;width:${14 + (i % 3) * 7}px;animation-delay:${(i * .45).toFixed(2)}s">${_anvHeart(c)}</span>`).join('')}
+          ${Array.from({ length: 16 }, (_, i) => `<i class="anv-conf" style="left:${(i * 6.4 + 2).toFixed(1)}%;background:${['#FF9EC0', '#FFE27A', '#9CC8FF', '#B9E4C9', '#FFFFFF'][i % 5]};animation-delay:${((i * 0.37) % 3).toFixed(2)}s;--rot:${(i % 2 ? 1 : -1) * (300 + i * 37)}deg"></i>`).join('')}`);
         plan.push({ id: 'pet', d: 6 });
       }
     }
 
+    if (d.photos.length >= 3) {
+      // enough slots for the outline to read as a heart (photos repeat when there are fewer), small tiles, a glowing heart inside
+      const n = d.photos.length, slots = Math.max(16, Math.min(22, n)), size = slots > 18 ? 12 : 13, step = 0.09;
+      // spaced evenly along the outline (by length, half a step off the top dip), not evenly in the curve's own parameter,
+      // which bunches tiles at the dip and the point
+      const pts = []; let len = 0;
+      for (let k = 0; k <= 480; k++) {
+        const t = Math.PI * 2 * k / 480, px = 16 * Math.pow(Math.sin(t), 3), py = 13 * Math.cos(t) - 5 * Math.cos(2 * t) - 2 * Math.cos(3 * t) - Math.cos(4 * t);
+        if (pts.length) { const q = pts[pts.length - 1]; len += Math.hypot(px - q[0], py - q[1]); }
+        pts.push([px, py, len]);
+      }
+      const along = (dist) => pts.find((q) => q[2] >= dist) || pts[pts.length - 1];
+      const tiles = Array.from({ length: slots }, (_, i) => {
+        const p = d.photos[i % n], [x, y] = along(len * (i + 0.5) / slots);
+        return `<span class="anv-tile anv-rs" style="left:${(50 + x / 16 * 41).toFixed(1)}%;top:${((12.5 - y) / 30 * 80 + 10).toFixed(1)}%;width:${size}%;animation-delay:${(0.25 + i * step).toFixed(2)}s;--tr:${((i % 3) - 1) * 7}deg"><img alt="" onerror="this.remove()" src="${esc(p.image)}"></span>`;
+      }).join('');
+      const built = 0.25 + slots * step + 0.6;
+      add('heart', `<div class="anv-cap anv-fu">${occ.kind === 'year' ? esc(`我们的第${_ANV_ORD[occ.n] || ' ' + occ.n + ' '}年`) : esc(occ.label)}</div>
+        <div class="anv-pheart anv-rs" style="animation-delay:${built.toFixed(2)}s">${tiles}<span class="anv-pheart-c anv-rs" style="animation-delay:${built.toFixed(2)}s">${_anvHeart('#F29BB5')}</span></div>
+        <div class="anv-line anv-fu" style="animation-delay:${(built + 0.4).toFixed(2)}s">每一张，都是我们</div>`);
+      plan.push({ id: 'heart', d: Math.max(6, built + 3) });
+    }
+
     add('end', `
       <div class="anv-cap anv-fu">${esc(occ.label)}</div>
-      <div class="anv-names anv-fu anv-d1">${esc(st.me)}<span>♥</span>${esc(st.other)}</div>
+      <div class="anv-names anv-fu anv-d1">${esc(st.meName)}<span class="anv-hrt"><i class="anv-sr">♥</i>${_anvHeart('#F29BB5')}</span>${esc(st.otherName)}</div>
       <div class="anv-line anv-fu anv-d2">${esc(occ.next)}，也请多多指教</div>
       <div class="anv-btns anv-fu anv-d3">
         <button type="button" class="anv-primary" data-a="write">写一封${occ.kind === 'year' ? '周年' : ''}情书</button>
@@ -5849,7 +5979,8 @@ html[data-theme="dark"] .anw-ta{background:#1A1420;color:#FFE3EC;border-color:#5
     const el = root.querySelector(`.anv-scene[data-s="${id}"]`);
     if (!el) return;
     // Restart the scene's entrance animations every time it is shown.
-    el.querySelectorAll('.anv-fu,.anv-date').forEach(n => { n.style.animation = 'none'; void n.offsetWidth; n.style.animation = ''; });
+    el.querySelectorAll('.anv-fu,.anv-date,.anv-rs').forEach(n => { n.style.animation = 'none'; void n.getBoundingClientRect(); n.style.animation = ''; });
+    if (id === 'open') { el.classList.remove('anv-opening'); void el.getBoundingClientRect(); el.classList.add('anv-opening'); }   // 再看一次 opens it again
     el.classList.add('anv-on');
   }
 
@@ -5863,6 +5994,13 @@ html[data-theme="dark"] .anw-ta{background:#1A1420;color:#FFE3EC;border-color:#5
       const k = Math.min(1, local / 3.4);
       const el = st.root.querySelector('.anv-count');
       if (el) el.textContent = Math.max(1, Math.round((1 - Math.pow(1 - k, 3)) * st.occ.days));
+    }
+    if (p.id === 'things') {
+      const still = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+      st.root.querySelectorAll('.anv-scene[data-s="things"] .anv-num').forEach((el, i) => {
+        const k = still ? 1 : Math.max(0, Math.min(1, (local - [0.5, 1.6, 2.8][i] - 0.4) / 1.7));
+        el.textContent = String(Math.round((1 - Math.pow(1 - k, 3)) * (+el.dataset.to || 0)));
+      });
     }
     if (p.id === 'photos') {
       const i = Math.min(p.n - 1, Math.floor(local / 3.2));
@@ -5915,8 +6053,8 @@ html[data-theme="dark"] .anw-ta{background:#1A1420;color:#FFE3EC;border-color:#5
     st.ctx = cv.getContext('2d');
     st.ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
     st.w = w; st.h = h;
-    st.flakes = Array.from({ length: 46 }, () => ({ x: Math.random() * w, y: Math.random() * h,
-      r: .6 + Math.random() * 1.8, v: 10 + Math.random() * 22, ph: Math.random() * 6.28 }));
+    st.flakes = Array.from({ length: 46 }, (_, i) => ({ x: Math.random() * w, y: Math.random() * h,
+      r: .6 + Math.random() * 1.8, v: 10 + Math.random() * 22, ph: Math.random() * 6.28, h: i % 5 === 0 }));
   }
 
   function _anvSnow(dt) {
@@ -5925,20 +6063,23 @@ html[data-theme="dark"] .anw-ta{background:#1A1420;color:#FFE3EC;border-color:#5
     st.ctx.clearRect(0, 0, st.w, st.h);
     if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
     const id = st.cur ? st.cur.id : 'env';
-    if (!['env', 'date', 'count', 'things', 'end'].includes(id)) return;
-    const moving = st.playing || !st.started;
-    st.ctx.fillStyle = 'rgba(255,255,255,.75)';
+    if (!['env', 'open', 'date', 'count', 'things', 'heart', 'end'].includes(id)) return;
+    const moving = st.playing || !st.started, c = st.ctx;
     for (const f of st.flakes) {
       if (moving) { f.y += f.v * dt; f.ph += dt; f.x += Math.sin(f.ph) * .25; }
-      if (f.y > st.h) { f.y = -4; f.x = Math.random() * st.w; }
-      st.ctx.beginPath(); st.ctx.arc(f.x, f.y, f.r, 0, 6.283); st.ctx.fill();
+      if (f.y > st.h) { f.y = -6; f.x = Math.random() * st.w; }
+      if (f.h) {   // a little heart, tilting as it falls
+        const s = 2.2 + f.r * 1.6;
+        c.save(); c.translate(f.x, f.y); c.rotate(Math.sin(f.ph) * .4); c.fillStyle = 'rgba(255,168,196,.85)';
+        c.beginPath(); c.moveTo(0, s * .9); c.bezierCurveTo(-s * 1.3, 0, -s * .7, -s, 0, -s * .35); c.bezierCurveTo(s * .7, -s, s * 1.3, 0, 0, s * .9); c.fill(); c.restore();
+      } else { c.fillStyle = 'rgba(255,255,255,.75)'; c.beginPath(); c.arc(f.x, f.y, f.r, 0, 6.283); c.fill(); }
     }
   }
 
   function closeAnniversary() {
     const st = _anv;
     if (!st) return;
-    _anv = null;
+    _anv = null; _anvAs = null; _anvPreview = false;
     cancelAnimationFrame(st.raf);
     if (st.started) { try { if (typeof Music !== 'undefined') Music.endFilm(); } catch (e) {} }
     st.root.classList.add('anv-out');
@@ -5948,6 +6089,32 @@ html[data-theme="dark"] .anw-ta{background:#1A1420;color:#FFE3EC;border-color:#5
   }
 
   window.addEventListener('resize', () => { if (_anv) _anvSizeSnow(); });
+  // LOCAL PREVIEW ONLY (localhost + ?films, never the live site): play 一周年 / 两周年 with the couple's own data, as
+  // either phone, without marking anything as seen. Built 2026-11-30 so the user could watch the 宝贝 cut first.
+  (function _anvPreviewPanel() {
+    if (!/^(localhost|127\.0\.0\.1)$/.test(location.hostname) || !new URLSearchParams(location.search).has('films')) return;
+    const box = document.createElement('div');
+    box.id = 'anvpv-box';
+    box.style.cssText = 'position:fixed;left:50%;top:calc(env(safe-area-inset-top,0px) + 10px);transform:translateX(-50%);z-index:9000;background:#2A2540;color:#fff;border-radius:16px;padding:12px 14px;box-shadow:0 10px 30px rgba(0,0,0,.45);display:grid;gap:8px;font:14px/1.45 system-ui,sans-serif;width:min(92vw,380px)';
+    const occOf = (n) => { const [y, m, d] = String(S.startDate || '').slice(0, 10).split('-').map(Number); return y ? annivOccasion(new Date(y + n, m - 1, d)) : null; };
+    const show = (v) => { box.style.display = v ? 'grid' : 'none'; };   // its inline display would beat [hidden]
+    const btn = 'border:0;border-radius:12px;padding:10px 8px;font:600 14px system-ui,sans-serif;background:#F19BB8;color:#2A1630;cursor:pointer';
+    const paint = () => {
+      if ((!S.usingSN && new URLSearchParams(location.search).get('films') !== 'demo') || !S.startDate) { box.innerHTML = '<b>🎬 小电影预览</b><span style="opacity:.8">先在下面登录（用 CS 的账号）。</span>'; return false; }
+      box.innerHTML = `<b>🎬 小电影预览 · 只在这台电脑</b><span style="opacity:.8;font-size:12px">用你们真的照片和信；不会算看过，宝贝那边什么都看不到</span>`
+        + `<div style="display:grid;grid-template-columns:1fr 1fr;gap:6px">${[1, 2].map(n => ['char1', 'char2'].map(c => `<button type="button" data-n="${n}" data-c="${c}" style="${btn}">${n === 1 ? '一周年' : '两周年'} · ${_escHtml(_anvCall(c))}的手机</button>`).join('')).join('')}</div>`
+        + `<button type="button" data-x style="border:0;background:none;color:#fff;opacity:.6;font:12px system-ui;cursor:pointer">收起</button>`;
+      box.querySelectorAll('[data-n]').forEach(b => b.onclick = () => {
+        const o = occOf(+b.dataset.n); if (!o) return;
+        if (_anv) { closeAnniversary(); }
+        setTimeout(() => { _anvAs = b.dataset.c; _anvPreview = true; show(false); openAnniversary(o, false); const w = setInterval(() => { if (!_anv) { clearInterval(w); show(true); } }, 500); }, _anv ? 600 : 0);
+      });
+      box.querySelector('[data-x]').onclick = () => show(false);
+      return true;
+    };
+    const go = () => { if (!document.body) { setTimeout(go, 200); return; } if (!box.isConnected) document.body.appendChild(box); if (!paint()) setTimeout(go, 1000); };
+    go();
+  })();
   // A phone left open overnight, or brought back from the background on the
   // day: raise it then too, not only at login.
   document.addEventListener('visibilitychange', () => {

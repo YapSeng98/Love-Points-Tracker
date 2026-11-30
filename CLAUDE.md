@@ -2841,6 +2841,29 @@ then the tap is spent and the fallback is silent. `Music.prepareFilm()` HEADs
 the film's song while the envelope is showing; the tap then plays whichever
 exists (`A Thousand Years (Piano).mp3`, else the default).
 
+### The 两周年 film, made romantic (2026-11-30, v-107)
+
+Asked: 「the video make it more creative and romantic, some emoji cant show properly … skip 一周年」, reviewed as videos
+recorded on the real film (stand-ins first, then the couple's own photos with their yes) before 「can push it」.
+
+- **Scenes:** `open` (the envelope's flap lifts, the seal breaks, a letter rises) → `date` (two stars, CS blue and YY pink,
+  come together and a drawn line traces a heart; 「那天，两颗星星遇见了」) → `count` (a heartbeat glow, 「每一天，都有你」) →
+  `photos` (polaroids on clothes pegs under a string of fairy lights, swinging in) → `things` (a handwritten love list on
+  lined paper; the numbers count up in `_anvRender`) → `letter` (the 悄悄话 or her letter line on letter paper, signed,
+  wax seal) → `pet` → `heart` (the photos fly into one heart around a glowing heart: slots spaced by ARC LENGTH, half a
+  step off the dip, photos repeat to ≥ 16 — even spacing in the curve's parameter bunched them at the dip and the point)
+  → `end`. Every entrance animation restarts on 再看一次 (`.anv-rs`).
+- **No emoji in the film's own art** (`_anvHeart` draws the hearts; the snow has drawn hearts): a phone's emoji font can't
+  spoil a drawing. The 🤍 that showed as `\x1F90D` in a review video was the recorder skipping `decodeFromSN`, not the app.
+- **Names: the film says CS and YY everywhere** (`_ANV_CALL = {}`), its own words included — a first cut that called YY
+  宝贝 was walked back (「CS and YY … dun use 宝宝」, 「给宝贝的 → this update to YY」). 宝贝 appears only inside what CS
+  wrote himself. anniversary-test fails on 宝贝 or 宝宝 in the film's own text.
+- **Each film shows its own year** (`_anvGather` ends the window on `occ.key`, not today): a replay of 一周年 showed the
+  last twelve months.
+- **A local preview:** `?films` on localhost (never on the live site) puts a panel up that plays 一周年 / 两周年 as either
+  phone with the couple's own data, marking nothing as seen (`_anvAs`, `_anvPreview`; as the other phone, its 悄悄话 is the
+  login's own `mine`). Recording review videos without ffmpeg: see the memory note on CDP screencast + Swift AVAssetWriter.
+
 ## 7.258 💌 周年悄悄话: the one date the SERVER decides
 
 Each partner can seal a line (≤200 chars) for the next anniversary from
