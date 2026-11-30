@@ -40,8 +40,8 @@ const App = (() => {
     sub: '很快就好，等一下再来看看吧',
   };
 
-  const APP_VERSION = 'v2026.11.30-101';  // bump on each deploy — shown in ⚙️设置 + console
-  const APP_BUILT = '2026-11-30 00:40';   // when this version went live, Singapore time — bump WITH APP_VERSION (设置 shows it)
+  const APP_VERSION = 'v2026.11.30-103';  // bump on each deploy — shown in ⚙️设置 + console
+  const APP_BUILT = '2026-11-30 08:43';   // when this version went live, Singapore time — bump WITH APP_VERSION (设置 shows it)
   // which version this is, as people say it: 'v-100', and when it went live: '11月29日 10:30'
   const appVer = () => { const n = (APP_VERSION.match(/-(\d+)$/) || [])[1], m = /^\d{4}-(\d\d)-(\d\d) (\d\d:\d\d)/.exec(APP_BUILT); return { n: n ? 'v-' + n : APP_VERSION, when: m ? `${+m[1]}月${+m[2]}日 ${m[3]}` : '' }; };
 
