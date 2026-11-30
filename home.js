@@ -2392,7 +2392,7 @@ function upHtml() {
   const u = G.avUp;
   if (u.busy) return `<div class="hm-av-upf"><b>正在上传「${esc(u.title)}」…</b><small>${u.pct ? u.pct + '%' : ''} 别关掉家</small></div>`;
   return `<form class="hm-av-upf" data-a="av-upform" onsubmit="return false"><label><span>歌名</span><input type="text" maxlength="40" value="${esc(u.title)}" data-r2="uptitle" aria-label="歌名"></label>
-    <small>${fmtT(u.d)} · ${(u.file.size / 1048576).toFixed(1)} MB</small><div class="hm-av-upb"><button type="button" data-a="av-upgo" class="hm-av-go">上传</button><button type="button" data-a="av-upno">取消</button></div></form>`;
+    <small>${fmtT(u.d)} · ${(u.file.size / 1048576).toFixed(1)} MB</small>${u.err ? `<b class="hm-av-uperr" role="alert">${esc(u.err)}</b>` : ''}<div class="hm-av-upb"><button type="button" data-a="av-upgo" class="hm-av-go">上传</button><button type="button" data-a="av-upno">取消</button></div></form>`;
 }
 function upPick() {
   if (!(API.songs && API.songs.ok && API.songs.ok())) return;
@@ -2411,11 +2411,11 @@ function upPick() {
 async function upGo() {
   const u = G.avUp; if (!u || u.busy) return;
   const t = UI.avPane.querySelector('[data-r2="uptitle"]'), title = (t ? t.value : u.title).trim().slice(0, 40) || '我们的歌';
-  u.title = title; u.busy = true; avScreenRender();
+  u.title = title; u.busy = true; u.err = ''; avScreenRender();
   try {
     await API.songs.add(u.file, title, u.d, (p) => { u.pct = p; const b = UI.avPane && UI.avPane.querySelector('.hm-av-upf small'); if (b) b.textContent = p + '% 别关掉家'; });
     G.avUp = null; await songsLoad(); send('songs', {}); say(`🎵 「${title}」加好了，${G.partner.on ? nameOf(peerK()) + '那边也有了' : '两个人的歌单里都有'}`);
-  } catch (e) { u.busy = false; say(/full/.test(e && e.message) ? `歌单里最多放 ${UP_N} 首自己的歌` : /big/.test(e && e.message) ? '这首太大了：一首歌要在 10 MB 以内' : '没传上去，网络好像不太好，再试一次'); }
+  } catch (e) { u.busy = false; u.err = /full/.test(e && e.message) ? `歌单里最多放 ${UP_N} 首自己的歌` : /big/.test(e && e.message) ? '这首太大了：一首歌要在 10 MB 以内' : /SN 404/.test(e && e.message) ? '上传自己的歌还没开通，开通以后就能传了' : '没传上去，网络好像不太好，再试一次'; }
   avScreenRender();
 }
 async function upDel(id) {
@@ -2427,8 +2427,9 @@ async function upDel(id) {
   await songsLoad(); send('songs', {}); avScreenRender();
 }
 async function songsLoad() {
-  if (!(API.songs && API.songs.ok && API.songs.ok())) { G.songs = []; return; }
-  try { G.songs = (await API.songs.list()) || []; } catch (e) { G.songs = G.songs || []; }
+  const s = API.songs, ask = s && (s.maybe ? s.maybe() : s.ok && s.ok());
+  if (!ask) { G.songs = []; return; }
+  try { G.songs = (await s.list()) || []; } catch (e) { G.songs = G.songs || []; }
   if (G.avOpen) avScreenRender();
 }
 // a song of yours is downloaded once on each phone (API.songs keeps it), then played from the phone itself
@@ -3219,6 +3220,7 @@ html[data-theme="dark"] .hm-root{--hm-ink:#F0EAF8;--hm-sub:#CFC5E6;--hm-line:rgb
 .hm-av-upf label{display:grid;gap:4px;font-size:12.5px;color:#BDB2DA}
 .hm-av-upf input{border:1.5px solid rgba(255,255,255,.2);background:rgba(0,0,0,.25);color:#fff;border-radius:10px;padding:8px 10px;font-size:15px;font-family:inherit}
 .hm-av-upf small{color:#BDB2DA;font-size:12px}
+.hm-av-uperr{color:#FFB3C8;font-size:13px;font-weight:700}
 .hm-av-upb{display:flex;gap:8px}.hm-av-upb button{border:0;border-radius:999px;padding:8px 16px;font-weight:700;font-size:14px;font-family:inherit;background:rgba(255,255,255,.12);color:#fff}
 .hm-av-go{border:0;font-weight:700;padding:8px 14px;border-radius:999px;background:#FF8FB3;color:#2A1020;font-family:inherit;font-size:13.5px;white-space:nowrap}
 .hm-av-empty{font-size:13.5px;color:#BDB2DA;text-align:center;padding:14px 6px;margin:0}
@@ -4030,6 +4032,7 @@ window.HomeGame = {
   open, close: () => close(),
   // for the tests: the rules on their own, and the state of the open house
   test: {
+    api: () => API,
     SEEDS, HOUSE, LVS, FESTS, grow, apply, fold, blank, norm, festWin, seedState: (k) => seedState(k, G.today),
     state: () => !G.open ? null : ({
       me: G.me, lv: G.lv, today: G.today, fest: G.fest, season: G.season, night: G.night, camX: G.camX, W: G.W, H: G.H,

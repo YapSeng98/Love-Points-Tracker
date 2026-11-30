@@ -325,6 +325,13 @@ const openHouse = async (P) => { await P.p.evaluate(() => App.openHome()); await
     await A.p.evaluate(async () => { const T = HomeGame.test; T.act({ t: 'place', k: 'hm_d_speaker', x: 70, y: 80.4, fl: 0 }); T.act({ t: 'place', k: 'hm_d_computer', x: 48, y: 80.6, fl: 0 }); T.act({ t: 'place', k: 'hm_d_piano', x: 62, y: 87, fl: 0 }); });
     const placed = await until(B.p, () => ['hm_d_speaker', 'hm_d_computer', 'hm_d_piano'].every((id) => HomeGame.test.dz().some((q) => q.id === id)), null, 15000);
     ok(placed, 'A1 puts the speaker, the computer and the piano out; B2 sees them');
+    // ＋ 加一首 only once the songs function has really answered. Before it is deployed the browser's preflight gets a
+    // 404, which fetch reports as a network error — the first version took "no answer" for yes and showed ＋ (2026-11-30)
+    const songsUp = (await call('/songs', { token: A_T })).status === 200;
+    await A.p.evaluate(() => HomeGame.test.avOpen('music')); await sleep(2500);
+    const plus = await A.p.evaluate(() => !!document.querySelector('.hm-av-pane [data-a="av-add"]'));
+    await A.p.evaluate(() => HomeGame.test.avClose());
+    ok(plus === songsUp, `＋ 加一首 ${songsUp ? 'shows: the songs function answers' : 'stays hidden: the songs function is not there yet'}`);
     // a tap on each phone lets it make sound (a phone needs one)
     for (const P of [A, B]) { const r = await P.p.evaluate(() => { const e = document.querySelector('.hm-coins').getBoundingClientRect(); return [e.left + 4, e.top + 4]; }); await P.p.mouse.click(r[0], r[1]); }
     await A.p.evaluate(() => HomeGame.test.avPlay('t_joy'));

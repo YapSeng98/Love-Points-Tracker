@@ -40,8 +40,8 @@ const App = (() => {
     sub: '很快就好，等一下再来看看吧',
   };
 
-  const APP_VERSION = 'v2026.11.30-103';  // bump on each deploy — shown in ⚙️设置 + console
-  const APP_BUILT = '2026-11-30 08:43';   // when this version went live, Singapore time — bump WITH APP_VERSION (设置 shows it)
+  const APP_VERSION = 'v2026.11.30-104';  // bump on each deploy — shown in ⚙️设置 + console
+  const APP_BUILT = '2026-11-30 10:52';   // when this version went live, Singapore time — bump WITH APP_VERSION (设置 shows it)
   // which version this is, as people say it: 'v-100', and when it went live: '11月29日 10:30'
   const appVer = () => { const n = (APP_VERSION.match(/-(\d+)$/) || [])[1], m = /^\d{4}-(\d\d)-(\d\d) (\d\d:\d\d)/.exec(APP_BUILT); return { n: n ? 'v-' + n : APP_VERSION, when: m ? `${+m[1]}月${+m[2]}日 ${m[3]}` : '' }; };
 
@@ -2822,15 +2822,18 @@ html[data-theme="dark"] .pz-size[aria-pressed="true"]{background:linear-gradient
   /* 我们的家 🔊: your own songs (the songs function, a private bucket). Each phone downloads a song once and keeps it
      (Cache Storage, keyed by the song), so a song costs its size once per phone. Demo mode keeps them in memory. Until
      the function exists (a 404) the house hides ＋ 加一首. */
-  let _songsOk;
+  let _songsOk, _songsMiss = 0;
   const _demoSongs = [];
   const _songKey = (id) => new Request(location.origin + '/__hm-songs/' + encodeURIComponent(id));
   const _homeSongs = {
-    ok: () => (S.usingSN ? _songsOk !== false : true),
+    // ＋ only once the server has really answered with the list. Before the function is deployed the browser's
+    // preflight gets a 404, which fetch reports as a network error, not as a 404: "not known yet" must not read as yes.
+    ok: () => (S.usingSN ? _songsOk === true : true),
+    maybe: () => (S.usingSN ? _songsOk !== false : true),   // worth asking the server
     async list() {
       if (!S.usingSN) return _demoSongs.map(({ blob, ...r }) => r);
-      try { const r = await snFetch('/songs'); _songsOk = true; return Array.isArray(r) ? r : []; }
-      catch (e) { if (/SN 404/.test(e.message || '')) _songsOk = false; throw e; }
+      try { const r = await snFetch('/songs'); _songsOk = true; _songsMiss = 0; return Array.isArray(r) ? r : []; }
+      catch (e) { if (/SN 404/.test(e.message || '') || (!_songsOk && ++_songsMiss >= 2)) _songsOk = false; throw e; }
     },
     async add(file, title, duration, onPct) {
       if (!S.usingSN) { _demoSongs.push({ id: 'd' + Date.now(), char: _me(), title, duration, size: file.size, at: new Date().toISOString(), blob: file }); return true; }
@@ -2861,9 +2864,14 @@ html[data-theme="dark"] .pz-size[aria-pressed="true"]{background:linear-gradient
   };
   // 我们的家 💻 🎬: the films you have opened before (the latest 周年 film, the 生日 surprises you received), and the next
   // 周年 still locked; and playing one over the house
+  // 🔒 The 周年 film's replay is locked while a new cut is made (asked 2026-11-30): 小电影 lists it locked and won't play
+  // it. Only the replay on an ordinary day — the day itself (annivOccasion) still opens it as always.
+  const ANV_REPLAY_LOCK = true;
+  const _anvReplayLocked = () => ANV_REPLAY_LOCK && !annivOccasion();
   async function _homeFilms() {
     const out = [], occ = _annivLatest();
-    if (occ) out.push({ k: 'anniv', id: occ.key || '', n: `${occ.label} · 小电影`, sub: `${occ.key || ''} · 那一年的照片和 TA 写的话`, ok: true });
+    if (occ) out.push({ k: 'anniv', id: occ.key || '', n: `${occ.label} · 小电影`, sub: `${occ.key || ''} · 那一年的照片和 TA 写的话`,
+                        ...(_anvReplayLocked() ? { ok: false, lock: '整理中' } : { ok: true }) });
     let list = []; try { list = (await Data.listSurprises()) || []; } catch (e) {}
     for (const r of list) if (r && /^\d{4}-\d{2}-\d{2}$/.test(r.openOn || '')) out.push({ k: 'bday', id: r.openOn, n: `${+r.openOn.slice(0, 4)} 年 · 收到的生日惊喜`, sub: r.openOn, ok: true });
     if (S.startDate) {
@@ -2873,7 +2881,7 @@ html[data-theme="dark"] .pz-size[aria-pressed="true"]{background:linear-gradient
     return out;
   }
   async function _homePlayFilm(k, id) {
-    if (k === 'anniv') { const o = _annivLatest(); if (!o) return false; openAnniversary(o); return true; }
+    if (k === 'anniv') { const o = _annivLatest(); if (!o || _anvReplayLocked()) return false; openAnniversary(o); return true; }
     if (k === 'bday' && /^\d{4}-\d{2}-\d{2}$/.test(id || '')) {
       let data = null; try { data = await Data.getSurprise(id); } catch (e) {}
       if (!data || !data.theirs) return false;

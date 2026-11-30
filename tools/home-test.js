@@ -1166,6 +1166,11 @@ const go = async (p, where) => { await sheet(p, 'garden'); await p.click(`.hm-sh
     await p.click('[data-avtab="film"]'); await sleep(500);
     const fl = await p.evaluate(() => [...document.querySelectorAll('.hm-av-film b')].map((b) => b.textContent));
     ok(fl.length >= 1, `小电影 lists the films (${fl.join(' / ')})`);
+    // 🔒 the 周年 film's replay is locked while a new cut is made: listed, no 重看, and asking to play it does nothing
+    const lk = await p.evaluate(async () => ({ btn: !!document.querySelector('.hm-av-pane [data-film^="anniv"]'),
+      locks: [...document.querySelectorAll('.hm-av-film')].filter((r) => /周年|千天/.test(r.textContent)).map((r) => (r.querySelector('.hm-av-lock') || {}).textContent || ''),
+      play: await window.HomeGame.test.api().playFilm('anniv', ''), film: !!document.getElementById('anv-root') }));
+    ok(!lk.btn && lk.locks.length >= 1 && lk.locks.every((t) => t.startsWith('🔒')) && lk.play === false && !lk.film, `the 周年 film can't be replayed for now (${lk.locks.join(' / ')})`);
     await p.click('[data-avtab="watch"]'); await sleep(300);
     const ids = await p.evaluate(() => ['https://www.youtube.com/watch?v=dQw4w9WgXcQ&t=10', 'https://youtu.be/dQw4w9WgXcQ', 'youtube.com/shorts/dQw4w9WgXcQ', 'https://m.youtube.com/watch?v=dQw4w9WgXcQ', 'https://example.com/x', 'hello'].map((u) => HomeGame.test.ytId(u)));
     ok(ids.slice(0, 4).every((x) => x === 'dQw4w9WgXcQ') && !ids[4] && !ids[5], `YouTube links in every shape are read; anything else is refused (${ids.join(',')})`);

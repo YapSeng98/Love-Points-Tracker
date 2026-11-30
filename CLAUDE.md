@@ -1817,8 +1817,15 @@ same second, louder near the speaker, the pet sways, 💞 互动 gets 跳舞.
   private `songs` bucket, 20 a couple, 10 MB each): `start` hands a signed upload URL for one path, the phone PUTs the file
   (XHR, for the progress), `done` checks the file is really there and its size, then writes the row (a resent `done`
   gets the same row). The uploader is the session; only they can delete it. Each phone downloads a song once
-  (Cache Storage `hm-songs-v1`) and plays it from a blob URL — same-origin, so Web Audio can use it. Until the function
-  exists (404) ＋ 加一首 stays hidden. `tools/backup.js` pulls the files too.
+  (Cache Storage `hm-songs-v1`) and plays it from a blob URL — same-origin, so Web Audio can use it. **＋ 加一首 shows
+  only once `GET /songs` has really answered** (`_homeSongs.ok()`; `maybe()` says whether to ask). A function that
+  isn't deployed fails the browser's preflight, which fetch reports as a network error, never as a 404 — the first
+  version took "no answer" for yes, showed ＋, and the upload failed as 「网络不太好」 (reported 2026-11-30). A failed
+  upload says why inside the upload box (`u.err`): the house's toast is behind the computer's screen.
+  `tools/backup.js` pulls the files too.
+- **🔒 The 周年 film's replay can be locked** (`ANV_REPLAY_LOCK` in app.js; asked 2026-11-30 while a new cut is made):
+  🎬 小电影 lists it as 「🔒 整理中」 and `playFilm('anniv')` refuses. Only the ordinary-day replay — on the day itself
+  (`annivOccasion()`) it opens as always. Set it back to `false` only after the user has seen the new cut.
 - **🎹** ten white keys and their black ones, an octave down / up; a laptop's A–; and W E T Y U O P. A key sounds at the
   piano and travels as `pk` (≤ 16 a second); the partner's phone plays it from the piano's place.
 - **💃 跳舞** joins 💞 互动 only while a song plays; the pet sways to the beat. All of it still under reduced motion.
