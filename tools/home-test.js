@@ -270,16 +270,18 @@ const go = async (p, where) => { await sheet(p, 'garden'); await p.click(`.hm-sh
     ok(stopped.cs.x < 92 && stopped.cs.where === '客厅' && through.cs.x > 93, `at the back the wall stops you (x ${stopped.cs.x.toFixed(1)}); at the front you go through the doorway (x ${through.cs.x.toFixed(1)}, ${through.cs.where})`);
     // a tap from the back of one room to the back of another goes round by the doorways
     // (from x 70: behind the 客厅's own sofa the first step is round the sofa, not forward — the furniture is real now)
+    // (the back of the kitchen is behind its table, where nobody can stand since 2026-11-30: the nearest place you can is the goal)
     await p.evaluate(([y]) => HomeGame.test.teleport(70, 0, y), [B0 + .4]); await sleep(150);
-    const r = await p.evaluate(([y]) => HomeGame.test.route(120, y, 0), [B0 + .4]);
+    const KT = await p.evaluate(([y]) => HomeGame.test.nearFree(0, 120, y), [B0 + .4]);
+    const r = await p.evaluate(([x, y]) => HomeGame.test.route(x, y, 0), KT);
     // (round the sofa and the kitchen table on the way: what matters is out through the front, every wall crossed in its doorway)
     const wl = (await p.evaluate(() => HomeGame.test.geo().walls[0])).filter(w => w > 70 && w < 120), pts = [{ x: 70, y: B0 + .4 }, ...r], cross = [];
     for (let i = 1; i < pts.length; i++) for (const w of wl) { const a = pts[i - 1], b = pts[i]; if ((a.x - w) * (b.x - w) < 0) cross.push(a.y + (b.y - a.y) * (w - a.x) / (b.x - a.x)); }
     const end = r[r.length - 1], dup = r.some((q, i) => i && Math.hypot(q.x - r[i - 1].x, q.y - r[i - 1].y) < .3);
-    ok(r[0].y >= PY && cross.length === wl.length && cross.every(y => y >= PY - .01) && Math.abs(end.y - (B0 + .4)) < .01 && end.x === 120 && !dup, `the back of the 客厅 → the back of the kitchen: forward to the doorways, along, and back (${r.map(q => q.x.toFixed(0) + ',' + q.y.toFixed(0)).join(' → ')})`);
-    await p.evaluate(([y]) => HomeGame.test.walk(120, 0, y), [B0 + .4]); await idle(p);
+    ok(r[0].y >= PY && cross.length === wl.length && cross.every(y => y >= PY - .01) && Math.abs(end.y - KT[1]) < .01 && Math.abs(end.x - KT[0]) < .01 && !dup, `the back of the 客厅 → the back of the kitchen: forward to the doorways, along, and back (${r.map(q => q.x.toFixed(0) + ',' + q.y.toFixed(0)).join(' → ')})`);
+    await p.evaluate(([x, y]) => HomeGame.test.walk(x, 0, y), KT); await idle(p);
     s = await st(p);
-    ok(s.cs.where === '厨房' && Math.abs(s.cs.x - 120) < .5 && Math.abs(s.cs.y - (B0 + .4)) < .5, `…and gets there (${s.cs.where})`);
+    ok(s.cs.where === '厨房' && Math.abs(s.cs.x - KT[0]) < .5 && Math.abs(s.cs.y - KT[1]) < .5, `…and gets there (${s.cs.where} ${KT.join(', ')})`);
     // the stick: eight ways
     await p.evaluate(() => HomeGame.test.teleport(66, 0)); await sleep(150); await settle(p);
     const joy = await p.locator('.hm-joy').boundingBox();
@@ -778,22 +780,22 @@ const go = async (p, where) => { await sheet(p, 'garden'); await p.click(`.hm-sh
     await enter(p);
     const S = () => st(p);
     const obst = await p.evaluate(() => HomeGame.test.obst());
-    const kinds = [...new Set(obst.map(o => o.what))];
+    const kinds = [...new Set(obst.map(o => o.kind || o.what))];
     ok(['sofa2', 'ctable', 'tv', 'bed', 'table', 'stove', 'fridge', 'shelf', 'bench', 'pot', 'pethouse'].every(k => kinds.includes(k)), `everything standing on a floor is something to walk round, the 客厅's own sofa / coffee table / TV and 呆呆's 宠物屋 included: ${kinds.join(' ')}`);
-    const sofa = obst.find(o => o.what === 'sofa2'), g = await p.evaluate(() => HomeGame.test.geo());
-    const cx = (sofa.x0 + sofa.x1) / 2;
-    ok(!(await p.evaluate(([f, x0, y0, x1, y1]) => HomeGame.test.clearLine(f, x0, y0, x1, y1), [0, cx, sofa.y1 + .6, cx, g.band[0][0] + .3])) && await p.evaluate(([f, x, y0, y1]) => HomeGame.test.clearLine(f, x, y0, x, y1), [0, sofa.x1 + .8, sofa.y1 + .6, g.band[0][0] + .3]), 'there is no straight line through the sofa, and there is one beside it');
-    await p.evaluate(([x, y]) => HomeGame.test.teleport(x, 0, y), [cx, sofa.y1 + .7]); await sleep(150);
-    const r = await p.evaluate(([x, y]) => HomeGame.test.route(x, y, 0), [cx, g.band[0][0] + .3]);
-    ok(r.length >= 2, `a walk to just behind the sofa goes round it (${r.map(q => q.x.toFixed(1) + ',' + q.y.toFixed(1)).join(' → ')})`);
+    const sofa = obst.find(o => o.kind === 'sofa2' && !o.behind), g = await p.evaluate(() => HomeGame.test.geo());
+    const cx = (sofa.x0 + sofa.x1) / 2, sofaX1 = Math.max(...obst.filter(o => o.kind === 'sofa2').map(o => o.x1));   // (the floor behind it is as wide as a person is drawn)
+    ok(!(await p.evaluate(([f, x0, y0, x1, y1]) => HomeGame.test.clearLine(f, x0, y0, x1, y1), [0, cx, sofa.y1 + .6, cx, g.band[0][0] + .3])) && await p.evaluate(([f, x, y0, y1]) => HomeGame.test.clearLine(f, x, y0, x, y1), [0, sofaX1 + .8, sofa.y1 + .6, g.band[0][0] + .3]), 'there is no straight line through the sofa, and there is one beside it');
+    // behind the sofa is not a place any more: you are drawn in front of everything, so standing there was standing in it
+    ok(await p.evaluate(([x, y]) => HomeGame.test.blocked(x, y, 0), [cx, g.band[0][0] + .3]), 'nobody can stand right behind the sofa');
+    await p.evaluate(() => HomeGame.test.teleport(70, 0, 90.5)); await sleep(150);
     await p.evaluate(([x, y]) => HomeGame.test.walk(x, 0, y), [cx, g.band[0][0] + .3]);
     let inside = 0;
-    for (let k = 0; k < 45; k++) { await sleep(70); const c = (await S()).cs; if (c.x > sofa.x0 + .1 && c.x < sofa.x1 - .1 && c.y > sofa.y0 + .1 && c.y < sofa.y1 - .1) inside++; if (!c.path && k > 4) break; }
+    for (let k = 0; k < 60; k++) { await sleep(70); const c = (await S()).cs; if (await p.evaluate(([x, y]) => HomeGame.test.blocked(x, y, 0), [c.x, c.y])) inside++; if (!c.path && k > 4) break; }
     let cs = (await S()).cs;
-    ok(!inside && Math.abs(cs.y - (g.band[0][0] + .3)) < .4, `…and never through it: behind it at y ${cs.y.toFixed(1)}, 0 frames inside`);
-    await p.keyboard.down('ArrowDown'); await sleep(900); await p.keyboard.up('ArrowDown'); await sleep(250);
+    ok(!inside && !(await p.evaluate(([x, y]) => HomeGame.test.blocked(x, y, 0), [cs.x, cs.y])), `a tap behind the sofa walks you up to it, not round to behind it and never through it (${cs.x.toFixed(1)}, ${cs.y.toFixed(1)}, ${inside} frames inside)`);
+    await p.keyboard.down('ArrowUp'); await sleep(900); await p.keyboard.up('ArrowUp'); await sleep(250);
     cs = (await S()).cs;
-    ok(cs.y <= sofa.y0 + .15, `↓ from behind it stops at the sofa's back (y ${cs.y.toFixed(1)} ≤ ${sofa.y0.toFixed(1)})`);
+    ok(!(await p.evaluate(([x, y]) => HomeGame.test.blocked(x, y, 0), [cs.x, cs.y])), `↑ into the room from there stops at the furniture (y ${cs.y.toFixed(1)})`);
     await p.keyboard.press('k'); await idle(p); await sleep(600);
     ok((await S()).cs.sit >= 0, 'and sitting on it still works: K walks round and sits down');
     await p.keyboard.press('k'); await sleep(200);
@@ -925,13 +927,14 @@ const go = async (p, where) => { await sheet(p, 'garden'); await p.click(`.hm-sh
     ok(r.rug < r.actor && r.wall < r.rug && r.piano > r.rug, `a rug lies under the two of you (z ${r.rug} < ${r.actor}), the star lights hang behind everything (${r.wall}), the piano stands by where it is (${r.piano})`);
     ok(r.night && r.glow, 'at night the mushroom lamps glow like the house\'s own lamps');
     ok(r.lamp && !r.lamp.placed && Math.abs(r.lamp.y - 98.6) < .01, `the 花园小路灯 you already had stands in its old place until you move it (${r.lamp && r.lamp.x}, ${r.lamp && r.lamp.y})`);
-    // a walk across the 客厅 goes round the piano
-    const walk = await p.evaluate(() => { const T = HomeGame.test; T.teleport(56, 0, 80.4); const path = T.route(76, 80.4, 0); return path.map((q) => [+q.x.toFixed(1), +q.y.toFixed(1)]); });
-    ok(walk.length >= 2 && walk.some((q) => q[1] > 81.2), `a walk past the piano goes round it (${JSON.stringify(walk)})`);
+    // a walk from beside the piano to the far side of the 客厅 goes round the front of the furniture, never behind it
+    // (since v-109 the floor behind the sofa, the piano and the TV is not a place to stand)
+    const walk = await p.evaluate(() => { const T = HomeGame.test; T.teleport(73, 0, 81); const end = T.nearFree(0, 42, 82), path = T.route(end[0], end[1], 0), pts = [{ x: 73, y: 81 }, ...path]; let bad = 0; for (let i = 1; i < pts.length; i++) { const a = pts[i - 1], b = pts[i], n = Math.ceil(Math.hypot(b.x - a.x, b.y - a.y) / .2); for (let k = 1; k <= n; k++) if (T.blocked(a.x + (b.x - a.x) * k / n, a.y + (b.y - a.y) * k / n, 0)) bad++; } return { pts: path.map((q) => [+q.x.toFixed(1), +q.y.toFixed(1)]), bad }; });
+    ok(walk.pts.length >= 2 && walk.pts.some((q) => q[1] > 89) && walk.bad === 0, `a walk from beside the piano to the far side goes round the front of the furniture, every step on free floor (${JSON.stringify(walk)})`);
     // where a piece may stand, the house's way: never inside the bed, a pot or the pond; a rug may lie under the bed; a wide
     // piece stays inside the walls at any depth; a picture keeps clear of the window
     const pl = await p.evaluate(() => { const T = HomeGame.test, g = T.geo(), hit = (a, b) => a.x0 < b.x1 && a.x1 > b.x0 && a.y0 < b.y1 && a.y1 > b.y0;
-      const bed = T.obst().find((o) => o.what === 'bed' && o.fi === 1), bedR = { x0: bed.x0 + 1.2, x1: bed.x1 - 1.2, y0: bed.y0 + .5, y1: bed.y1 - .5 };
+      const bed = T.obst().find((o) => (o.kind || o.what) === 'bed' && o.fi === 1), bedR = { x0: bed.x0 + 1.2, x1: bed.x1 - 1.2, y0: (bed.py0 != null ? bed.py0 : bed.y0) + .5, y1: bed.y1 - .5 };
       const ward = T.dzFree('hm_d_wardrobe', (bedR.x0 + bedR.x1) / 2, bedR.y1 - .3), wardR = T.dzRect('hm_d_wardrobe', ward[0], ward[1]);
       const pot = T.obst().find((o) => o.what === 'pot' && o.fi === 0), potR = { x0: pot.x0 + 1.2, x1: pot.x1 - 1.2, y0: pot.y0 + .5, y1: pot.y1 - .5 };
       const bush = T.dzFree('hm_d_bush', (potR.x0 + potR.x1) / 2, potR.y1 - .2), bushR = T.dzRect('hm_d_bush', bush[0], bush[1]);
@@ -1322,6 +1325,242 @@ const go = async (p, where) => { await sheet(p, 'garden'); await p.click(`.hm-sh
         anim: getComputedStyle(document.querySelector('.hm-dz-item[data-av="speaker"] .hm-av-woof')).animationName }; });
     ok(m.inX && m.inY && m.x && m.over <= 0, `${w}×${h} ${theme}: the computer's screen fits, ✕ on screen (${JSON.stringify({ inX: m.inX, inY: m.inY })})`);
     if (reduced) ok(m.anim === 'none', `reduced motion: the speaker doesn't pulse (${m.anim})`);
+    ok(!errs.length, 'no page errors ' + errs.join(' | '));
+    await ctx.close();
+  }
+  }
+
+  if (want(16)) {
+  console.log('\n16. 一起看 in a small window · the house\'s own furniture · 跳舞 together (asked 2026-11-30)');
+  const AV16 = ['hm_lv2', 'hm_lv3', 'hm_d_speaker', 'hm_d_computer'];
+  const save16 = (pos = { x: 70, y: 90.4, f: 0 }, deco = { hm_d_computer: [70, 81.2, 0], hm_d_speaker: [88, 81, 0] }) => ({ data: { v: 1, pots: [], picked: 0, album: {}, log: [], pos: { char1: pos }, deco }, rev: 1 });
+  // a stand-in for YouTube's script that makes a real frame (so a reload, or anything over it, would show)
+  const YT_STUB = `window.YT={Player:function(el,o){var f=document.createElement('iframe');f.src='about:blank';f.setAttribute('allow','autoplay');window.__ytLoads=window.__ytLoads||0;f.addEventListener('load',function(){window.__ytLoads++;});el.replaceWith(f);this.f=f;this.o=o;this.v=o.videoId;this.t=0;this.st=-1;window.__ytMade=(window.__ytMade||0)+1;setTimeout(function(){o.events&&o.events.onReady&&o.events.onReady({});},40);},PlayerState:{}};YT.Player.prototype={getVideoData:function(){return{video_id:this.v,title:'测试视频 · 一起看'};},getPlayerState:function(){return this.st;},getCurrentTime:function(){return this.t;},seekTo:function(t){this.t=t;},playVideo:function(){this.st=1;},pauseVideo:function(){this.st=2;},loadVideoById:function(o){this.v=o.videoId;this.t=o.startSeconds||0;},destroy:function(){this.f.remove();}};setTimeout(function(){window.onYouTubeIframeAPIReady&&window.onYouTubeIframeAPIReady();},10);`;
+  const stubYT = (p) => p.route(/youtube\.com\/iframe_api/, r => r.fulfill({ status: 200, contentType: 'application/javascript', body: YT_STUB }));
+  // the app's own song, playing (headless Chrome may not play it for real): pause / play just flip it
+  const bgStub = (p) => p.evaluate(() => { const bg = document.getElementById('bg-audio'); window.__bgPaused = false; Object.defineProperty(bg, 'paused', { get: () => window.__bgPaused, configurable: true }); bg.pause = () => { window.__bgPaused = true; }; bg.play = () => { window.__bgPaused = false; return Promise.resolve(); }; });
+  const goVideo = async (p) => {
+    await p.evaluate(() => HomeGame.test.avOpen('watch')); await sleep(300);
+    await p.fill('.hm-av-pane [data-r2="tvurl"]', 'https://youtu.be/dQw4w9WgXcQ'); await p.click('.hm-av-pane [data-a="tv-go"]');
+    await p.waitForFunction(() => !!document.querySelector('.hm-tv-box iframe'), null, { timeout: 8000 }); await sleep(450);
+  };
+  // what the window is like: where, how big, the frame unchanged, nothing over it, clear of the house's buttons
+  const winCheck = (p) => p.evaluate(() => {
+    const w = HomeGame.test.tvWin(), f = document.querySelector('.hm-tv-box iframe'); if (!w || !f) return { w };
+    const b = f.getBoundingClientRect();
+    const pts = [[.5, .5], [.06, .08], [.94, .08], [.06, .92], [.94, .92]].map(([u, v]) => document.elementFromPoint(b.left + b.width * u, b.top + b.height * v) === f);
+    const over = (sel) => [...document.querySelectorAll(sel)].filter(e => !e.hidden && e.getClientRects().length && getComputedStyle(e).display !== 'none' && getComputedStyle(e).visibility !== 'hidden').some(e => { const r = e.getBoundingClientRect(); return r.width > 1 && r.height > 1 && !(r.right <= w.x + 1 || r.left >= w.x + w.w - 1 || r.bottom <= w.y + 1 || r.top >= w.y + w.h - 1); });
+    const what = [...document.querySelectorAll('.hm-ctl .hm-act:not([hidden]), .hm-joy, .hm-todo')].filter(e => !e.hidden && e.getClientRects().length).map(e => { const r = e.getBoundingClientRect(); return (e.dataset.r || e.className.split(' ')[0]) + ':' + [r.left, r.top, r.right, r.bottom].map(Math.round).join(','); });
+    return { w, same: f === window.__ytEl, loads: window.__ytLoads, made: window.__ytMade, pts, overTop: over('.hm-top, .hm-menu'), overCtl: over('.hm-ctl .hm-act:not([hidden]), .hm-joy, .hm-todo'), what, vw: innerWidth, vh: innerHeight };
+  });
+  {
+    const { p, ctx, errs } = await open(browser, { data: seed({ owned: AV16, save: save16(), entries: POINTS(3000) }) });
+    await stubYT(p); await enter(p); await sleep(400); await bgStub(p);
+    await p.evaluate(() => HomeGame.test.avToggle()); await sleep(300);
+    const q0 = await p.evaluate(() => ({ q: HomeGame.test.quiet(), bg: window.__bgPaused }));
+    ok(q0.q.includes('mu') && q0.bg === true, `the house's music plays and the app's own song waits for it (${JSON.stringify(q0)})`);
+    await goVideo(p);
+    const d1 = await p.evaluate(() => {
+      const w = HomeGame.test.tvWin(), s = document.querySelector('.hm-av-vid').getBoundingClientRect(), f = document.querySelector('.hm-tv-box iframe');
+      window.__ytEl = f; window.__loads0 = window.__ytLoads;
+      return { w, s: [s.left, s.top, s.width, s.height].map(Math.round), hit: document.elementFromPoint(s.left + s.width / 2, s.top + s.height / 2) === f, q: HomeGame.test.quiet(), bg: window.__bgPaused, mu: HomeGame.test.av().mu };
+    });
+    ok(d1.w && d1.w.mode === 'dock' && Math.abs(d1.w.bx - d1.s[0]) < 1.5 && Math.abs(d1.w.by - d1.s[1]) < 1.5 && Math.abs(d1.w.bw - d1.s[2]) < 1.5 && Math.abs(d1.w.bh - d1.s[3]) < 1.5 && d1.hit, `on 📺 the player sits exactly over the screen's video space, nothing in front of it (${JSON.stringify({ box: d1.w && [d1.w.bx, d1.w.by, d1.w.bw, d1.w.bh].map(Math.round), slot: d1.s, hit: d1.hit })})`);
+    ok(d1.mu && !d1.mu.on && d1.q.includes('tv') && !d1.q.includes('mu') && d1.bg === true, `the video stops the house's music, and the app's own song still waits — the music stopping no longer hands it back (${JSON.stringify({ q: d1.q, bg: d1.bg })})`);
+    await p.click('.hm-av-x'); await sleep(400);
+    let m = await winCheck(p);
+    ok(m.w && m.w.mode === 'mini' && m.same && m.made === 1 && m.loads === (await p.evaluate(() => window.__loads0)), `✕ on the screen: the video goes on in a small window — the same player, never loaded again (${JSON.stringify({ mode: m.w && m.w.mode, same: m.same, made: m.made, loads: m.loads })})`);
+    ok(m.w.bw >= 200 && m.w.bh >= 200 && m.pts.every(Boolean), `…at least 200 × 200 (${Math.round(m.w.bw)}×${Math.round(m.w.bh)}) with nothing in front of it, middle or corners (${m.pts.join(',')})`);
+    ok(!m.overTop && !m.overCtl && m.w.x >= 0 && m.w.x + m.w.w <= m.vw && m.w.y + m.w.h <= m.vh, `…clear of the buttons at the top and the bottom, on the screen (${JSON.stringify({ top: m.overTop, ctl: m.overCtl, at: [m.w.x, m.w.y, m.w.w, m.w.h].map(Math.round) })})`);
+    const r1 = await p.evaluate(() => ({ scr: document.querySelector('.hm-dz-item[data-av="computer"] .hm-av-scr').dataset.k, now: !document.querySelector('.hm-av-now').hidden, q: HomeGame.test.quiet(), bg: window.__bgPaused, title: HomeGame.test.tvWin().title }));
+    ok(r1.scr === 'video' && !r1.now && r1.q.includes('tv') && r1.bg === true && r1.title, `the room's computer shows the video, the bar under the menus steps aside for the window (「${r1.title}」), the app's song still waits`);
+    await p.click('.hm-mbtn[data-sheet="garden"]'); await sleep(350);
+    m = await winCheck(p);
+    ok(m.pts.every(Boolean), 'a sheet opened over the house stays under the video window');
+    await p.keyboard.press('Escape'); await sleep(250);
+    // dragged by its bar to the bottom left, it settles in that corner (and stays there next time)
+    const bar = await p.evaluate(() => { const r = document.querySelector('.hm-tv-bar').getBoundingClientRect(); return [r.left + 60, r.top + r.height / 2]; });
+    await p.mouse.move(bar[0], bar[1]); await p.mouse.down(); await p.mouse.move(bar[0] - 10, bar[1] + 200, { steps: 6 }); await p.mouse.move(40, 700, { steps: 6 }); await p.mouse.up(); await sleep(300);
+    m = await winCheck(p);
+    const cn = await p.evaluate(() => JSON.parse(localStorage.getItem('hm_tvc') || 'null'));
+    ok(cn === 'bl' && Math.abs(m.w.x - m.w.area.x0) < 1.5 && Math.abs(m.w.y + m.w.h - m.w.area.y1) < 1.5 && !m.overCtl && m.pts.every(Boolean), `dragged by its bar, it settles in the bottom-left corner above the buttons (${cn}, ${JSON.stringify({ at: [m.w.x, m.w.y + m.w.h, m.w.area.x0, m.w.area.y1].map(Math.round), ctl: m.overCtl, pts: m.pts })})`);
+    // ⤢ back to the big screen; another tab keeps the video going, above the screen at its bottom, clear of the tabs
+    await p.click('.hm-tv [data-a="tv-big"]'); await sleep(450);
+    m = await winCheck(p);
+    ok(m.w.mode === 'dock' && m.same, '⤢ puts it back on the big screen, the same player');
+    await p.click('.hm-av-tab[data-avtab="photo"]'); await sleep(450);
+    m = await winCheck(p);
+    const tabs = await p.evaluate(() => { const r = document.querySelector('.hm-av-tabs').getBoundingClientRect(), w = HomeGame.test.tvWin(); return r.bottom <= w.y || r.top >= w.y + w.h; });
+    ok(m.w.mode === 'mini' && m.same && m.pts.every(Boolean) && tabs, `on 🖼️ 相册 the video goes on in its window over the screen, clear of the tabs (${JSON.stringify({ mode: m.w.mode, tabs })})`);
+    await p.click('.hm-av-tab[data-avtab="watch"]'); await sleep(400);
+    ok((await winCheck(p)).w.mode === 'dock', 'back on 📺 it is over the screen again');
+    await p.click('.hm-av-x'); await sleep(300);
+    // your partner's ❤️ floats off the top of the window, not over the video
+    await p.evaluate(() => HomeGame.test.hear({ t: 'rx', e: '❤️' })); await sleep(160);
+    const rx = await p.evaluate(() => { const s = document.querySelector('.hm-tv-rx span'), b = document.querySelector('.hm-tv-box').getBoundingClientRect(); if (!s) return null; const r = s.getBoundingClientRect(); return { above: r.bottom <= b.top + 1, t: s.textContent }; });
+    ok(rx && rx.above && rx.t === '❤️', `your partner's ❤️ floats off the top of the window, not over the video (${JSON.stringify(rx)})`);
+    // ✕ on the window, your partner home: they watch on, you stop; the app's song comes back
+    await p.click('.hm-tv [data-a="tv-stop"]'); await sleep(300);
+    let a = await p.evaluate(() => ({ win: HomeGame.test.tvWin(), yt: HomeGame.test.yt(), on: HomeGame.test.av().tv && HomeGame.test.av().tv.on, q: HomeGame.test.quiet(), bg: window.__bgPaused }));
+    ok(!a.win && !a.yt && a.on && !a.q.length && a.bg === false, `✕ on the window: you stop watching (your partner, home, watches on) and the app's own song comes back (${JSON.stringify(a)})`);
+    // nobody home: ✕ leaves the video waiting where you stopped it
+    await p.evaluate(() => HomeGame.test.hear({ t: 'bye' })); await sleep(150);
+    await p.evaluate(() => HomeGame.test.avOpen('watch')); await p.waitForFunction(() => !!document.querySelector('.hm-tv-box iframe'), null, { timeout: 8000 }); await sleep(300);
+    await p.click('.hm-av-x'); await sleep(250);
+    await p.click('.hm-tv [data-a="tv-stop"]'); await sleep(250);
+    a = await p.evaluate(() => ({ yt: HomeGame.test.yt(), on: HomeGame.test.av().tv && HomeGame.test.av().tv.on }));
+    ok(!a.yt && a.on === false, `with nobody home, ✕ leaves the video paused where you stopped (${JSON.stringify(a)})`);
+    // the computer put away: its video goes with it
+    await p.evaluate(() => HomeGame.test.avOpen('watch')); await p.waitForFunction(() => !!document.querySelector('.hm-tv-box iframe'), null, { timeout: 8000 }); await sleep(300);
+    await p.click('.hm-av-x'); await sleep(250);
+    await p.evaluate(() => HomeGame.test.act({ t: 'stow', k: 'hm_d_computer' })); await sleep(400);
+    a = await p.evaluate(() => ({ yt: HomeGame.test.yt(), win: HomeGame.test.tvWin(), q: HomeGame.test.quiet() }));
+    ok(!a.yt && !a.win && !a.q.length, `the computer put away: its video goes too (${JSON.stringify(a)})`);
+    ok(!errs.length, 'no page errors ' + errs.join(' | '));
+    await ctx.close();
+  }
+  // the window on every screen: in the house's free space, ≥ 200 × 200, nothing over it, clear of the buttons
+  for (const [w, h, theme, reduced] of [[360, 740, 'light'], [430, 932, 'dark'], [844, 390, 'light'], [1280, 800, 'dark', true]]) {
+    const { p, ctx, errs } = await open(browser, { w, h, theme, reduced, data: seed({ owned: AV16, save: save16(), entries: POINTS(3000) }) });
+    await stubYT(p); await enter(p); await sleep(400);
+    await goVideo(p); await p.click('.hm-av-x'); await sleep(400);
+    const m = await winCheck(p);
+    ok(m.w && m.w.mode === 'mini' && m.w.bw >= 200 && m.w.bh >= 200 && m.pts.every(Boolean) && !m.overTop && !m.overCtl && m.w.x >= 0 && m.w.x + m.w.w <= m.vw + .5 && m.w.y + m.w.h <= m.vh + .5,
+      `${w}×${h} ${theme}${reduced ? ' reduced motion' : ''}: the window ${Math.round(m.w && m.w.bw)}×${Math.round(m.w && m.w.bh)}${m.w && m.w.side ? ' (buttons at its side)' : ''}, in the free space, clear of the buttons, nothing over it (${JSON.stringify({ at: m.w && [m.w.x, m.w.y, m.w.w, m.w.h].map(Math.round), top: m.overTop, ctl: m.overCtl, pts: m.pts })})`);
+    ok(!errs.length, 'no page errors ' + errs.join(' | '));
+    await ctx.close();
+  }
+
+  // ── the house's own furniture: in 🎨 布置, moved and put back; a place to stand never inside it or behind it; the sofa by a tap
+  {
+    const { p, ctx, errs } = await open(browser, { data: seed({ owned: ['hm_lv2', 'hm_lv3'], save: save16({ x: 59, y: 87, f: 0 }, {}), entries: POINTS(3000) }) });
+    await enter(p); await sleep(600);
+    const s0 = await st(p);
+    ok(!(await p.evaluate(([x, y]) => HomeGame.test.blocked(x, y, 0), [s0.cs.x, s0.cs.y])) && !(Math.abs(s0.cs.x - 59) < .1 && Math.abs(s0.cs.y - 87) < .1), `a place saved between the sofa and the 茶几 steps out to the nearest free spot on opening (${s0.cs.x.toFixed(1)}, ${s0.cs.y.toFixed(1)})`);
+    const gap = await p.evaluate(() => { const T = HomeGame.test, d = T.dz(), so = d.find(q => q.id === 'hm_b_sofa2'), ta = d.find(q => q.id === 'hm_b_ctable'); let free = 0, n = 0; for (let x = ta.x - 4; x <= ta.x + 4; x += .5) for (let y = so.y + .8; y < ta.y; y += .3) { n++; if (!T.blocked(x, y, 0)) free++; } return { free, n, so, ta }; });
+    ok(gap.n > 20 && gap.free === 0, `nowhere to stand between the sofa and the 茶几 (${gap.free} free of ${gap.n} spots)`);
+    const walk = await p.evaluate(() => { const T = HomeGame.test, g = T.geo(), B = g.band[0]; let rows = 0; for (let y = B[0]; y <= B[1] + 1e-6; y += .35) { let ok = true; for (let x = 42; x <= 90; x += .5) if (T.blocked(x, y, 0)) { ok = false; break; } if (ok) rows++; } return rows; });
+    ok(walk >= 3, `the front of the 客厅 stays a clear way from one side to the other (${walk} clear rows)`);
+    // a tap on the 茶几 (where it stands in front of the sofa): up to it, in front of it — not onto it, and not a seat on the sofa
+    await settle(p);
+    const tb = await p.evaluate(() => { const r = document.querySelector('.hm-dz-item[data-dz="hm_b_ctable"]').getBoundingClientRect(); return [r.left + r.width / 2, r.top + r.height * .72]; });
+    await p.mouse.click(tb[0], tb[1]); await idle(p); await sleep(300);
+    let s1 = await st(p);
+    ok(s1.cs.sit < 0 && !(await p.evaluate(([x, y]) => HomeGame.test.blocked(x, y, 0), [s1.cs.x, s1.cs.y])) && Math.abs(s1.cs.x - gap.ta.x) > 5, `a tap on the 茶几 walks you up beside it — not onto it, and not right in front where you'd hide it (${s1.cs.x.toFixed(1)}, ${s1.cs.y.toFixed(1)})`);
+    // the sofa where the 茶几 doesn't cover it: a tap sits you down
+    const sf = await p.evaluate(() => { const r = document.querySelector('.hm-dz-item[data-dz="hm_b_sofa2"]').getBoundingClientRect(); return [r.left + r.width * .16, r.top + r.height * .5]; });
+    await p.mouse.click(sf[0], sf[1]); await idle(p); await sleep(700);
+    s1 = await st(p);
+    ok(s1.cs.sit >= 0, `a tap on the sofa sits you down on it (seat ${s1.cs.sit})`);
+    await p.mouse.click(sf[0], sf[1]); await sleep(1200);
+    const up = await st(p);
+    ok(up.cs.sit < 0 && !(await p.evaluate(([x, y]) => HomeGame.test.blocked(x, y, 0), [up.cs.x, up.cs.y])), `a tap on it again stands you up — and you step out of the sofa, not standing in it or behind the 茶几 (${up.cs.x.toFixed(1)}, ${up.cs.y.toFixed(1)})`);
+    // from the door to the far side of the house: every step on a free spot, through the doorways, into the kitchen
+    await p.evaluate(() => HomeGame.test.teleport(42, 0, 90.6)); await sleep(150);
+    const KT = await p.evaluate(() => HomeGame.test.nearFree(0, 125, 85));
+    const rt = await p.evaluate(([x, y]) => { const T = HomeGame.test, r = T.route(x, y, 0), pts = [{ x: 42, y: 90.6 }, ...r]; let bad = 0; for (let i = 1; i < pts.length; i++) { const a = pts[i - 1], b = pts[i], n = Math.ceil(Math.hypot(b.x - a.x, b.y - a.y) / .2); for (let k = 1; k <= n; k++) { const t = k / n; if (T.blocked(a.x + (b.x - a.x) * t, a.y + (b.y - a.y) * t, 0)) bad++; } } const e = r[r.length - 1]; return { bad, end: [e.x, e.y] }; }, KT);
+    ok(rt.bad === 0 && Math.abs(rt.end[0] - KT[0]) < .01 && Math.abs(rt.end[1] - KT[1]) < .01, `the door → the kitchen: every step on a free spot (${rt.bad} not), all the way there`);
+    // indoor pieces stay off the way along the front
+    const wy = await p.evaluate(() => { const T = HomeGame.test, g = T.geo(); return { y: T.dzClamp('hm_b_lamp', 70, 91.2)[1], max: g.band[0][1] - 2.6 }; });
+    ok(wy.y <= wy.max + .01, `a piece dragged onto the front of the floor stays behind it (${wy.y.toFixed(1)} ≤ ${wy.max.toFixed(1)})`);
+    // 🎨 布置: the 客厅's own furniture is in the tray as 房子自带, can be moved, and goes back with ↶ 放回原处
+    await p.evaluate(() => HomeGame.test.arrOpen()); await sleep(400);
+    await p.click('.hm-dz-tab[data-dz-tab="room"]'); await sleep(250);
+    const cards = await p.evaluate(() => [...document.querySelectorAll('.hm-dz-card[data-dz-card]')].map(c => c.textContent));
+    ok(['双人沙发', '茶几', '电视柜', '落地灯'].every(n => cards.some(c => c.includes(n) && c.includes('房子自带'))), `屋里 lists the house's own furniture as 房子自带: ${cards.slice(0, 6).join(' / ')}`);
+    const home = gap.ta;
+    await p.evaluate(() => HomeGame.test.act({ t: 'place', k: 'hm_b_ctable', x: 75, y: 87.4, fl: 0 })); await sleep(400);
+    let tq = await p.evaluate(() => ({ d: HomeGame.test.dz().find(q => q.id === 'hm_b_ctable'), deco: HomeGame.test.state().view.deco.hm_b_ctable }));
+    ok(tq.d.placed && Math.abs(tq.d.x - 75) < .01 && tq.deco && tq.deco[0] === 75, `the 茶几 moves, and the house keeps where (${JSON.stringify(tq.deco)})`);
+    await p.evaluate(() => HomeGame.test.arrPick('hm_b_ctable')); await sleep(300);
+    const tool = await p.evaluate(() => [...document.querySelectorAll('.hm-dz-sel .hm-dz-tool button')].map(b => b.textContent));
+    ok(tool.includes('↶ 放回原处') && !tool.some(t => /收起/.test(t)), `selected, it offers 「${tool.join(' / ')}」 — a piece of the house is never put away`);
+    await p.click('.hm-dz-sel [data-a="arr-stow"]'); await sleep(400);
+    tq = await p.evaluate(() => ({ d: HomeGame.test.dz().find(q => q.id === 'hm_b_ctable'), deco: HomeGame.test.state().view.deco.hm_b_ctable }));
+    ok(!tq.deco && Math.abs(tq.d.x - home.x) < .01 && Math.abs(tq.d.y - home.y) < .01, `↶ 放回原处 takes it back where the house had it (${tq.d.x}, ${tq.d.y})`);
+    // the sofa moved: its seats go with it, and sitting works there
+    await p.evaluate(() => HomeGame.test.act({ t: 'place', k: 'hm_b_sofa2', x: 70, y: 84.4, fl: 0 })); await sleep(400);
+    await p.click('[data-a="arr-done"]'); await sleep(400);
+    const seats = await p.evaluate(() => HomeGame.test.seatsNow());
+    ok(seats.length === 2 && seats.every(q => Math.abs(q.x - 70) < 6 && Math.abs(q.y - 84.75) < .05), `the sofa moved to x 70: its two seats went with it (${seats.map(q => q.x.toFixed(1)).join(', ')})`);
+    await p.keyboard.press('k'); await idle(p); await sleep(700);
+    s1 = await st(p);
+    ok(s1.cs.sit >= 0 && Math.abs(s1.cs.x - seats[s1.cs.sit].x) < .6, `K sits you on it where it stands now (x ${s1.cs.x.toFixed(1)})`);
+    ok(!errs.length, 'no page errors ' + errs.join(' | '));
+    await ctx.close();
+  }
+
+  // ── 💃 跳舞: the two of you and 呆呆, until someone walks, sits, stops, or the music does — the same on both phones
+  {
+    const { p, ctx, errs } = await open(browser, { data: seed({ owned: AV16, save: save16({ x: 70, y: 90.4, f: 0 }), entries: POINTS(3000) }) });
+    await enter(p); await sleep(400);
+    await p.evaluate(() => HomeGame.test.avToggle()); await sleep(300);
+    const me = await st(p);
+    await p.evaluate(([x, y]) => HomeGame.test.fakePeer(x - 6, y, 0), [me.cs.x, me.cs.y]); await sleep(200);
+    const dancers = () => p.evaluate(() => ({ on: HomeGame.test.dance(), ch: [...document.querySelectorAll('.hm-ch')].map(el => ({ k: el.dataset.k, d: el.classList.contains('hm-dance'), sit: el.classList.contains('hm-sit'), a: getComputedStyle(el.querySelector('.hm-bd')).animationName })), pet: (() => { const e = document.querySelector('.hm-pet'), s = e && e.querySelector('.hm-pin>svg'); return e ? { d: e.classList.contains('hm-pdance'), a: s ? getComputedStyle(s).animationName : '' } : null; })() }));
+    // YY sits down on the sofa first
+    await p.evaluate(() => HomeGame.test.hear({ t: 'sit', s: 1 }));
+    await p.waitForFunction(() => HomeGame.test.state().yy.sit >= 0, null, { timeout: 9000 }).catch(() => {});
+    ok((await st(p)).yy.sit >= 0, 'YY sits down on the sofa');
+    await p.evaluate(() => HomeGame.test.teleport(63.4, 0, 89.8)); await sleep(200);   // next to her (in front of the 茶几)
+    ok((await st(p)).near, 'you stand next to her');
+    await p.evaluate(() => HomeGame.test.interact('dance'));
+    await p.waitForFunction(() => HomeGame.test.dance(), null, { timeout: 9000 }).catch(() => {}); await sleep(300);
+    let D = await dancers();
+    ok(D.on && D.ch.every(c => c.d && !c.sit && c.a === 'hm-av-dance'), `💃 with YY on the sofa: YY stands up and you both dance (${JSON.stringify(D.ch)})`);
+    ok(D.pet && D.pet.d && D.pet.a === 'hm-pdance', `呆呆 dances along (${JSON.stringify(D.pet)})`);
+    await sleep(900);
+    const yyUp = await p.evaluate(() => { const s = HomeGame.test.state(); return { x: s.yy.x, y: s.yy.y, cx: s.cs.x, cy: s.cs.y, free: !HomeGame.test.blocked(s.yy.x, s.yy.y, 0), dance: HomeGame.test.dance() }; });
+    ok(yyUp.free && yyUp.dance, `up from the sofa, YY steps out to dance — not on the 茶几 (${yyUp.x.toFixed(1)}, ${yyUp.y.toFixed(1)})`);
+    ok(Math.abs(yyUp.x - yyUp.cx) >= 5.5, `…and not onto CS, who came over to ask: both of you can be seen dancing (YY ${yyUp.x.toFixed(1)},${yyUp.y.toFixed(1)} · CS ${yyUp.cx.toFixed(1)},${yyUp.cy.toFixed(1)})`);
+    await sleep(7200);
+    D = await dancers();
+    ok(D.on && D.ch.every(c => c.d), 'still dancing after 7 seconds — for as long as the song plays (it used to stop after six)');
+    await p.click('.hm-act[data-r="hug"]'); await sleep(150);
+    const lab = await p.evaluate(() => document.querySelector('.hm-acts [data-act="dance"]').textContent);
+    ok(/停下来/.test(lab), `💞 says 「${lab}」 while you dance`);
+    await p.click('.hm-acts [data-act="dance"]'); await sleep(250);
+    D = await dancers();
+    ok(!D.on && D.ch.every(c => !c.d) && D.pet && !D.pet.d, '停下来 stops all three of you');
+    // YY asks from her phone: it plays here; she walks off: it stops here too
+    let s2 = await st(p);
+    await p.evaluate(([x, y]) => HomeGame.test.hear({ t: 'act', k: 'dance', x, y, f: 0 }), [s2.yy.x, s2.yy.y]); await sleep(300);
+    ok((await dancers()).ch.every(c => c.d), 'YY asks to dance from her phone: you both dance on this one too');
+    await p.evaluate(([x, y]) => HomeGame.test.hear({ t: 'go', x, y, f: 0, tx: x - 8, ty: y, tf: 0 }), [s2.yy.x, s2.yy.y]); await sleep(250);
+    ok(!(await dancers()).on, 'YY walks off: the dancing stops here too');
+    await sleep(1500);
+    // the music stops: so does the dancing; you walk off: so does the dancing
+    s2 = await st(p);
+    await p.evaluate(([x, y]) => HomeGame.test.hear({ t: 'act', k: 'dance', x, y, f: 0 }), [s2.yy.x, s2.yy.y]); await sleep(250);
+    await p.evaluate(() => HomeGame.test.avToggle()); await sleep(400);
+    ok(!(await dancers()).on, 'the song paused: the dancing stops');
+    await p.evaluate(() => HomeGame.test.avToggle()); await sleep(300);
+    s2 = await st(p);
+    await p.evaluate(([x, y]) => HomeGame.test.hear({ t: 'act', k: 'dance', x, y, f: 0 }), [s2.yy.x, s2.yy.y]); await sleep(250);
+    await p.evaluate(([x]) => HomeGame.test.walk(x + 8, 0, 90.4), [s2.cs.x]); await sleep(200);
+    ok(!(await dancers()).on, 'you walk off: the dancing stops');
+    await idle(p);
+    // a hug for YY on the sofa stands her up for it too (she was held down on one phone before)
+    await p.evaluate(() => HomeGame.test.hear({ t: 'sit', s: 1 }));
+    await p.waitForFunction(() => HomeGame.test.state().yy.sit >= 0, null, { timeout: 9000 }).catch(() => {});
+    await p.evaluate(() => HomeGame.test.teleport(63.4, 0, 89.8)); await sleep(200);
+    await p.evaluate(() => HomeGame.test.interact('hug')); await sleep(2600);
+    ok((await st(p)).yy.sit < 0 && !(await p.evaluate(() => document.querySelector('.hm-ch[data-k="yy"]').classList.contains('hm-sit'))), 'a hug for YY on the sofa: she stands up for it');
+    ok(!errs.length, 'no page errors ' + errs.join(' | '));
+    await ctx.close();
+  }
+  {
+    // reduced motion: you dance in name only — nothing moves, no notes rise
+    const { p, ctx, errs } = await open(browser, { reduced: true, data: seed({ owned: AV16, save: save16({ x: 70, y: 90.4, f: 0 }), entries: POINTS(3000) }) });
+    await enter(p); await sleep(400);
+    await p.evaluate(() => HomeGame.test.avToggle()); await sleep(300);
+    const me = await st(p);
+    await p.evaluate(([x, y]) => HomeGame.test.fakePeer(x - 6, y, 0), [me.cs.x, me.cs.y]); await sleep(200);
+    await p.evaluate(() => { window.__notes = 0; new MutationObserver((ms) => { for (const m of ms) for (const n of m.addedNodes) if (n.classList && n.classList.contains('hm-pop') && /[♪♫]/.test(n.textContent)) window.__notes++; }).observe(document.querySelector('.hm-actors'), { childList: true }); });
+    await p.evaluate(() => HomeGame.test.interact('dance'));
+    await p.waitForFunction(() => HomeGame.test.dance(), null, { timeout: 9000 }).catch(() => {}); await sleep(3000);
+    const r = await p.evaluate(() => ({ on: HomeGame.test.dance(), a: [...document.querySelectorAll('.hm-ch .hm-bd')].map(e => getComputedStyle(e).animationName), notes: window.__notes }));
+    ok(r.on && r.a.every(a => a === 'none') && r.notes === 0, `reduced motion: 跳舞 still happens, nothing moves, no notes (${JSON.stringify(r)})`);
     ok(!errs.length, 'no page errors ' + errs.join(' | '));
     await ctx.close();
   }

@@ -96,11 +96,14 @@ const openHouse = async (P) => { await P.p.evaluate(() => App.openHome()); await
   const deep = await until(B.p, () => { const s = HomeGame.test.state(), g = HomeGame.test.geo(); return Math.abs(s.cs.y - (g.band[0][0] + .5)) < .6 && Math.abs(s.cs.x - 66) < 1.2 && !s.cs.path; }, null, 9000);
   const sa4 = await st(A.p), sb4 = await st(B.p);
   ok(deep && Math.abs(sa4.cs.s - sb4.cs.s) < .02 && sb4.cs.where === '客厅', `A1 walks to the back of the 客厅; B2's phone has A1 there, as small (y ${sa4.cs.y.toFixed(1)} / ${sb4.cs.y.toFixed(1)}, ${sb4.cs.s.toFixed(2)})`);
-  // the stick diagonally, out of the room and left: the same path on B2's phone
-  await A.p.evaluate(() => HomeGame.test.hold(-1, 1)); await sleep(700); await A.p.evaluate(() => HomeGame.test.stop());
+  // the stick diagonally, into the room and left, from the front by the window (free floor that way; since v-109 the
+  // sofa and the floor behind it would stop a walk out of the back): the same path on B2's phone
+  await A.p.evaluate(() => HomeGame.test.walk(85, 0, 90.5)); await idle(A.p); await sleep(1500);
+  const sa4b = await st(A.p);
+  await A.p.evaluate(() => HomeGame.test.hold(-1, -1)); await sleep(700); await A.p.evaluate(() => HomeGame.test.stop());
   await sleep(1800);
   const sa5 = await st(A.p), sb5 = await st(B.p);
-  ok(sa5.cs.y > sa4.cs.y + 3 && sa5.cs.x < sa4.cs.x - 4 && Math.abs(sa5.cs.x - sb5.cs.x) < 2 && Math.abs(sa5.cs.y - sb5.cs.y) < 1, `out and left at once: B2's phone walked it too (${sa5.cs.x.toFixed(1)},${sa5.cs.y.toFixed(1)} / ${sb5.cs.x.toFixed(1)},${sb5.cs.y.toFixed(1)})`);
+  ok(sa5.cs.y < sa4b.cs.y - 3 && sa5.cs.x < sa4b.cs.x - 4 && Math.abs(sa5.cs.x - sb5.cs.x) < 2 && Math.abs(sa5.cs.y - sb5.cs.y) < 1, `into the room and left at once: B2's phone walked it too (${sa5.cs.x.toFixed(1)},${sa5.cs.y.toFixed(1)} / ${sb5.cs.x.toFixed(1)},${sb5.cs.y.toFixed(1)})`);
   ok(sb3.lead === 'peer', 'the pet follows whoever moved last — on B2\'s phone that is A1');
 
   console.log('\n3. Waving, and 💞 互动 on both phones');
@@ -128,17 +131,18 @@ const openHouse = async (P) => { await P.p.evaluate(() => App.openHome()); await
   await A.p.click('[data-r="hug"]'); await sleep(150); await A.p.click('.hm-actb[data-act="hand"]');
   const handA = await until(A.p, () => !!HomeGame.test.hand(), null, 4000), handB = await until(B.p, () => !!HomeGame.test.hand(), null, 5000);
   ok(handA && handB, '牵手 from A1: holding hands on both phones');
-  const h0 = await st(A.p);
-  await A.p.evaluate((x) => HomeGame.test.walk(x, 0), h0.cs.x - 12);
+  const h0 = await st(A.p), hT = await A.p.evaluate(([x, y]) => HomeGame.test.nearFree(0, x, y), [h0.cs.x - 12, h0.cs.y]);   // (free floor: not into the furniture)
+  await A.p.evaluate(([x, y]) => HomeGame.test.walk(x, 0, y), hT);
   await idle(A.p); await sleep(2500);
   const [ka, kb] = [await st(A.p), await st(B.p)];
-  ok(Math.abs(ka.cs.x - (h0.cs.x - 12)) < 1 && Math.abs(kb.cs.x - ka.cs.x) < 1.5 && Math.abs(kb.yy.x - ka.yy.x) < 1.5 && Math.abs(Math.abs(kb.yy.x - kb.cs.x) - 3.6) < 1, `A1 walks off: B2 comes along at A1's side on both phones (A1 ${ka.cs.x.toFixed(1)}/${kb.cs.x.toFixed(1)}, B2 ${ka.yy.x.toFixed(1)}/${kb.yy.x.toFixed(1)})`);
+  ok(Math.abs(ka.cs.x - hT[0]) < 1 && Math.abs(kb.cs.x - ka.cs.x) < 1.5 && Math.abs(kb.yy.x - ka.yy.x) < 1.5 && Math.abs(Math.abs(kb.yy.x - kb.cs.x) - 3.6) < 1, `A1 walks off: B2 comes along at A1's side on both phones (A1 ${ka.cs.x.toFixed(1)}/${kb.cs.x.toFixed(1)}, B2 ${ka.yy.x.toFixed(1)}/${kb.yy.x.toFixed(1)})`);
   // then B2 sets off the other way: B2 leads now, and A1 comes along — on both phones
   const h1 = await st(B.p);
-  await B.p.evaluate((x) => HomeGame.test.walk(x, 0), h1.yy.x + 14);
+  const h1T = await B.p.evaluate(([x, y]) => HomeGame.test.nearFree(0, x, y), [h1.yy.x + 14, h1.yy.y]);
+  await B.p.evaluate(([x, y]) => HomeGame.test.walk(x, 0, y), h1T);
   await idle(B.p); await sleep(2500);
   const [la, lb] = [await st(A.p), await st(B.p)];
-  ok(Math.abs(lb.yy.x - (h1.yy.x + 14)) < 1 && Math.abs(la.yy.x - lb.yy.x) < 1.5 && Math.abs(la.cs.x - lb.cs.x) < 1.5 && Math.abs(Math.abs(la.yy.x - la.cs.x) - 3.6) < 1 && !!(await A.p.evaluate(() => HomeGame.test.hand())), `then B2 sets off the other way: B2 leads and A1 comes along, on both phones (A1 ${la.cs.x.toFixed(1)}/${lb.cs.x.toFixed(1)}, B2 ${la.yy.x.toFixed(1)}/${lb.yy.x.toFixed(1)})`);
+  ok(Math.abs(lb.yy.x - h1T[0]) < 1 && Math.abs(la.yy.x - lb.yy.x) < 1.5 && Math.abs(la.cs.x - lb.cs.x) < 1.5 && Math.abs(Math.abs(la.yy.x - la.cs.x) - 3.6) < 1 && !!(await A.p.evaluate(() => HomeGame.test.hand())), `then B2 sets off the other way: B2 leads and A1 comes along, on both phones (A1 ${la.cs.x.toFixed(1)}/${lb.cs.x.toFixed(1)}, B2 ${la.yy.x.toFixed(1)}/${lb.yy.x.toFixed(1)})`);
   await B.p.click('[data-r="hug"]'); await sleep(150); await B.p.click('.hm-actb[data-act="hand"]');
   const goneB = await until(B.p, () => !HomeGame.test.hand(), null, 3000), goneA = await until(A.p, () => !HomeGame.test.hand() && !document.querySelector('.hm-ch.hm-holding'), null, 5000);
   ok(goneA && goneB, '放手 on B2\'s phone lets go on both');
@@ -368,6 +372,57 @@ const openHouse = async (P) => { await P.p.evaluate(() => App.openHome()); await
     const tv = await until(B.p, () => { const a = HomeGame.test.av(); return a.tv && a.tv.v === 'dQw4w9WgXcQ' && a.tv.on; }, null, 6000);
     ok(tv, 'A1 puts a video on: B2\'s phone has it, playing');
     ok(await B.p.evaluate(() => !HomeGame.test.av().mu.on), 'and the music stopped for it on both');
+    // 📺 on A1's phone, the screen closed: the video goes on in its small window there
+    await A.p.evaluate(() => HomeGame.test.avOpen('watch'));
+    await until(A.p, () => HomeGame.test.yt(), null, 8000); await sleep(400);
+    await A.p.evaluate(() => HomeGame.test.avClose()); await sleep(400);
+    const win = await A.p.evaluate(() => HomeGame.test.tvWin());
+    ok(win && win.mode === 'mini' && win.bw >= 200 && win.bh >= 200, `A1 closes the computer's screen: the video goes on in a small window (${win && Math.round(win.bw) + '×' + Math.round(win.bh)})`);
+    await A.p.click('.hm-tv [data-a="tv-stop"]'); await sleep(300);
+    ok(!(await A.p.evaluate(() => HomeGame.test.tvWin())), '✕ on it: A1 stops watching');
+
+    console.log('\n9e. 💃 跳舞 on both phones, a partner on the sofa standing up for it; the house\'s own furniture moved');
+    await A.p.evaluate(() => HomeGame.test.walk(70, 0, 90.6)); await B.p.evaluate(() => HomeGame.test.walk(75, 0, 90.6));
+    await idle(A.p); await idle(B.p); await sleep(1500);
+    await A.p.evaluate(() => HomeGame.test.avPlay('t_joy'));
+    await until(B.p, () => { const a = HomeGame.test.av(); return a.mu && a.mu.on; }, null, 6000);
+    ok(await until(A.p, () => HomeGame.test.state().near, null, 6000), 'A1 and B2 stand together, a song on');
+    const dancers = (P) => P.p.evaluate(() => ({ on: HomeGame.test.dance(), n: document.querySelectorAll('.hm-ch.hm-dance').length, sit: document.querySelectorAll('.hm-ch.hm-sit').length, pet: !!document.querySelector('.hm-pet.hm-pdance') }));
+    await A.p.click('[data-r="hug"]'); await sleep(150); await A.p.click('.hm-actb[data-act="dance"]');
+    const dA = await until(A.p, () => document.querySelectorAll('.hm-ch.hm-dance').length === 2, null, 5000), dB = await until(B.p, () => document.querySelectorAll('.hm-ch.hm-dance').length === 2, null, 6000);
+    const [da, db] = [await dancers(A), await dancers(B)];
+    ok(dA && dB && da.pet && db.pet, `💃 from A1: both of you dance, and 测试狗 too — on both phones (${JSON.stringify([da, db])})`);
+    await sleep(7000);
+    const [ea, eb] = [await dancers(A), await dancers(B)];
+    ok(ea.n === 2 && eb.n === 2, `still dancing on both after 7 seconds (${ea.n} / ${eb.n})`);
+    await B.p.evaluate(() => { const s = HomeGame.test.state(); HomeGame.test.walk(s.yy.x + 9, 0, s.yy.y); });
+    const sA = await until(A.p, () => !HomeGame.test.dance() && !document.querySelector('.hm-ch.hm-dance'), null, 6000), sB = await until(B.p, () => !HomeGame.test.dance(), null, 3000);
+    ok(sA && sB, 'B2 walks off: the dancing stops on both phones');
+    await idle(B.p); await sleep(800);
+    // B2 sits on the sofa; A1 comes over and asks to dance: B2 stands up for it, on both phones
+    await B.p.click('[data-a="sit"]'); await idle(B.p);
+    ok(await until(A.p, () => document.querySelector('.hm-ch:not(.hm-me)').classList.contains('hm-sit'), null, 8000), 'B2 sits down on the sofa (A1\'s phone shows it)');
+    const seat = await A.p.evaluate(() => { const s = HomeGame.test.state(); return [s.yy.x, s.yy.y]; });
+    const nearSofa = await A.p.evaluate(([x, y]) => HomeGame.test.nearFree(0, x + 4, y + 1.6), seat);   // beside the sofa's front, clear of the 茶几
+    await A.p.evaluate(([x, y]) => HomeGame.test.walk(x, 0, y), nearSofa); await idle(A.p); await sleep(1200);
+    ok(await until(A.p, () => HomeGame.test.state().near, null, 5000), 'A1 stands next to the sofa');
+    await A.p.click('[data-r="hug"]'); await sleep(150); await A.p.click('.hm-actb[data-act="dance"]');
+    const tA = await until(A.p, () => document.querySelectorAll('.hm-ch.hm-dance').length === 2 && !document.querySelector('.hm-ch.hm-sit'), null, 6000);
+    const tB = await until(B.p, () => document.querySelectorAll('.hm-ch.hm-dance').length === 2 && !document.querySelector('.hm-ch.hm-sit'), null, 6000);
+    ok(tA && tB, `B2 on the sofa stands up and dances, on both phones (${JSON.stringify([await dancers(A), await dancers(B)])})`);
+    await A.p.click('[data-r="hug"]'); await sleep(150);
+    ok(/停下来/.test(await A.p.evaluate(() => document.querySelector('.hm-actb[data-act="dance"]').textContent)), '💞 says 停下来 while they dance');
+    await A.p.click('.hm-actb[data-act="dance"]');
+    const uA = await until(A.p, () => !HomeGame.test.dance(), null, 3000), uB = await until(B.p, () => !HomeGame.test.dance() && !document.querySelector('.hm-ch.hm-dance'), null, 6000);
+    ok(uA && uB, '停下来 on A1\'s phone stops it on both');
+    await A.p.evaluate(() => HomeGame.test.avToggle());
+    // the house's own 茶几, moved on A1's phone: there on B2's too, and B2 can't stand where it now is
+    await A.p.evaluate(() => HomeGame.test.act({ t: 'place', k: 'hm_b_ctable', x: 75, y: 87.6, fl: 0 }));
+    const moved = await until(B.p, () => { const q = HomeGame.test.dz().find(d => d.id === 'hm_b_ctable'); return q && Math.abs(q.x - 75) < .01 && Math.abs(q.y - 87.6) < .01; }, null, 12000);
+    ok(moved && await B.p.evaluate(() => HomeGame.test.blocked(75, 87.2, 0)), 'A1 moves the 茶几: it moves on B2\'s phone too, and B2 walks round it there');
+    let tq = null;   // A1's phone saves it a moment later: ask the server until it has it
+    for (let k = 0; k < 20 && !tq; k++) { await sleep(500); const s9e = await call('/game-save?game=home', { token: A_T }); tq = s9e.data && s9e.data.data && s9e.data.data.deco && s9e.data.data.deco.hm_b_ctable; }
+    ok(Array.isArray(tq) && tq[0] === 75 && tq[1] === 87.6, `…and the server keeps where (${JSON.stringify(tq)})`);
     for (const P of [A, B]) await P.p.clock.setFixedTime(new Date(WHEN));
   }
 

@@ -25,7 +25,7 @@ const dnum = (d) => { const [y, m, dd] = d.split('-').map(Number); return Date.U
 const dayDiff = (a, b) => Math.round(dnum(b) - dnum(a));
 const addDays = (d, n) => { const t = new Date((dnum(d) + n) * 86400000); return t.toISOString().slice(0, 10); };
 
-const HOME_V = 4;            // the live messages' version: a phone on another one is asked to reopen the app (2: depth too; 3: 🎨 布置; 4: 🔊 the music, 📺, 🎹)
+const HOME_V = 5;            // the live messages' version: a phone on another one is asked to reopen the app (2: depth too; 3: 🎨 布置; 4: 🔊 the music, 📺, 🎹; 5: the house's own furniture moves, 跳舞 until you stop)
 // 2026-11-26 (「make it can move up and down also and make it more 3D」): each floor is a strip with depth, drawn in
 // perspective — `back` is where the back wall meets it, `front` its front edge (in % of the scene's height) — and you
 // walk anywhere on it, a little smaller the further back. G0 / G1 are the middle of the ground floor and of upstairs:
@@ -411,12 +411,28 @@ const FEST_PIECES = {
   'hm_pumpkin~2': { own: 'hm_pumpkin', fest: 'halloween', n: '小南瓜路灯', svg: PUMPKINLAMP, w: 2.9, glow: 1, cls: 'hm-pumpkin', foot: [.15, .4] },
 };
 const FEST_ORDER = Object.keys(FEST_PIECES);
+// the house's own furniture is a piece too (2026-11-30: 「can help the free furniture also can move?」): each level's
+// `things`, ids by kind and by which one of that kind (hm_b_lamp, hm_b_lamp_2) — the same id from level to level, so a sofa
+// you moved stays where you put it after an upgrade (clamped into the new rooms). Never bought and never put away:
+// ↶ 放回原处 sends it back to where the house had it.
+const BUILTIN_N = { sofa2: '双人沙发', ctable: '茶几', tv: '电视柜', lamp: '落地灯', plant: '盆栽', shelf: '书架', bed: '双人床', bear: '小熊', stove: '灶台', table: '餐桌', fridge: '冰箱', bench: '长椅' };
+function builtins() {
+  const seen = {};
+  return (LVS[G.lv] || LVS[1]).things.map(([k, x, y, w]) => { const n = seen[k] = (seen[k] || 0) + 1; return { id: 'hm_b_' + k + (n > 1 ? '_' + n : ''), k, x, y, w }; });
+}
+// how high each drawing reaches in its 100 × 100 box (the top of what is drawn; the feet are at ~90) — measured from the
+// drawings on 2026-11-30. It is how deep the floor behind a piece is that you can't stand on (drawnH).
+const ART_TOP = { sofa2: 30, ctable: 40, tv: 14, bed: 26, bear: 17, lamp: 8, tree: 4, stove: 12, table: 21, pethouse: 14, fridge: 8, shelf: 12, plant: 8, bench: 30 };
+const DECO_TOP = { beanbag: 40, piano: 18, fireplace: 14, wardrobe: 10, dresser: 6, desk: 26, speaker: 12, computer: 10, rocker: 30, cattree: 16, monstera: 5, aquarium: 18, cafe: 26 };
+const drawnH = (def, s) => def.w * s * 4 / 3 * (100 - (def.top != null ? def.top : 20)) / 100;   // in the scene's height units
+const WALKWAY = 2.6;   // the front of every floor stays clear of indoor pieces: it is the way from room to room
 const arOf = (svg) => { const m = /viewBox="0 0 ([\d.]+) ([\d.]+)"/.exec(svg); return m ? +m[2] / +m[1] : 1; };   // how tall it stands for its width
 const dzId = (key, copy) => DZ + key + (copy > 1 ? '_' + copy : '');
 const dzCache = new Map();
 // what a piece id is: a copy of a catalog piece (hm_d_bush_2), a festival piece (hm_rabbit~2), or nothing (null)
 function dzDef(id) {
   if (typeof id !== 'string' || id.length > 40) return null;
+  if (id.startsWith('hm_b_')) return builtinDef(id);
   if (dzCache.has(id)) return dzCache.get(id);
   let d = null;
   if (Object.prototype.hasOwnProperty.call(FEST_PIECES, id)) {
@@ -424,9 +440,18 @@ function dzDef(id) {
     d = { id, n: f.n, cat: 'garden', w: f.w, glow: !!f.glow, flat: false, walk: false, cls: f.cls || '', foot: f.foot || null, svg: f.svg, ar: arOf(f.svg), fest: f.fest || '', own: f.own };
   } else {
     const m = /^hm_d_([a-z]+)(?:_([23]))?$/.exec(id), it = m && Object.prototype.hasOwnProperty.call(DECO, m[1]) ? DECO[m[1]] : null, copy = m && m[2] ? +m[2] : 1;
-    if (it && copy <= it.max) d = { id, key: m[1], copy, n: it.n + (copy > 1 ? ` ${copy}` : ''), cat: it.cat, w: it.w, glow: !!it.glow, flat: !!it.flat, walk: !!it.walk, cls: '', foot: it.foot, svg: `<svg viewBox="0 0 100 100" aria-hidden="true">${it.art}</svg>`, ar: 1, fest: '', own: id };
+    if (it && copy <= it.max) d = { id, key: m[1], copy, n: it.n + (copy > 1 ? ` ${copy}` : ''), cat: it.cat, w: it.w, glow: !!it.glow, flat: !!it.flat, walk: !!it.walk, cls: '', foot: it.foot, svg: `<svg viewBox="0 0 100 100" aria-hidden="true">${it.art}</svg>`, ar: 1, fest: '', own: id, top: DECO_TOP[m[1]] };
   }
   dzCache.set(id, d);
+  return d;
+}
+// a piece of the house's own furniture on this level (it depends on the level, so it is kept by level)
+function builtinDef(id) {
+  const key = G.lv + '|' + id;
+  if (dzCache.has(key)) return dzCache.get(key);
+  const b = builtins().find(q => q.id === id);
+  const d = b ? { id, n: BUILTIN_N[b.k] || b.k, cat: 'room', w: b.w, glow: false, flat: false, walk: false, cls: '', foot: THING_FOOT[b.k] || [.4, 1], svg: art(b.k), ar: 1, fest: '', own: '', builtin: b.k, home: [b.x, b.y], top: ART_TOP[b.k] } : null;
+  dzCache.set(key, d);
   return d;
 }
 const dzCopies = (key) => { let n = 0; for (let c = 1; c <= DECO[key].max; c++) if (owns(dzId(key, c))) n++; return n; };
@@ -435,7 +460,7 @@ const dzNext = (key) => { for (let c = 1; c <= DECO[key].max; c++) if (!owns(dzI
 const dzGoId = (key) => { const deco = (G.view && G.view.deco) || {}; let first = null; for (let c = 1; c <= DECO[key].max; c++) { const id = dzId(key, c); if (!owns(id)) continue; if (!deco[id]) return id; first = first || id; } return first; };
 // every piece you can place: each copy you own, and the festival pieces you own
 function dzOwned() {
-  const out = [];
+  const out = builtins().map(b => b.id);   // the house's own furniture first
   for (const k of DECO_ORDER) for (let c = 1; c <= DECO[k].max; c++) { const id = dzId(k, c); if (owns(id)) out.push(id); }
   for (const id of FEST_ORDER) if (owns(FEST_PIECES[id].own)) out.push(id);
   return out;
@@ -450,6 +475,7 @@ function dzPieces() {
     const at = deco[id];
     if (at) { const [x, y] = dzClamp(def, at[0], at[1]); out.push({ id, def, x, y, fl: !!at[2], placed: true }); }
     else if (FEST_PIECES[id]) { out.push({ id, def, x: fx0 + def.w / 2, y: 98.6, fl: false, placed: false }); fx0 += def.w + 2.2; }
+    else if (def.builtin) out.push({ id, def, x: def.home[0], y: def.home[1], fl: false, placed: false });   // (the house's own spots are good ones)
   }
   return out;
 }
@@ -474,7 +500,7 @@ function dzRegions(def) {
   for (const r of L.rooms) {
     if (/^hall/.test(r.id)) continue;
     const Fr = F[r.f], dx = dxOf(r);
-    if (def.cat === 'room') out.push(room(r, Fr.back + 1.2, Fr.front - .3));
+    if (def.cat === 'room') out.push(room(r, Fr.back + 1.2, Math.min(Fr.front - .3, band(r.f)[1] - WALKWAY)));   // never on the way from room to room
     else if (!r.open) { const h = def.w * depthS(Fr.back, r.f) * def.ar * 4 / 3; out.push(flat(r.x0 + dx + .6, r.x1 - dx - .6, Math.min(r.top + DC + 1 + h, Fr.back - 1.5), Fr.back - 1.5)); }
   }
   return out;
@@ -517,7 +543,7 @@ function dzSolids(def, self) {
     }
     if (UI.house) for (const el of $$('.hm-clock, .hm-mwin, .hm-pwall, .hm-mpw', UI.house)) { const q = dzWorldRect(el); if (q) out.push(q); }
   } else {
-    for (const o of G.obst || []) if (o.what !== 'deco') out.push({ x0: o.x0 + BODY_X, x1: o.x1 - BODY_X, y0: o.y0 + BODY_Y, y1: o.y1 - BODY_Y });
+    for (const o of G.obst || []) if (o.what !== 'deco' && !o.behind) out.push({ x0: o.x0 + BODY_X, x1: o.x1 - BODY_X, y0: o.y0 + BODY_Y, y1: o.y1 - BODY_Y });
     if (L.pond) { const [px, py, pw, ph] = L.pond; out.push({ x0: px, x1: px + pw, y0: py, y1: py + ph, pond: 1 }); }
   }
   for (const p of dzPieces()) if (p.id !== self && (p.def.cat === 'wall') === wall) { const q = dzRect(p.def, p.x, p.y); if (q && !q.flat) out.push(q); }
@@ -556,13 +582,17 @@ function dzZones(def) {
 const viewW = () => (G.arr && G.viewW ? G.viewW : G.VW);
 function dzHtml(p) {
   const { def, x, y } = p, fi = floorOfY(y), F = floorsOf()[fi] || floorsOf()[0], s = dzScale(def, y), sel = !!(G.arr && G.arr.sel === p.id);
-  // you walk round it — but never across the front of a floor, which is how you get from room to room
-  if (def.foot && !def.flat && !def.walk && def.cat !== 'wall' && y <= F.front + .01 && y < passY(fi) - .3 && G.obst) addObst(x, y, def.w * s * def.foot[0], def.foot[1], fi, 'deco');
+  // you walk round it. Indoors it blocks wherever it stands (no piece stands on the front of a floor, so the way from room
+  // to room stays open), and so does the floor behind it, as deep as it is tall: the two of you are drawn in front of
+  // everything, so standing there you would be standing IN it (reported 2026-11-30: CS on the 茶几). Garden pieces still
+  // leave the front of the lawn open.
+  if (def.foot && !def.flat && !def.walk && def.cat !== 'wall' && y <= F.front + .01 && G.obst && (def.cat === 'room' || y < passY(fi) - .3))
+    addObst(x, y, def.w * s * def.foot[0], def.foot[1], fi, 'deco', def.cat === 'room' ? drawnH(def, s) : 0, def.builtin || def.key || p.id);
   const z = sel ? 9000 : def.cat === 'wall' ? 2 : def.flat ? 3 : Math.round(y * 10);
   let tool = '';
   if (sel) {   // its two buttons ride above it (below it when that would be under the buttons at the top)
     const topPx = G.top + (y - def.w * s * def.ar * 4 / 3) / 100 * G.H, below = topPx < (G.hudB || 0) + 64;
-    tool = `<div class="hm-dz-tool${below ? ' hm-dz-below' : ''}"><button type="button" data-a="arr-flip">↔ 翻转</button><button type="button" data-a="arr-stow">${FEST_PIECES[p.id] ? '↶ 放回原处' : '↶ 收起'}</button></div>`;
+    tool = `<div class="hm-dz-tool${below ? ' hm-dz-below' : ''}"><button type="button" data-a="arr-flip">↔ 翻转</button><button type="button" data-a="arr-stow">${FEST_PIECES[p.id] || def.builtin ? '↶ 放回原处' : '↶ 收起'}</button></div>`;
   }
   const av = avKind(p.id);
   return `<div class="hm-abs hm-thing hm-dz-item${def.glow ? ' hm-glows' : ''}${def.cls ? ' ' + def.cls : ''}${sel ? ' hm-dz-sel' : ''}" data-dz="${p.id}"${av ? ` data-av="${av}"` : ''} style="left:${x}%;top:${y}%;width:${(def.w * s).toFixed(2)}%;z-index:${z}">${p.fl ? `<div class="hm-dz-fl">${def.svg}</div>` : def.svg}${tool}</div>`;
@@ -571,11 +601,27 @@ function renderDeco() {
   if (!UI.props) return;
   for (const el of $$('.hm-dz-item', UI.props)) el.remove();
   G.obst = (G.obst || []).filter(o => o.what !== 'deco');
-  const D = G.arr && G.arr.drag;
-  UI.props.insertAdjacentHTML('beforeend', dzPieces().map(p => (D && D.moved && p.id === D.id ? { ...p, x: D.x, y: D.y } : p)).map(dzHtml).join(''));
+  const D = G.arr && G.arr.drag, pcs = dzPieces();
+  UI.props.insertAdjacentHTML('beforeend', pcs.map(p => (D && D.moved && p.id === D.id ? { ...p, x: D.x, y: D.y } : p)).map(dzHtml).join(''));
   G.dzSig = dzSig();
+  // the 客厅's sofa is a piece now: its two seats go where it stands, and moving it from under someone stands them up
+  const sofas = pcs.filter(p => p.def.builtin === 'sofa2').map(p => ({ x: p.x, y: p.y, w: p.def.w })), sig = JSON.stringify(sofas);
+  if (G.sofaSig && G.sofaSig !== sig) for (const k of ['cs', 'yy']) if (P[k] && (P[k].sit >= 0 || P[k].sitWant >= 0)) standUp(P[k]);
+  G.sofas = sofas;
+  if (G.sofaSig !== sig && G.W) seatsUpdate();   // (only the seats: re-setting the room's size restyles the whole house)
+  G.sofaSig = sig;
+  unstick();
   if (G.arr) arrTray();
   avPaint(); auPlace(true);
+}
+// someone standing where a piece of furniture now is (it was moved onto them, or a place saved before these rules) steps
+// out to the nearest free spot — the same sum on both phones, so nothing needs saying
+function unstick() {
+  for (const k of ['cs', 'yy']) {
+    const a = P[k];
+    if (!a || a.fi < 0 || a.sit >= 0 || a.sitWant >= 0 || a.path.length || a.hv || (a.after && a.after.sit != null)) continue;
+    if (blocked(a.x, a.y, a.fi)) { [a.x, a.y] = nearFree(a.fi, a.x, a.y); place(a); }
+  }
 }
 
 /* ── 🎨 布置 mode: the walking buttons give way to a tray of your pieces; tap one in the house to pick it up, drag it,
@@ -611,8 +657,8 @@ function arrTray() {
   const row = UI.dzTray.querySelector('.hm-dz-cards'), left = row ? row.scrollLeft : 0;
   const tabs = DZ_TABS.map(([k, n]) => { const c = own.filter(d => d.cat === k).length; return `<button type="button" class="hm-dz-tab${k === tab ? ' on' : ''}" data-dz-tab="${k}" role="tab" aria-selected="${k === tab}">${n}${c ? ` ${c}` : ''}</button>`; }).join('');
   const cards = own.filter(d => d.cat === tab).map(d => {
-    const out = dzOut(d), at = !!deco[d.id] || (!!FEST_PIECES[d.id] && out), sel = G.arr.sel === d.id;
-    const st = !out ? `${FESTS[d.fest].n}那几天出来` : sel ? '选中了 · 拖它走' : at ? '摆着 · 点一下选中' : '收起了 · 点一下摆出来';
+    const out = dzOut(d), at = !!deco[d.id] || (!!FEST_PIECES[d.id] && out) || !!d.builtin, sel = G.arr.sel === d.id;
+    const st = !out ? `${FESTS[d.fest].n}那几天出来` : sel ? '选中了 · 拖它走' : d.builtin ? (deco[d.id] ? '挪过了 · 点一下选中' : '房子自带 · 点一下选中') : at ? '摆着 · 点一下选中' : '收起了 · 点一下摆出来';
     return `<button type="button" class="hm-dz-card${sel ? ' on' : ''}${at ? ' out' : ''}" data-dz-card="${d.id}"${out ? '' : ' disabled'}><span class="hm-dz-art">${d.svg}</span><b>${esc(d.n)}</b><small>${st}</small></button>`;
   }).join('');
   UI.dzTray.innerHTML = `<div class="hm-dz-tabs" role="tablist">${tabs}</div><div class="hm-dz-cards">${cards}<button type="button" class="hm-dz-card hm-dz-shop" data-a="arr-shop"><span class="hm-dz-art" aria-hidden="true">🛍️</span><b>去小店</b><small>${cards ? '再添一些' : '这里还没有东西'}</small></button></div>`;
@@ -634,8 +680,9 @@ function arrFlip() { const p = G.arr && dzPieces().find(q => q.id === G.arr.sel)
 function arrStow() {
   const id = G.arr && G.arr.sel, def = dzDef(id); if (!def) return;
   G.arr.sel = null;
-  if ((G.view.deco || {})[id]) act({ t: 'stow', k: id }); else renderDeco();
-  say(FEST_PIECES[id] ? `${def.n}放回原来的地方了` : `${def.n}收起来了 · 在下面这一排`);
+  const moved = !!(G.view.deco || {})[id];
+  if (moved) act({ t: 'stow', k: id }); else renderDeco();
+  say(def.builtin && !moved ? `${def.n}本来就在这里` : FEST_PIECES[id] || def.builtin ? `${def.n}放回原来的地方了` : `${def.n}收起来了 · 在下面这一排`);
 }
 function arrDown(e) {
   const A = G.arr; if (!A || e.button > 0 || e.target.closest('.hm-dz-tool')) return;
@@ -768,12 +815,12 @@ const LVS = {
        floors: [{ back: 76, front: 92 }],
        rooms: [{ id: 'living', n: '客厅', x0: 40, x1: 92, top: 46, f: 0, win: [.62, 7, 7.5] }],
        roof: [36, 96, 22, 46], chim: [80, 4, 9],
-       things: [['lamp', 44, 79.4, 4], ['tv', 81, 79.6, 13], ['sofa2', 55, 85.6, 19], ['ctable', 57, 90.4, 11], ['plant', 89, 88.6, 5]], pots: [[13, G0], [26, G0]], garden_things: [['tree', 6, 80, 9], ['pethouse', 35.4, 80.5, 6]] },
+       things: [['lamp', 44, 79.4, 4], ['tv', 81, 79.6, 13], ['sofa2', 55, 84.2, 19], ['ctable', 57, 88.2, 11], ['plant', 89, 88.6, 5]], pots: [[13, G0], [26, G0]], garden_things: [['tree', 6, 80, 9], ['pethouse', 35.4, 80.5, 6]] },
   2: { name: '小平房', world: 132, garden: 40,
        floors: [{ back: 76, front: 92 }],
        rooms: [{ id: 'living', n: '客厅', x0: 40, x1: 92, top: 46, f: 0, win: [.62, 7, 7.5] }, { id: 'bed', n: '卧室', x0: 92, x1: 128, top: 46, f: 0, win: [.5, 7, 8], clock: .84 }],
        roof: [36, 132, 20, 46], chim: [118, 4, 9],
-       things: [['lamp', 44, 79.4, 4], ['tv', 81, 79.6, 13], ['sofa2', 55, 85.6, 19], ['ctable', 57, 90.4, 11], ['shelf', 101, 79.2, 10], ['bed', 113, 81, 15], ['bear', 121.2, 81.6, 4], ['lamp', 124, 80, 4], ['plant', 98.6, 89.4, 5]],
+       things: [['lamp', 44, 79.4, 4], ['tv', 81, 79.6, 13], ['sofa2', 55, 84.2, 19], ['ctable', 57, 88.2, 11], ['shelf', 101, 79.2, 10], ['bed', 113, 81, 15], ['bear', 121.2, 81.6, 4], ['lamp', 124, 80, 4], ['plant', 98.6, 88.4, 5]],
        pots: [[9, G0], [20, G0], [31, G0]], garden_things: [['tree', 4, 80, 7.5], ['pethouse', 35.4, 80.5, 6]] },
   3: { name: '两层小楼', world: 142, garden: 40,
        floors: [{ back: 78, front: 92 }, { back: 45.5, front: 56 }],
@@ -783,7 +830,7 @@ const LVS = {
          { id: 'bed', n: '二楼卧室', x0: 40, x1: 92, top: 24, f: 1, win: [.36, 7, 7.5] }, { id: 'hall2', n: '楼梯', x0: 92, x1: 104, top: 24, f: 1, clock: .4 },
          { id: 'balcony', n: '阳台', x0: 104, x1: 140, top: 24, f: 1, open: true }],
        roof: [36, 144, 6, 24], chim: [128, 4, 8],
-       things: [['lamp', 44, 81.4, 4], ['tv', 81, 81.6, 13], ['sofa2', 55, 87, 19], ['ctable', 57, 91, 11], ['stove', 112, 82, 9], ['table', 124, 86, 11], ['fridge', 133, 81, 10.5], ['shelf', 49.6, 48.2, 10], ['bed', 67, 49.5, 15], ['bear', 56.6, 49.6, 4], ['lamp', 87, 48.5, 4], ['bench', 133, 48.8, 8]],
+       things: [['lamp', 44, 81.4, 4], ['tv', 81, 81.6, 13], ['sofa2', 55, 85.2, 19], ['ctable', 57, 88.6, 11], ['stove', 112, 82, 9], ['table', 124, 86, 11], ['fridge', 133, 81, 10.5], ['shelf', 49.6, 48.2, 10], ['bed', 67, 49.5, 15], ['bear', 56.6, 49.6, 4], ['lamp', 87, 48.5, 4], ['bench', 133, 48.8, 8]],
        pots: [[8, G0], [16, G0], [24, G0], [32, G0], [111, G1], [121, G1]],
        garden_things: [['tree', 4, 80, 7.5], ['pethouse', 35.4, 80.5, 5.6]],
        stairs: { bx: 94.2, by: 86.5, tx: 101.6, ty: 50.5 }, pond: [3, 93.6, 24, 5], balcony: [104, 140] },
@@ -1099,9 +1146,30 @@ function within(fi, x0, y0, x1, y1) {
    one — a seat on the sofa, a spot beside the bed — goes to the nearest free square and then steps in. */
 const BODY_X = 1.2, BODY_Y = .5;   // half a person across, and into the room
 // footprint of something standing at (x, y) — its feet at its front, `depth` behind them — on floor fi
-function addObst(x, y, halfW, depth, fi, what) { G.obst.push({ x0: x - halfW - BODY_X, x1: x + halfW + BODY_X, y0: y - depth - BODY_Y, y1: y + .25 + BODY_Y, fi, what }); }
+// (`back`: how far behind it you can't stand, as deep as it is tall, and as wide as a person is drawn — standing there
+// you would be drawn in it. Walking minds it; placing a piece only minds the footprint.)
+const CHAR_HALF = 2.8;   // half of what of a person is drawn, across (their feet are BODY_X)
+function addObst(x, y, halfW, depth, fi, what, back = 0, kind = '') {
+  G.obst.push({ x0: x - halfW - BODY_X, x1: x + halfW + BODY_X, y0: y - depth - BODY_Y, y1: y + .25 + BODY_Y, fi, what, kind });
+  if (back > depth) G.obst.push({ x0: x - halfW - CHAR_HALF, x1: x + halfW + CHAR_HALF, y0: y - back - BODY_Y, y1: y - depth, fi, what, kind, behind: 1 });
+}
 const blocked = (x, y, fi) => { for (const o of G.obst || []) if (o.fi === fi && x > o.x0 && x < o.x1 && y > o.y0 && y < o.y1) return true; return false; };
 const wallAt = (fi, x, y) => fi >= 0 && y < passY(fi) && walls(fi).some(b => Math.abs(x - b) < WALL_W);
+// the nearest place you can stand to (x, y) on floor fi — beside a piece rather than right in front of it (a person is as
+// wide as the 茶几: in front, they hid it), and in front rather than behind it
+function nearFree(fi, x, y, avoid) {
+  if (fi < 0 || (!blocked(x, y, fi) && !avoid)) return [x, y];
+  const [b0, f0] = band(fi), [x0, x1] = xRange(fi);
+  let best = null, bd = Infinity;
+  for (let yy = b0; yy <= f0 + 1e-6; yy += .35) for (let xx = Math.max(x0, x - 30); xx <= Math.min(x1, x + 30) + 1e-6; xx += .5) {
+    if (blocked(xx, yy, fi) || wallAt(fi, xx, yy)) continue;
+    if (avoid && Math.abs(xx - avoid.x) < 6 && Math.abs(yy - avoid.y) < 8) continue;   // not where someone already stands (people are tall: in front of them hides them too)
+    const d = Math.hypot(xx - x, (yy - y) * (yy < y ? 2.4 : 1.8)); if (d < bd) { bd = d; best = [xx, yy]; }
+  }
+  if (!best) return [x, y];
+  const r = [Math.round(best[0] * 10) / 10, Math.round(best[1] * 10) / 10];
+  return blocked(r[0], r[1], fi) ? best : r;
+}
 // can you walk straight from one point to the other? (an end that is itself inside something doesn't count against it)
 function clearLine(fi, x0, y0, x1, y1) {
   if (fi < 0) return true;
@@ -1144,7 +1212,7 @@ function astar(fi, sx, sy, gx, gy) {
       if (!di && !dj) continue;
       const ni = i + di, nj = j + dj; if (ni < 0 || nj < 0 || ni >= W || nj >= H) continue;
       const n = nj * W + ni; if (!free[n] || shut[n]) continue;
-      if (di && dj && (!free[j * W + ni] || !free[nj * W + i])) continue;   // no squeezing between two corners
+      if (di && dj && k !== s && (!free[j * W + ni] || !free[nj * W + i])) continue;   // no squeezing between two corners (but out of where you stand, any way: you may stand in a corner the grid can't see)
       const c = cost[k] + Math.hypot(di * DX, dj * DY * 1.6);
       if (c < cost[n]) { cost[n] = c; from[n] = k; push(n, c + hx(n)); }
     }
@@ -1539,8 +1607,7 @@ function renderHouse(opening) {
 // what stands on the floors: the 客厅's furniture, the house's own, the garden's things, the balcony's rail, the pots
 function renderProps(L, room, fd) {
   G.obst = [];
-  let p = livingPieces(L.rooms[0], room);
-  for (const [k, x, y, w] of L.things) { p += propThing(k, x, y, w); if (k === 'sofa2') G.sofas.push({ x, y, w }); }
+  let p = livingPieces(L.rooms[0], room);   // (the house's own furniture is 🎨 布置's now: renderDeco puts it where you put it)
   for (const [k, x, y, w] of L.garden_things) {
     if (k === 'pethouse') { p += doorHtml(x, y, w); continue; }
     if (k === 'tree' && owns('hm_xtree') && showFest('xmas')) { p += propSvg(XTREE, x + 1, y + .6, w + 1.5, 'hm-glows hm-xtree'); continue; }
@@ -1711,13 +1778,17 @@ function sizeMini() {
   if (!G.W || !UI.world) return;
   const L = LVS[G.lv], r = L.rooms[0], F = L.floors[r.f], w = (r.x1 - r.x0) / 100 * G.W, h = (F.front - r.top) / 100 * G.H;
   const mh = Math.round(Math.min(w * .36, h * .62));
-  UI.world.style.setProperty('--hm-mh', mh + 'px');
-  // two seats a sofa; the cushion is 42% up the drawing (sofa_blue's seat), and you sit just into it
+  if (G.mhPx !== mh) { G.mhPx = mh; UI.world.style.setProperty('--hm-mh', mh + 'px'); }
+  seatsUpdate();
+}
+// two seats a sofa; the cushion is 42% up the drawing (sofa_blue's seat), and you sit just into it
+function seatsUpdate() {
+  const mh = G.mhPx || 60;
   G.seats = [];
   for (const f of G.sofas || []) {
     // the 客厅's own sofa is sized in % of the scene's width (its seat is 42% up its drawing too)
-    const wpx = f.w ? f.w * depthS(f.y, 0) / 100 * G.W : f.size * mh, half = wpx / 4 / G.W * 100;
-    G.seats.push({ x: f.x - half, y: f.y + .35, lift: .4 * wpx }, { x: f.x + half, y: f.y + .35, lift: .4 * wpx });
+    const fi = floorOfY(f.y), wpx = f.w ? f.w * depthS(f.y, fi) / 100 * G.W : f.size * mh, half = wpx / 4 / G.W * 100;
+    G.seats.push({ x: f.x - half, y: f.y + .35, fi, lift: .4 * wpx }, { x: f.x + half, y: f.y + .35, fi, lift: .4 * wpx });
   }
   for (const k of ['cs', 'yy']) if (P[k]) poseSit(P[k]);
   if (UI.sit) UI.sit.hidden = !G.seats.length;
@@ -1727,10 +1798,20 @@ function poseSit(a) {
   const s = a.sit >= 0 && G.seats ? G.seats[a.sit] : null;
   a.el.classList.toggle('hm-sit', !!s);
   // the lift is inside the drawing, which is drawn smaller further back
-  if (s) a.el.style.setProperty('--hm-lift', (s.lift / depthS(s.y, 0)).toFixed(1) + 'px');
+  if (s) a.el.style.setProperty('--hm-lift', (s.lift / depthS(s.y, s.fi || 0)).toFixed(1) + 'px');
   if (a.k === meK() && UI.sit) UI.sit.innerHTML = s ? '<i>🧍</i><span>站起来</span>' : '<i>🛋️</i><span>坐下</span>';
 }
-function standUp(a) { if (a.sit < 0 && a.sitWant < 0) return; a.sit = -1; a.sitWant = -1; poseSit(a); }
+function standUp(a) {
+  if (a.sit < 0 && a.sitWant < 0) return;
+  a.sit = -1; a.sitWant = -1; poseSit(a);
+  // sitting, you stand where the seat is — in the sofa, behind the 茶几; up, you step out to the nearest free spot (both
+  // phones do the same sum; a walk that follows replaces the step)
+  if (a.fi >= 0 && !a.path.length && blocked(a.x, a.y, a.fi)) {
+    // …and not onto your partner, who may be standing right by the sofa (they walked up to ask you to dance)
+    const o = a === P.cs ? P.yy : P.cs, ot = o && (o.path.length ? o.path[o.path.length - 1] : o), avoid = o && o.fi === a.fi && ot ? { x: ot.x, y: ot.y } : null;
+    const [x, y] = nearFree(a.fi, a.x, a.y, avoid); if (x !== a.x || y !== a.y) a.path = [{ x, y, fi: a.fi }];
+  }
+}
 function sitDown() {
   if (!G.seats || !G.seats.length) return;
   const a = P[meK()], b = P[peerK()], taken = G.partner.on ? b.sit : -1;
@@ -1739,7 +1820,30 @@ function sitDown() {
   let best = -1, bd = Infinity;
   G.seats.forEach((s, i) => { if (i === taken) return; const d = taken >= 0 ? Math.abs(i - taken) * 100 + Math.abs(s.x - a.x) : Math.abs(s.x - a.x); if (d < bd) { bd = d; best = i; } });
   if (best < 0) return;
-  walkMe(G.seats[best].x, G.seats[best].y, 0, { sit: best });
+  walkMe(G.seats[best].x, G.seats[best].y, G.seats[best].fi || 0, { sit: best });
+}
+// which seat a tap on a sofa's picture means (-1: it wasn't on a sofa) — the seat nearer the tap. Only when the sofa is the
+// nearest thing drawn there: the 茶几 stands in front of it, and a tap on the 茶几 is a tap on the 茶几.
+function sofaSeatAt(tx, ty) {
+  if (!G.seats || !G.seats.length) return -1;
+  let top = null;
+  for (const p of dzPieces()) {
+    if (p.def.cat === 'wall' || p.def.flat) continue;
+    const s = dzScale(p.def, p.y), w = p.def.w * s, h = drawnH(p.def, s);
+    if (Math.abs(tx - p.x) > w * .46 || ty < p.y - h || ty > p.y + .4) continue;
+    if (!top || p.y > top.y) top = p;
+  }
+  if (!top || top.def.builtin !== 'sofa2') return -1;
+  let best = -1, bd = Infinity;
+  G.seats.forEach((q, i) => { const d = Math.abs(q.x - tx); if (Math.abs(q.y - .35 - top.y) < .05 && d < bd) { bd = d; best = i; } });
+  return best;
+}
+// sit there — or on the other seat when your partner is on it; tapped where you already sit, you stand up
+function sitAt(i) {
+  const a = P[meK()], b = P[peerK()], taken = G.partner.on ? b.sit : -1;
+  if (a.sit === i) { standUp(a); send('up', {}); return; }
+  if (i === taken) { const j = G.seats.findIndex((q, k) => k !== taken && Math.floor(k / 2) === Math.floor(i / 2)); if (j < 0 || j === a.sit) { say(`${nameOf(peerK())} 坐在那里了`); return; } i = j; }
+  walkMe(G.seats[i].x, G.seats[i].y, G.seats[i].fi || 0, { sit: i });
 }
 function together() {
   const a = P.cs, b = P.yy;
@@ -1918,6 +2022,9 @@ async function loadSave(quiet) {
 /* ── moving ───────────────────────────────────────────────────────────────────────────────────── */
 function walkMe(x, y, fi, after = null) {
   const a = P[meK()];
+  // up to a piece of furniture, never onto it: a seat is the one thing you step into
+  if (!(after && after.sit != null) && fi >= 0 && blocked(x, y, fi)) [x, y] = nearFree(fi, x, y);
+  if (G.dance) stopDance(false);
   if (a.sit >= 0) { standUp(a); send('up', {}); }
   if (G.hold) { G.hold = null; if (G.keys) G.keys.clear(); }
   a.hv = null;
@@ -1981,13 +2088,19 @@ function onScenePointer(e) {
   if (edge) { e.preventDefault(); const b = P[peerK()], t = b.path.length ? b.path[b.path.length - 1] : b; walkMe(t.x + (t.x > P[meK()].x ? -6 : 6), t.y, t.fi >= 0 ? t.fi : 0); return; }
   // the floor under the tap, at the depth of the tap (a tap on a wall or in the air: the back of that floor)
   if (metLive() && inAir(tx, ty)) { e.preventDefault(); wish('me'); return; }
-  const fi = floorOfY(ty), [b0, f0] = band(fi), y = clamp(ty, b0, f0);
-  walkMe(tx, y, fi); const [mx, my] = clampPos(tx, y, fi); mark(mx, my);
+  // a tap on the sofa sits you on it; anything else walks you to where you tapped — up to a piece of furniture, not onto it
+  const seat = sofaSeatAt(tx, ty);
+  if (seat >= 0) { e.preventDefault(); sitAt(seat); return; }
+  const fi = floorOfY(ty), [b0, f0] = band(fi);
+  let [mx, my] = clampPos(tx, clamp(ty, b0, f0), fi);
+  [mx, my] = nearFree(fi, mx, my);
+  walkMe(mx, my, fi); mark(mx, my);
 }
 // v: which way the stick or the arrow keys point ({ x, y }, each -1, 0 or 1; y -1 is into the room, 1 out of it)
 function startHold(v) {
   if (!v || (!v.x && !v.y)) return stopHold();
   const a = P[meK()];
+  if (G.dance) stopDance(false);
   if (a.sit >= 0) { standUp(a); send('up', {}); }
   const was = G.hold;
   G.hold = v; a.hv = v; a.after = null; if (a.fi !== -1) a.path = []; G.lead = 'me';
@@ -2016,6 +2129,7 @@ const HAND_GAP = 3.6;
 function interact(kind) {
   if (!Object.prototype.hasOwnProperty.call(ACTS, kind)) return;
   closeActs();
+  if (kind === 'dance' && G.dance) { stopDance(true); return; }
   if (kind === 'dance' && !(G.mu && G.mu.on && muSource())) { say('先放一首歌，才能一起跳舞'); return; }
   if (kind === 'hand' && G.hand) { letGo(true); return; }
   if (!near()) { say(G.partner.on ? `走到 ${nameOf(peerK())} 身边才能${ACTS[kind].n}` : `${nameOf(peerK())} 不在家，等 TA 回来再${ACTS[kind].n}`); return; }
@@ -2027,6 +2141,10 @@ const hug = () => interact('hug');
 // both phones play it the same way: face each other, then the thing itself
 function playAct(kind, by) {
   const a = P.cs, b = P.yy, left = a.x <= b.x, who = P[by] || a, other = who === a ? b : a;
+  // both stand for it, on both phones — each phone stands both up, so nothing needs saying. Sitting, the sofa's pose held a
+  // partner down through a hug or a dance on one phone while the other phone had them standing (found 2026-11-30).
+  standUp(a); standUp(b);
+  if (G.dance) stopDance(false);
   for (const k of ['cs', 'yy']) {
     const p = P[k], toRight = (k === 'cs') === left;
     p.flip = !toRight; p.el.classList.toggle('hm-flip', p.flip);
@@ -2039,7 +2157,32 @@ function playAct(kind, by) {
   else if (kind === 'kiss') { pose('hm-kiss', 1500); other.el.classList.add('hm-blush'); setTimeout(() => other.el.classList.remove('hm-blush'), 2600); fx(mx, my + 2, '💋'); setTimeout(() => hearts(mx, my, 3), 450); }
   else if (kind === 'five') { pose('hm-five', 900); setTimeout(() => { fx(mx, my + 4, '✨'); bubble(other, '啪！'); }, 260); }
   else if (kind === 'hand') { G.hand = { order: left ? 'cs' : 'yy' }; for (const p of [a, b]) p.el.classList.add('hm-holding'); hearts(mx, my + 6, 1); actsButton(); }
-  else if (kind === 'dance') { pose('hm-dance', 6200); if (!REDUCE) for (let i = 0; i < 4; i++) setTimeout(() => fx(mx + (i % 2 ? 3 : -3), my + 2, i % 2 ? '♫' : '♪'), 700 + i * 1300); setTimeout(() => hearts(mx, my, 3), 6000); }
+  else if (kind === 'dance') startDance();
+}
+/* 💃 跳舞 is a state, like holding hands (2026-11-30: 「when i click dance, another characters no dance」): the two of you and
+   the pet dance to the beat of what is playing until one of you walks, sits or taps 停下来, the music stops, or one of you
+   leaves. Each of those already reaches both phones (a walk, a sit, the music, leaving), so each phone ends it the same way
+   on its own; only 停下来 is said out loud ('dance'). It used to be six seconds of one pose, which a sitting partner sat out. */
+function startDance() {
+  G.dance = { at: Date.now() }; G.danceN = 0;
+  for (const p of [P.cs, P.yy]) p.el.classList.add('hm-dance', 'hm-happy');
+  if (pet && pet.el) pet.el.classList.add('hm-pdance');
+  hearts((P.cs.x + P.yy.x) / 2, Math.min(P.cs.y, P.yy.y) - 15.5, 2);
+  actsButton();
+}
+function stopDance(tell) {
+  if (!G.dance) return;
+  G.dance = null;
+  for (const k of ['cs', 'yy']) if (P[k]) P[k].el.classList.remove('hm-dance', 'hm-happy');
+  if (pet && pet.el) pet.el.classList.remove('hm-pdance');
+  if (tell) send('dance', { on: 0 });
+  actsButton();
+}
+// every so often a note rises from between the two of you (none under reduced motion)
+function danceTick() {
+  if (REDUCE || !G.dance || (G.danceN = (G.danceN || 0) + 1) % 5) return;
+  const a = P.cs, b = P.yy, i = G.danceN / 5;
+  fx((a.x + b.x) / 2 + (i % 2 ? 2.6 : -2.6), Math.min(a.y, b.y) - 13, i % 2 ? '♫' : '♪');
 }
 function letGo(tell) {
   if (!G.hand) return;
@@ -2074,11 +2217,11 @@ function handWave(p) { p.el.classList.add('hm-waving'); clearTimeout(p.tw); p.tw
 // the 💞 button: there when you are next to each other (and while you hold hands, to let go)
 function actsButton() {
   if (!UI.hug) return;
-  const on = near() || !!G.hand;
+  const on = near() || !!G.hand || !!G.dance;
   UI.hug.disabled = UI.hug.hidden = !on;
   if (!on) closeActs();
   if (UI.acts) { const b = UI.acts.querySelector('[data-act="hand"]'); if (b) b.innerHTML = G.hand ? '<i>👐</i><span>放手</span>' : '<i>🤝</i><span>牵手</span>'; }
-  if (UI.acts) { const d = UI.acts.querySelector('[data-act="dance"]'); if (d) d.hidden = !(G.mu && G.mu.on && muSource()); }   // dancing needs a song
+  if (UI.acts) { const d = UI.acts.querySelector('[data-act="dance"]'); if (d) { d.hidden = !G.dance && !(G.mu && G.mu.on && muSource()); d.innerHTML = G.dance ? '<i>🧍</i><span>停下来</span>' : '<i>💃</i><span>跳舞</span>'; } }   // dancing needs a song; dancing, it stops you
 }
 function openActs() { if (!UI.acts) return; if (!UI.acts.hidden) return closeActs(); actsButton(); UI.acts.hidden = false; UI.hug.setAttribute('aria-expanded', 'true'); const f = UI.acts.querySelector('button'); if (f) f.focus({ preventScroll: true }); }
 function closeActs() { if (UI.acts && !UI.acts.hidden) { UI.acts.hidden = true; if (UI.hug) UI.hug.setAttribute('aria-expanded', 'false'); } }
@@ -2213,7 +2356,18 @@ function hearFrom(src, me) {
   return { g, lp, pan: clamp((src.x - me.x) / 35, -.8, .8), why: out ? 'out' : floors ? 'floor' : other ? 'wall' : 'room' };
 }
 // where the music comes from: the speaker if it is out, else the computer (quieter: its own little speaker)
-function avPiece(kind) { const p = dzPieces().find(q => avKind(q.id) === kind && q.placed !== false); return p ? { x: p.x, y: p.y, f: floorOfY(p.y), id: p.id } : null; }
+// (asked several times a second — where the sound comes from — so it looks only at the speaker, the computer and the piano,
+// not at every piece in the house)
+function avPiece(kind) {
+  const deco = (G.view && G.view.deco) || {};
+  for (const id in deco) {
+    if (avKind(id) !== kind || !owns(id)) continue;
+    const def = dzDef(id); if (!def || !dzOut(def)) continue;
+    const [x, y] = dzClamp(def, deco[id][0], deco[id][1]);
+    return { x, y, f: floorOfY(y), id };
+  }
+  return null;
+}
 function muSource() { const s = avPiece('speaker'); if (s) return { ...s, k: 'speaker', g: 1 }; const c = avPiece('computer'); return c ? { ...c, k: 'computer', g: .55 } : null; }
 let auLast = '';
 function auPlace(force) {
@@ -2256,12 +2410,24 @@ function synthStart(tune, pos) {
   tick(); AU.timer = setInterval(tick, 60);
 }
 function synthStop() { clearInterval(AU.timer); AU.timer = 0; AU.synth = null; }
+// The app's own song (♫) waits while the house makes a sound of its own: the house's music, or a video you are watching
+// (asked 2026-11-30: 「auto close the main sound from the page」). One set of reasons: the two used to share one flag, so
+// the music stopping for a video handed the app's song back while the video played — exactly what was reported.
+const QUIET = new Set();
+function quiet(why, on) {
+  const was = QUIET.size > 0;
+  if (on) QUIET.add(why); else QUIET.delete(why);
+  const now = QUIET.size > 0;
+  if (now !== was) { try { if (API.song) { if (now) API.song.hold(); else API.song.free(); } } catch (e) {} }
+}
+function quietAll() { if (!QUIET.size) return; QUIET.clear(); try { if (API.song) API.song.free(); } catch (e) {} }
 // what each phone does every quarter second: be where the song is (the right song, at the right second), quietly fix drift
 function muApply() {
   if (!G.open) return;
   const now = muNow(), audible = !!(now && G.mu.on && muSource());
-  if (audible && !AU.held) { AU.held = true; try { API.song && API.song.hold(); } catch (e) {} }
-  if (!audible && AU.held) { AU.held = false; try { API.song && API.song.free(); } catch (e) {} }
+  if (audible && !AU.held) { AU.held = true; quiet('mu', true); }
+  if (!audible && AU.held) { AU.held = false; quiet('mu', false); }
+  if (G.dance && !audible) stopDance(false);   // the song stopped: so does the dancing
   if (!AU.ctx || !AU.unlocked) { avPaint(); return; }
   if (!audible) { if (!AU.el.paused) AU.el.pause(); synthStop(); avPaint(); return; }
   const s = now.s;
@@ -2318,7 +2484,7 @@ function muSkip(dir) {
   muPlay(s.id);
 }
 function muMode() { const order = ['list', 'shuf', 'one'], m = order[(order.indexOf(G.mu.mode || 'list') + 1) % 3], n = muNow(); muSet({ ...G.mu, mode: m, ...(n ? { id: n.s.id, at: n.at } : {}) }); say(m === 'shuf' ? '🔀 随机播放' : m === 'one' ? '🔂 单曲循环' : '🔁 按顺序放'); }
-function muStopLocal() { synthStop(); if (AU.el) { try { AU.el.pause(); } catch (e) {} } if (AU.held) { AU.held = false; try { API.song && API.song.free(); } catch (e) {} } }
+function muStopLocal() { synthStop(); if (AU.el) { try { AU.el.pause(); } catch (e) {} } if (AU.held) { AU.held = false; quiet('mu', false); } }
 function muMute() {
   const m = store.get('hm_mute', 0) ? 0 : 1; store.set('hm_mute', m);
   if (AU.ctx) AU.master.gain.setTargetAtTime(m ? 0 : 1, AU.ctx.currentTime, .05);
@@ -2354,8 +2520,9 @@ function avPaint() {
   if (pet && pet.el) pet.el.classList.toggle('hm-groove', on && !!src && !REDUCE);
   const pc = !!avPiece('computer');
   if (G.avOpen && !pc) avScreenClose();   // the computer was put away: so is its screen
+  if (!pc && G.yt) ytDrop();               // …and the video it was showing
   if (UI.avNow) {
-    UI.avNow.hidden = !on && !(G.tv && G.tv.on && !G.avOpen && pc);
+    UI.avNow.hidden = !on && !(G.tv && G.tv.on && !G.avOpen && pc && !G.yt);   // (watching here: the small window says it)
     UI.avNow.classList.toggle('hm-av-nopc', !pc);
     if (!UI.avNow.hidden) {
       if (G.avTop) UI.avNow.style.top = (!G.avTop[2] && UI.todo && !UI.todo.hidden ? G.avTop[1] : G.avTop[0]) + 'px';
@@ -2387,6 +2554,8 @@ function avTick() {
     if ((G.avBeat = (G.avBeat || 0) + 1) % 5 === 0) avNotes();
   }
   auPlace();
+  if (G.yt) tvSync();
+  if (G.dance) danceTick();
   avScreenTick();
 }
 
@@ -2406,13 +2575,14 @@ function avScreenOpen(tab) {
   if (G.avTab === 'photo') phLoad().then(() => avScreenRender());
   if (G.avTab === 'film') filmsLoad();
   avScreenRender(true);
+  tvFollow();
   const f = UI.avMon.querySelector('.hm-av-tab.on'); if (f) f.focus({ preventScroll: true });
 }
 function avScreenClose() {
   if (!G.avOpen) return;
   plRenSave(true); G.avEdit = false; if (UI.avSay) UI.avSay.hidden = true;
   G.avOpen = false; if (UI.avMon) UI.avMon.hidden = true; UI.root.classList.remove('hm-av-open');
-  ytDrop();   // a video is never left playing where nobody can see it (and YouTube asks for that too)
+  tvPlace();   // a video goes on in its small window, never where nobody can see it (YouTube asks for that too)
   avPaint();
 }
 // 🎵 我们的歌单's checklist and names
@@ -2456,6 +2626,7 @@ function avScreenRender(force) {
   }
   UI.avPane.innerHTML = tab === 'music' ? musicHtml() : tab === 'photo' ? photoHtml() : tab === 'film' ? filmHtml() : watchHtml();
   if (tab === 'watch') ytMount();
+  tvPlace();
   avScreenTick();
 }
 // the bits that move every quarter second: the clock and the bar on the music screen, the photo that is up
@@ -2468,7 +2639,6 @@ function avScreenTick() {
     if (cur !== id && !G.avRen) { UI.avPane.dataset.song = id; UI.avPane.innerHTML = musicHtml(); }
   }
   if (G.avTab === 'photo') { const i = phIndex(); if (UI.avPane.dataset.ph !== String(i)) { UI.avPane.innerHTML = photoHtml(); } }
-  if (G.avTab === 'watch') tvSync();
 }
 
 /* 🎵 */
@@ -2588,7 +2758,7 @@ function filmHtml() {
   return L.map(f => `<div class="hm-av-film"><span class="ic" aria-hidden="true">${f.k === 'anniv' ? '🎞️' : '🎂'}</span><div><b>${esc(f.n)}</b><small>${esc(f.sub || '')}</small></div>${f.ok ? `<button type="button" class="hm-av-go" data-film="${esc(f.k)}|${esc(f.id || '')}">▶ 重看</button>` : `<span class="hm-av-lock">🔒 ${esc(f.lock || '到了那天')}</span>`}</div>`).join('');
 }
 async function filmPlay(k, id) {
-  muStopLocal(); G.filmOn = true;
+  muStopLocal(); if (G.yt) tvStopHere(); G.filmOn = true;
   let ok = false; try { ok = await API.playFilm(k, id); } catch (e) {}
   if (!ok) { G.filmOn = false; say('暂时打不开，等会儿再试'); muApply(); return; }
   // back to the house's music once the film is closed
@@ -2614,8 +2784,8 @@ const tvTime = () => (G.tv ? (G.tv.on ? G.tv.t + (Date.now() - G.tv.at) / 1000 :
 function watchHtml() {
   const tv = G.tv, list = (G.view.tv || []).slice().reverse();
   return `<form class="hm-av-url" data-a="tv-form" onsubmit="return false"><input type="url" inputmode="url" placeholder="贴一个 YouTube 链接…" aria-label="YouTube 链接" data-r2="tvurl"><button type="button" class="hm-av-go" data-a="tv-go">放</button></form>
-    <div class="hm-av-vid"><div class="hm-av-yt" data-r2="yt"></div>${tv && tv.v ? '' : '<p class="hm-av-empty">贴一个链接，两个人一起看。一边暂停两边都停，一边拖进度两边都跳过去。</p>'}<div class="hm-av-rxfly" aria-hidden="true"></div></div>
-    ${tv && tv.v ? `<div class="hm-av-rx">${RX.map(e => `<button type="button" data-rx="${e}" aria-label="发一个 ${e}">${e}</button>`).join('')}</div>` : ''}
+    <div class="hm-av-vid">${tv && tv.v ? '' : '<p class="hm-av-empty">贴一个链接，两个人一起看。一边暂停两边都停，一边拖进度两边都跳过去。关上电脑，视频在小窗里接着放。</p>'}</div>
+    ${tv && tv.v ? `<div class="hm-av-rx">${RX.map(e => `<button type="button" data-rx="${e}" aria-label="发一个 ${e}">${e}</button>`).join('')}<div class="hm-av-rxfly" aria-hidden="true"></div></div>` : ''}
     <div class="hm-av-chips">${G.partner.on ? `<span class="hm-av-chip p">💞 ${esc(nameOf(peerK()))} ${G.tvPeer ? '也在看' : '在家 · 放了 TA 就能一起看'}</span>` : `<span class="hm-av-chip">${esc(nameOf(peerK()))} 回家以后，放的是同一个画面</span>`}</div>
     ${list.length ? `<div class="hm-av-h"><span>我们的片单</span></div><div class="hm-av-list">${list.map(q => `<div class="hm-av-row${tv && tv.v === q.v ? ' on' : ''}"><button type="button" data-tv="${esc(q.v)}"><span class="hm-av-i">▶</span><b>${esc(q.n || q.v)}</b><small>${esc(nameOf(KEY[q.by] || 'cs'))} 加的</small></button><button type="button" class="hm-av-del" data-tvdel="${esc(q.v)}" aria-label="从片单里拿掉">✕</button></div>`).join('')}</div>` : ''}`;
 }
@@ -2632,19 +2802,32 @@ function ytLoad() {
   });
   return G.ytP;
 }
+// YouTube's player goes in a box of its own once and stays there while you watch: over the screen on 📺, closed it is the
+// small window (tvPlace). It is never moved in the page — an iframe that is moved is reloaded, and a reloaded player on an
+// iPhone may not start again without a tap.
 function ytMount() {
-  const box = UI.avPane && UI.avPane.querySelector('[data-r2="yt"]');
-  if (!box || !G.tv || !G.tv.v) return;
+  if (G.yt || G.ytMounting || !G.tv || !G.tv.v || !UI.tvBox) return;
+  G.ytMounting = true;
   ytLoad().then(() => {
-    if (!G.avOpen || G.avTab !== 'watch' || !box.isConnected) return;
-    G.yt = new window.YT.Player(box, {
+    G.ytMounting = false;
+    if (G.yt || !G.open || !G.tv || !G.tv.v || !avPiece('computer')) return;
+    UI.tvBox.innerHTML = '<div></div>';
+    G.yt = new window.YT.Player(UI.tvBox.firstChild, {
       host: 'https://www.youtube-nocookie.com', videoId: G.tv.v, width: '100%', height: '100%',
       playerVars: { playsinline: 1, rel: 0, modestbranding: 1, start: Math.floor(tvTime()) },
       events: { onReady: () => { G.ytReady = true; tvSync(true); }, onStateChange: (e) => ytState(e.data) },
     });
-  }, () => say('YouTube 打不开，网络好像不太好'));
+    quiet('tv', true);   // the app's own song waits while you watch
+    tvPlace();
+  }, () => { G.ytMounting = false; say('YouTube 打不开，网络好像不太好'); });
 }
-function ytDrop() { if (G.yt) { try { G.yt.destroy(); } catch (e) {} } G.yt = null; G.ytReady = false; }
+function ytDrop() {
+  if (G.yt) { try { G.yt.destroy(); } catch (e) {} }
+  G.yt = null; G.ytReady = false;
+  if (UI.tvBox) UI.tvBox.innerHTML = '';
+  quiet('tv', false);
+  tvPlace();
+}
 // the player told us something: if it was the person here (not us following the partner), everyone follows them
 function ytState(s) {
   if (!G.yt || !G.tv || performance.now() < (G.tvMute || 0)) return;
@@ -2656,7 +2839,7 @@ function ytState(s) {
 function ytTitle() {
   let n = ''; try { n = (G.yt.getVideoData() || {}).title || ''; } catch (e) {}
   n = String(n).slice(0, 60);
-  if (n && G.tv.n !== n) { G.tv = { ...G.tv, n }; send('tv', { tv: G.tv }); }
+  if (n && G.tv.n !== n) { G.tv = { ...G.tv, n }; send('tv', { tv: G.tv }); tvTitle(); }
   const has = (G.view.tv || []).some(q => q.v === G.tv.v);
   if (!has) act({ t: 'tvadd', v: G.tv.v, n: n || G.tv.v, at: Date.now() });
   else if (n && (G.view.tv || []).some(q => q.v === G.tv.v && q.n !== n)) act({ t: 'tvadd', v: G.tv.v, n, at: Date.now() });
@@ -2678,7 +2861,7 @@ function tvSet(next, quiet) {
   G.tv = { v: next.v, n: next.n || '', t: Math.max(0, +next.t || 0), at: next.at || Date.now(), on: !!next.on, rev: ((G.tv && G.tv.rev) || 0) + 1, by: CHAR[meK()] };
   if (!quiet) send('tv', { tv: G.tv });
   if (G.tv.on && G.mu && G.mu.on) { const n = muNow(); if (n) muSet({ ...G.mu, id: n.s.id, at: n.at, on: false, pos: n.pos }); }   // the video's sound, not the music
-  tvSync(); avPaint();
+  tvSync(); avPaint(); tvTitle();
 }
 function tvHeard(m) {
   const x = m && m.tv;
@@ -2688,25 +2871,103 @@ function tvHeard(m) {
   const was = G.tv && G.tv.on && G.tv.v === x.v;
   G.tv = { v: x.v, n: String(x.n || '').slice(0, 60), t: Math.max(0, x.t), at: x.at, on: !!x.on, rev: x.rev, by: x.by === 'char2' ? 'char2' : 'char1' };
   G.tvPeer = true;
-  if (x.on && !was && !(G.avOpen && G.avTab === 'watch')) say(`📺 ${nameOf(peerK())} 在放「${G.tv.n || '一个视频'}」· 点上面一起看`);
-  if (G.avOpen && G.avTab === 'watch') { if (!G.yt) avScreenRender(); else tvSync(); }
-  avPaint();
+  if (x.on && !was && !G.yt && !(G.avOpen && G.avTab === 'watch')) say(`📺 ${nameOf(peerK())} 在放「${G.tv.n || '一个视频'}」· 点上面一起看`);
+  if (G.yt) tvSync(); else if (G.avOpen && G.avTab === 'watch') avScreenRender();
+  tvTitle(); avPaint();
 }
 function tvGo(v) {
   const id = ytId(v);
   if (!id) { say('这不是 YouTube 的链接：复制视频的分享链接再贴进来'); return; }
-  ytDrop(); tvSet({ v: id, n: '', t: 0, at: Date.now(), on: true });
+  tvSet({ v: id, n: '', t: 0, at: Date.now(), on: true });   // a player that is up loads it (tvSync); none yet: the screen makes one
   avScreenRender();
 }
+/* The small window (asked 2026-11-30: 「can this display on the screen while this still running after close the pop up」):
+   close the computer's screen and the video goes on in a window over the house — its title, ⤢ back to the big screen, ✕ to
+   stop watching — in the corner you dragged it to last (each phone its own). YouTube asks for a player at least 200 × 200
+   with nothing in front of it: the window is never smaller, sits above everything in the house but the big screen, and keeps
+   clear of the buttons at the top and the bottom. On 📺 一起看 the same box sits exactly over the screen's video space
+   (hm-tv-dock), clipped where the screen's list scrolls it away, as any page clips a video it scrolls. */
+const TV_MIN = 200, TV_BAR = 34;
+function tvTitle() { if (!UI.tvT) return; const t = (G.tv && G.tv.n) || '一起看'; if (UI.tvT.textContent !== t) UI.tvT.textContent = t; }
+// where the window may go: under what is at the top, above the buttons at the bottom (or the 布置 tray), inside the safe area
+function tvArea() {
+  const rr = UI.root.getBoundingClientRect(), cs = UI.safeb ? getComputedStyle(UI.safeb) : null;
+  const sl = cs ? parseFloat(cs.paddingLeft) || 0 : 0, sr = cs ? parseFloat(cs.paddingRight) || 0 : 0;
+  // the computer's screen open on another tab: over the screen, in its bottom corner, clear of the tabs at its top
+  if (G.avOpen) return { x0: 8 + sl, x1: rr.width - 8 - sr, y0: (G.hudB || 60) + 2, y1: rr.height - 8 - (UI.safeb ? UI.safeb.offsetHeight : 0), short: rr.height < 560, rr, over: true };
+  const x1 = (G.arr && G.viewW ? G.viewW : rr.width) - 8 - sr, tops = [];
+  if (G.arr) { if (UI.dzTray && !(G.viewW && G.viewW < rr.width - 1)) tops.push(UI.dzTray.getBoundingClientRect().top - rr.top); }
+  else for (const el of [UI.ctlL, UI.ctlR, UI.todo]) if (el && !el.hidden) { const r = el.getBoundingClientRect(); if (r.height && r.top - rr.top > rr.height / 2) tops.push(r.top - rr.top); }
+  return { x0: 8 + sl, x1, y0: (G.hudB || 60) + 2, y1: (tops.length ? Math.min(...tops) : rr.height) - 8, short: rr.height < 560, rr };
+}
+function tvPlace() {
+  const w = UI.tvWin; if (!w) return;
+  if (!G.yt || !G.open) { if (!w.hidden) { w.hidden = true; w.classList.remove('hm-tv-dock', 'hm-tv-mini', 'hm-tv-side'); } return; }
+  tvTitle();
+  const slot = G.avOpen && G.avTab === 'watch' && UI.avPane ? UI.avPane.querySelector('.hm-av-vid') : null;
+  w.hidden = false;
+  if (slot) {
+    const rr = UI.root.getBoundingClientRect(), r = slot.getBoundingClientRect(), pr = UI.avPane.getBoundingClientRect();
+    w.classList.add('hm-tv-dock'); w.classList.remove('hm-tv-mini', 'hm-tv-side');
+    w.style.left = (r.left - rr.left).toFixed(1) + 'px'; w.style.top = (r.top - rr.top).toFixed(1) + 'px'; w.style.width = r.width.toFixed(1) + 'px';
+    UI.tvBox.style.width = r.width.toFixed(1) + 'px'; UI.tvBox.style.height = r.height.toFixed(1) + 'px';
+    const ct = Math.max(0, pr.top - r.top), cb = Math.max(0, r.bottom - pr.bottom);
+    w.style.clipPath = ct || cb ? `inset(${ct.toFixed(1)}px 0 ${cb.toFixed(1)}px 0)` : '';
+    return;
+  }
+  w.style.clipPath = '';
+  const A = tvArea(), side = A.y1 - A.y0 < TV_BAR + TV_MIN + 4;
+  w.classList.add('hm-tv-mini'); w.classList.remove('hm-tv-dock'); w.classList.toggle('hm-tv-side', side);
+  const room = A.x1 - A.x0 - (side ? TV_BAR : 0);
+  const bw = Math.round(Math.max(TV_MIN, Math.min(room, A.short ? 356 : 427))), bh = Math.round(Math.max(TV_MIN, bw * 9 / 16));
+  const ww = bw + (side ? TV_BAR : 0), wh = bh + (side ? 0 : TV_BAR);
+  UI.tvBox.style.width = bw + 'px'; UI.tvBox.style.height = bh + 'px'; w.style.width = ww + 'px';
+  if (G.tvDrag) return;
+  const c = A.over ? 'br' : tvCorner(), x = c[1] === 'l' ? A.x0 : Math.max(A.x0, A.x1 - ww), y = c[0] === 't' ? A.y0 : Math.max(A.y0, A.y1 - wh);
+  w.style.left = Math.round(x) + 'px'; w.style.top = Math.round(y) + 'px';
+}
+const tvCorner = () => { const c = store.get('hm_tvc', ''); return /^[tb][lr]$/.test(c) ? c : (G.VW >= 600 ? 'tr' : 'tl'); };
+// right after the screen opens it is still growing into place: the box follows it for half a second
+function tvFollow() { const t0 = performance.now(); const step = () => { tvPlace(); if (G.avOpen && performance.now() - t0 < 520) requestAnimationFrame(step); }; requestAnimationFrame(step); }
+// ✕ on the small window: you stop watching on this phone. A partner who is home watches on; with nobody home the video
+// waits where you left it, instead of running on with nobody in front of it.
+function tvStopHere() {
+  if (G.tv && G.tv.on && !G.partner.on) tvSet({ ...G.tv, on: false, t: tvTime(), at: Date.now() });
+  ytDrop(); avPaint();
+}
+// drag the window by its bar; let go and it settles in the nearest corner
+function tvDown(e) {
+  if (e.button > 0 || e.target.closest('button') || !UI.tvWin.classList.contains('hm-tv-mini')) return;
+  const r = UI.tvWin.getBoundingClientRect(), rr = UI.root.getBoundingClientRect();
+  G.tvDrag = { id: e.pointerId, dx: e.clientX - r.left, dy: e.clientY - r.top, rr };
+  UI.tvWin.classList.add('hm-tv-drag');
+  try { UI.tvBar.setPointerCapture(e.pointerId); } catch (err) {}
+  e.preventDefault();
+}
+function tvMove(e) {
+  const D = G.tvDrag; if (!D || e.pointerId !== D.id) return;
+  const w = UI.tvWin;
+  w.style.left = clamp(e.clientX - D.dx - D.rr.left, 0, D.rr.width - w.offsetWidth) + 'px';
+  w.style.top = clamp(e.clientY - D.dy - D.rr.top, 0, D.rr.height - w.offsetHeight) + 'px';
+}
+function tvUp(e) {
+  const D = G.tvDrag; if (!D || e.pointerId !== D.id) return;
+  G.tvDrag = null; UI.tvWin.classList.remove('hm-tv-drag');
+  const A = tvArea(), r = UI.tvWin.getBoundingClientRect(), cx = r.left - D.rr.left + r.width / 2, cy = r.top - D.rr.top + r.height / 2;
+  store.set('hm_tvc', (cy < (A.y0 + A.y1) / 2 ? 't' : 'b') + (cx < (A.x0 + A.x1) / 2 ? 'l' : 'r'));
+  tvPlace();
+}
+// a reaction floats up beside the video, never over it (YouTube asks for nothing in front of its player): out of the row of
+// reactions under it on the big screen, off the top of the small window when the screen is closed
 function rxFly(e, who) {
-  const box = UI.avPane && UI.avPane.querySelector('.hm-av-rxfly');
-  if (box && G.avOpen && G.avTab === 'watch') { const s = document.createElement('span'); s.textContent = e; s.style.left = (12 + Math.random() * 70) + '%'; box.appendChild(s); setTimeout(() => s.remove(), 2200); }
+  const dock = G.avOpen && G.avTab === 'watch', box = dock ? UI.avPane && UI.avPane.querySelector('.hm-av-rxfly') : G.yt && UI.tvWin && !UI.tvWin.hidden ? UI.tvRx : null;
+  if (box) { const s = document.createElement('span'); s.textContent = e; s.style.left = (8 + Math.random() * 78) + '%'; box.appendChild(s); setTimeout(() => s.remove(), 2000); }
   else if (who === 'peer') bubble(P[peerK()], e);
 }
 // one hook for every button the speaker, the computer and the piano add (onClick asks this first)
 function avClick(b) {
   const d = b.dataset;
-  if (d.avtab) { G.avTab = d.avtab; if (d.avtab !== 'watch') ytDrop(); if (d.avtab === 'photo') phLoad().then(() => avScreenRender()); if (d.avtab === 'film') filmsLoad(); avScreenRender(true); const t = UI.avMon.querySelector('.hm-av-tab.on'); if (t) t.focus({ preventScroll: true }); return true; }
+  if (d.avtab) { G.avTab = d.avtab; if (d.avtab === 'photo') phLoad().then(() => avScreenRender()); if (d.avtab === 'film') filmsLoad(); avScreenRender(true); const t = UI.avMon.querySelector('.hm-av-tab.on'); if (t) t.focus({ preventScroll: true }); return true; }
   if (d.song) { muPlay(d.song); return true; }
   if (d.chk) { plTick(d.chk); return true; }
   if (d.all) { plGroup(d.all); return true; }
@@ -2720,6 +2981,8 @@ function avClick(b) {
   switch (d.a) {
     case 'av-open': auUnlock(); avScreenOpen(G.tv && G.tv.on && !(G.mu && G.mu.on) ? 'watch' : 'music'); return true;
     case 'av-close': avScreenClose(); return true;
+    case 'tv-big': avScreenOpen('watch'); return true;
+    case 'tv-stop': tvStopHere(); return true;
     case 'av-edit': plRenSave(true); G.avEdit = !G.avEdit; G.avRen = null; avScreenRender(); return true;
     case 'av-rensave': plRenSave(); return true;
     case 'av-renno': G.avRen = null; G.avRenV = null; avScreenRender(); return true;
@@ -2836,19 +3099,20 @@ function onLive(m) {
   switch (m.t) {
     case 'hi': avHello(); if (okX(m.x)) { const q = at(m.x, m.y, m.f); if (!wasOn) jump(q); else if (off(q) > 7) toward(q); } beat(); if (m.lv && m.lv !== G.lv) refreshOwned(); break;
     case 'st': if (b.hv && !m.dx && !m.dy) b.hv = null; if (!b.path.length && !b.hv && okX(m.x)) { const q = at(m.x, m.y, m.f); if (off(q) > 7) toward(q); } if (m.lv && m.lv > G.lv) refreshOwned(); avBehind(m); break;
-    case 'go': standUp(b); if (okX(m.tx)) { if (okX(m.x)) { const q = at(m.x, m.y, m.f); if (off(q) > 10) jump(q); } b.hv = null; toward(at(m.tx, m.ty, m.tf)); G.lead = 'peer'; } break;
-    case 'hold': { standUp(b); const v = { x: dir1(m.dx), y: dir1(m.dy) }; if (okX(m.x)) { const q = at(m.x, m.y, m.f); if (off(q) > 4) jump(q); } b.path = []; b.hv = v.x || v.y ? v : null; G.lead = 'peer'; break; }
+    case 'go': standUp(b); if (G.dance) stopDance(false); if (okX(m.tx)) { if (okX(m.x)) { const q = at(m.x, m.y, m.f); if (off(q) > 10) jump(q); } b.hv = null; toward(at(m.tx, m.ty, m.tf)); G.lead = 'peer'; } break;
+    case 'hold': { standUp(b); if (G.dance && (m.dx || m.dy)) stopDance(false); const v = { x: dir1(m.dx), y: dir1(m.dy) }; if (okX(m.x)) { const q = at(m.x, m.y, m.f); if (off(q) > 4) jump(q); } b.path = []; b.hv = v.x || v.y ? v : null; G.lead = 'peer'; break; }
     case 'stop': b.hv = null; if (okX(m.x)) toward(at(m.x, m.y, m.f)); break;
-    case 'sit': if (Number.isInteger(m.s) && G.seats && G.seats[m.s]) { const q = G.seats[m.s]; b.hv = null; b.path = route(b, q.x, q.y, 0); b.sitWant = m.s; } break;
+    case 'sit': if (Number.isInteger(m.s) && G.seats && G.seats[m.s]) { const q = G.seats[m.s]; if (G.dance) stopDance(false); b.hv = null; b.path = route(b, q.x, q.y, q.fi || 0); b.sitWant = m.s; } break;
     case 'up': standUp(b); break;
     case 'act': if (typeof m.k === 'string' && Object.prototype.hasOwnProperty.call(ACTS, m.k)) {
         // they walked up to you: put them where they say (a moment's walk at most), then play it here too
-        if (okX(m.x)) { const q = at(m.x, m.y, m.f); if (off(q) > .6) { b.x = q.x; b.y = q.y; b.fi = q.fi; b.path = []; } }
+        if (okX(m.x)) { const q = at(m.x, m.y, m.f); if (off(q) > .6) { b.x = q.x; b.y = q.y; b.fi = q.fi; } b.path = []; b.hv = null; }
         standUp(b);
         if (P.cs.fi === P.yy.fi && Math.hypot(P.cs.x - P.yy.x, (P.cs.y - P.yy.y) * 1.6) < 14) { standUp(P[meK()]); playAct(m.k, peerK()); }
         else say(`💞 ${nameOf(peerK())} 想${ACTS[m.k].n}，走过去吧`);
       } break;
     case 'hand': if (!m.on) letGo(false); break;
+    case 'dance': if (!m.on) stopDance(false); break;
     case 'wave': fx(b.x, b.y - 17, '👋'); handWave(b); say(`👋 ${nameOf(peerK())} 在跟你招手`); break;
     case 'wish': if (Number.isInteger(m.id) && m.id >= 0) wish('peer', m.id); break;
     case 'mu': muHeard(m); break;
@@ -2887,7 +3151,7 @@ function onLive(m) {
     case 'dz': dzHeardDrag(m); break;
     case 'lv': case 'own': refreshOwned(); break;
     case 'bye': case 'away':
-      G.partner.on = false; G.partner.away = true; b.hv = null; b.el.classList.add('hm-off'); letGo(false);
+      G.partner.on = false; G.partner.away = true; b.hv = null; b.el.classList.add('hm-off'); letGo(false); stopDance(false);
       if (okX(m.x)) { G.partner.last = { x: m.x, ...(okY(m.y) ? { y: m.y } : {}), f: m.f === 1 ? 1 : 0, at: Date.now() }; toward(at(m.x, m.y, m.f)); }
       say(m.t === 'bye' ? `${nameOf(peerK())} 出门了` : `${nameOf(peerK())} 暂时离开了`); break;
   }
@@ -2913,7 +3177,19 @@ function stepActor(a, dt, max) {
   if (REDUCE) { a.x = t.x; a.y = t.y; if (t.fi != null) a.fi = t.fi; a.path.shift(); return true; }
   const want = Math.min(max, d * 6), k = 1 - Math.exp(-10 * dt), ux = d > .01 ? dx / d : 0, uy = d > .01 ? dy / d : 0;
   a.vx += (ux * want - a.vx) * k; a.vy += (uy * want - a.vy) * k;
-  a.x += a.vx * dt; a.y += a.vy * dt;
+  let nx = a.x + a.vx * dt, ny = a.y + a.vy * dt;
+  // a walk goes round the furniture, and the turn at a corner must not carry you into it (the speed still points the old
+  // way for a moment): slide along it, as the stick does — unless the point you are making for is itself inside something
+  // (a seat you step into), or you started inside (you walk out)
+  if (a.slideT0 !== t) { a.slideT0 = t; a.slideStuck = 0; }
+  if (a.fi >= 0 && a.slideStuck < .35 && blocked(nx, ny, a.fi) && !blocked(a.x, a.y, a.fi) && !blocked(t.x, t.y, a.fi)) {
+    if (!blocked(nx, a.y, a.fi)) { ny = a.y; a.vy = 0; }
+    else if (!blocked(a.x, ny, a.fi)) { nx = a.x; a.vx = 0; }
+    else { a.vx = ux * want; a.vy = uy * want; nx = a.x + a.vx * dt; ny = a.y + a.vy * dt; }   // straight for the corner instead
+    // (a walk that can't get round — no way was found — must not stand there for ever: after a moment it goes on through)
+    if (Math.hypot(nx - a.x, ny - a.y) < .02) a.slideStuck += dt;
+  }
+  a.x = nx; a.y = ny;
   if (d < .35) { a.x = t.x; a.y = t.y; if (t.fi != null) a.fi = t.fi; a.path.shift(); }
   return true;
 }
@@ -3302,12 +3578,17 @@ html[data-theme="dark"] .hm-root{--hm-ink:#F0EAF8;--hm-sub:#CFC5E6;--hm-line:rgb
   .hm-pet.hm-groove:not(.hm-walk) .hm-pin>svg{transform-origin:50% 100%;animation:hm-av-groove calc(var(--hm-beat,.55s)*2) ease-in-out infinite alternate}
   .hm-ch.hm-dance .hm-bd{animation:hm-av-dance calc(var(--hm-beat,.55s)*2) ease-in-out infinite alternate!important}
   .hm-ch.hm-dance .hm-hr,.hm-ch.hm-dance .hm-hl{animation:hm-av-arms calc(var(--hm-beat,.55s)*2) ease-in-out infinite alternate}
+  .hm-ch.hm-dance .hm-hl{animation-delay:calc(var(--hm-beat,.55s)*-1)}
+  .hm-ch.hm-dance .hm-f1{animation:hm-step var(--hm-beat,.55s) ease-in-out infinite}
+  .hm-ch.hm-dance .hm-f2{animation:hm-step var(--hm-beat,.55s) ease-in-out calc(var(--hm-beat,.55s)*-.5) infinite}
+  .hm-pet.hm-pdance .hm-pin>svg{transform-origin:50% 100%;animation:hm-pdance var(--hm-beat,.55s) ease-in-out infinite alternate!important}
   .hm-av-bars rect{transform-box:fill-box;transform-origin:50% 100%;animation:hm-av-bar .5s ease-in-out infinite alternate;animation-delay:calc(var(--i)*-.13s)}
 }
 @keyframes hm-av-beat{0%{transform:scale(1.08)}55%,100%{transform:scale(1)}}
 @keyframes hm-av-rise{0%{opacity:0;transform:translate(0,0) rotate(-8deg)}18%{opacity:1}100%{opacity:0;transform:translate(18%,-160%) rotate(10deg)}}
 @keyframes hm-av-groove{from{transform:rotate(-7deg)}to{transform:rotate(7deg)}}
 @keyframes hm-av-dance{from{transform:translateY(0) rotate(-9deg)}to{transform:translateY(-7%) rotate(9deg)}}
+@keyframes hm-pdance{from{transform:translateY(0) rotate(-8deg)}to{transform:translateY(-10%) rotate(8deg)}}
 @keyframes hm-av-arms{from{transform:rotate(-40deg)}to{transform:rotate(-110deg)}}
 @keyframes hm-av-bar{from{transform:scaleY(.35)}to{transform:scaleY(1)}}
 /* what is playing, under the menus: tap it for the screen; ⏸ and 🔊 for this phone */
@@ -3403,7 +3684,32 @@ html[data-theme="dark"] .hm-root{--hm-ink:#F0EAF8;--hm-sub:#CFC5E6;--hm-line:rgb
 .hm-av-rxfly{position:absolute;inset:0;pointer-events:none;z-index:2}
 .hm-av-rxfly span{position:absolute;bottom:8%;font-size:26px;animation:hm-av-rx 2.1s ease-out forwards}
 @keyframes hm-av-rx{0%{opacity:0;transform:translateY(0) scale(.6)}15%{opacity:1;transform:scale(1.1)}100%{opacity:0;transform:translateY(-150px) scale(1)}}
-.hm-av-rx{display:flex;gap:8px;justify-content:center}
+.hm-av-rx{display:flex;gap:8px;justify-content:center;position:relative}
+.hm-av-rx .hm-av-rxfly span{bottom:20%;animation:hm-tv-rx 1.8s ease-out forwards}
+.hm-tv{position:absolute;z-index:66;display:flex;flex-direction:column;background:#241C3E;border-radius:14px;box-shadow:0 16px 36px -14px rgba(10,6,30,.8),0 0 0 2px rgba(255,170,205,.6)}
+.hm-tv[hidden]{display:none}
+.hm-tv-bar{flex:none;display:flex;align-items:center;gap:6px;height:34px;padding:0 4px 0 9px;color:#F6F0FF;font-size:13px;font-weight:800;cursor:grab;touch-action:none;user-select:none;-webkit-user-select:none}
+.hm-tv-ic{flex:none;font-size:15px}
+.hm-tv-t{flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.hm-tv-b{flex:none;border:0;width:32px;height:28px;border-radius:9px;background:rgba(255,255,255,.14);color:#fff;font-size:15px;font-weight:900;cursor:pointer;display:grid;place-items:center}
+.hm-tv-b:focus-visible{outline:2px solid #FF9EC0;outline-offset:1px}
+.hm-tv-box{position:relative;flex:none;overflow:hidden;background:#000;border-radius:0 0 13px 13px}
+.hm-tv-box iframe{display:block;width:100%;height:100%;border:0}
+.hm-tv-rx{position:absolute;left:0;right:0;bottom:100%;height:0;pointer-events:none}
+.hm-tv-rx span{position:absolute;bottom:0;font-size:24px;animation:hm-tv-rx 1.8s ease-out forwards}
+@keyframes hm-tv-rx{0%{opacity:0;transform:translateY(8px) scale(.6)}15%{opacity:1;transform:translateY(0) scale(1.1)}100%{opacity:0;transform:translateY(-46px) scale(1)}}
+.hm-tv.hm-tv-side{flex-direction:row-reverse}
+.hm-tv.hm-tv-side .hm-tv-bar{width:34px;height:auto;flex-direction:column;justify-content:flex-start;padding:7px 0;gap:7px}
+.hm-tv.hm-tv-side .hm-tv-t{display:none}
+.hm-tv.hm-tv-side .hm-tv-box{border-radius:13px 0 0 13px}
+.hm-tv.hm-tv-dock{z-index:72;background:none;box-shadow:none;border-radius:10px}
+.hm-av-open .hm-tv.hm-tv-mini{z-index:72}
+.hm-tv.hm-tv-dock .hm-tv-bar{display:none}
+.hm-tv.hm-tv-dock .hm-tv-box{border-radius:10px}
+.hm-tv.hm-tv-drag{opacity:.92}
+.hm-tv.hm-tv-drag .hm-tv-bar{cursor:grabbing}
+@media (prefers-reduced-motion:reduce){.hm-tv-rx span,.hm-av-rx .hm-av-rxfly span{animation:hm-tv-rxs 1.6s linear forwards}}
+@keyframes hm-tv-rxs{0%,70%{opacity:1}100%{opacity:0}}
 .hm-av-rx button{border:0;width:42px;height:42px;border-radius:50%;background:rgba(255,255,255,.1);font-size:19px}
 .hm-short .hm-av-scrn{max-height:calc(100dvh - 40px)}
 .hm-short .hm-av-frame{width:min(640px,100%)}
@@ -3632,7 +3938,7 @@ html[data-theme="dark"] .hm-root{--hm-ink:#F0EAF8;--hm-sub:#CFC5E6;--hm-line:rgb
 .hm-act:disabled i,.hm-act:disabled span{opacity:.55}
 .hm-act[data-a="acts"]:not(:disabled) i{background:linear-gradient(180deg,#F57FB0,#E0508F)}
 .hm-act:not(:disabled):active i{transform:scale(.94)}
-.hm-safeb{position:absolute;left:0;bottom:0;width:1px;height:env(safe-area-inset-bottom,0px);visibility:hidden;pointer-events:none}
+.hm-safeb{position:absolute;left:0;bottom:0;width:1px;height:env(safe-area-inset-bottom,0px);padding:0 env(safe-area-inset-right,0px) 0 env(safe-area-inset-left,0px);visibility:hidden;pointer-events:none}
 .hm-mbtn i{font-style:normal;margin-right:4px}
 .hm-short .hm-menu{left:auto;top:calc(8px + env(safe-area-inset-top,0px));padding:0}
 .hm-short .hm-mbtn{flex:0 0 auto;min-height:44px;padding:0 12px}
@@ -3864,6 +4170,7 @@ function build() {
     <div class="hm-av-now" data-r="avNow" hidden><button type="button" class="hm-av-t" data-a="av-open"></button><button type="button" data-a="av-pp" aria-label="暂停 / 放">⏯</button><button type="button" data-a="av-mute" aria-label="这部手机静音">🔊</button></div>
     <div class="hm-piano" data-r="keys" role="group" aria-label="小钢琴" hidden><div class="hm-piano-top"><b>🎹 小钢琴</b><button type="button" data-a="keys-lo" aria-label="低一个八度">−</button><button type="button" data-a="keys-hi" aria-label="高一个八度">＋</button><button type="button" data-a="keys-x" aria-label="不弹了">✕</button></div><div class="hm-piano-row"></div></div>
     <div class="hm-av-mon" data-r="avMon" role="dialog" aria-label="小电脑" hidden><div class="hm-av-frame"><div class="hm-av-bez"><div class="hm-av-scrn"><div class="hm-av-top"><div class="hm-av-tabs" data-r="avTabs" role="tablist"></div><button type="button" class="hm-av-x" data-a="av-close" aria-label="关上电脑">✕</button></div><div class="hm-av-pane" data-r="avPane"></div><div class="hm-av-say" data-r="avSay" role="status" aria-live="polite" hidden></div></div></div><div class="hm-av-stand"></div><div class="hm-av-base"></div></div></div>
+    <div class="hm-tv" data-r="tvWin" role="region" aria-label="正在一起看的视频" hidden><div class="hm-tv-bar" data-r="tvBar"><span class="hm-tv-ic" aria-hidden="true">📺</span><span class="hm-tv-t" data-r="tvT"></span><button type="button" class="hm-tv-b" data-a="tv-big" aria-label="放大，回到电脑屏幕上看">⤢</button><button type="button" class="hm-tv-b" data-a="tv-stop" aria-label="不看了">✕</button></div><div class="hm-tv-box" data-r="tvBox"></div><div class="hm-tv-rx" data-r="tvRx" aria-hidden="true"></div></div>
     <i class="hm-safeb" data-r="safeb" aria-hidden="true"></i>`;
   document.body.appendChild(root);
   UI.root = root;
@@ -3875,6 +4182,9 @@ function build() {
   root.addEventListener('click', onClick);
   UI.keys.addEventListener('pointerdown', keysDown);
   UI.avMon.addEventListener('click', (e) => { if (e.target === UI.avMon) avScreenClose(); });
+  UI.avPane.addEventListener('scroll', () => { if (G.yt) tvPlace(); }, { passive: true });
+  UI.tvBar.addEventListener('pointerdown', tvDown); UI.tvBar.addEventListener('pointermove', tvMove);
+  UI.tvBar.addEventListener('pointerup', tvUp); UI.tvBar.addEventListener('pointercancel', tvUp);
   UI.avMon.addEventListener('keydown', (e) => { if (e.key === 'Enter' && e.target && e.target.dataset && e.target.dataset.r2 === 'tvurl') { e.preventDefault(); tvGo(e.target.value); } });
   UI.scene.addEventListener('click', onScenePointer);
   UI.scene.addEventListener('pointerdown', arrDown); UI.scene.addEventListener('pointermove', arrMove);
@@ -3958,6 +4268,7 @@ function onResize() {
   UI.root.classList.remove('hm-unsized');
   sizeMini();
   G.edge = null;
+  tvPlace();
 }
 /* ── the keyboard (asked 2026-11-25: 「for laptop can use keyboard 我们的家」) ──
    ← → ↑ ↓ or W A S D walk for as long as they are held — two at once go diagonally, ↑ is into the room and ↓ out of
@@ -4105,6 +4416,7 @@ function open(api) {
   G.me = api.me === 'yy' ? 'yy' : 'cs';
   G.open = true; G.last = 0; G.metLastT = 0; G.metLive = null; G.hold = null; G.keys = new Set(); G.joy = null; G.hand = null; G.closeT = 0; G.camX = 0; G.camT = null; G.camPx = null; G.lead = 'me'; G.edge = null; G.verSaid = 0; G.sheet = null; G.sheetKind = '';
   G.arr = null; G.dzSig = ''; G.dzSaidAt = 0; G.shopTab = null; G.houseTab = null;
+  G.mhPx = 0; G.sofaSig = ''; G.dance = null; G.tvDrag = null;
   G.mu = { rev: 0, mode: 'list' }; G.tv = null; G.tvPeer = false; G.avShow = null; G.avPhotos = null; G.avFilms = null; G.avOpen = false; G.avTab = 'music'; G.avUp = null; G.keysOn = false; G.filmOn = false;
   G.songs = []; G.songUrl = G.songUrl || {}; G.songGet = {}; G.auHear = null;
   G.partner = { at: 0, on: false, x: 0, f: 0, away: false };
@@ -4134,7 +4446,7 @@ function open(api) {
     API.live.on('hm', onLive);
     API.live.want(true);
     hello();
-    G.beat = setInterval(() => { if (!G.open || document.hidden) return; beat(); if (G.partner.on && Date.now() - G.partner.at > GONE_MS) { G.partner.on = false; P[peerK()].el.classList.add('hm-off'); P[peerK()].hv = null; status(); } }, BEAT_MS);
+    G.beat = setInterval(() => { if (!G.open || document.hidden) return; beat(); if (G.partner.on && Date.now() - G.partner.at > GONE_MS) { G.partner.on = false; P[peerK()].el.classList.add('hm-off'); P[peerK()].hv = null; letGo(false); stopDance(false); status(); } }, BEAT_MS);
   }
   G.poll = setInterval(() => { if (G.open && !document.hidden) { tickDay(); if (!G.partner.on || !API.online) loadSave(true); } }, POLL_MS);
   G.tick = setInterval(() => { if (G.open) { tickDay(); recompute(); clockTick(); } }, 60000);
@@ -4153,7 +4465,7 @@ function close(quiet) {
   }
   if (a) send('bye', { x: r1(a.x), y: r1(a.y), f: a.fi }); else send('bye', {});
   // the music goes with whoever leaves last; a partner still home keeps it playing on their phone
-  clearInterval(G.avT); avScreenClose(); keysClose(); muStopLocal();
+  clearInterval(G.avT); avScreenClose(); ytDrop(); stopDance(false); keysClose(); muStopLocal(); quietAll();
   G.open = false; G.arr = null;
   closeSheet();
   if (G.raf) cancelAnimationFrame(G.raf); G.raf = 0;
@@ -4219,6 +4531,9 @@ window.HomeGame = {
     geo: () => ({ floors: clone(floorsOf()), band: floorsOf().map((_, i) => band(i)), passY: floorsOf().map((_, i) => passY(i)), walls: floorsOf().map((_, i) => walls(i)), xRange: floorsOf().map((_, i) => xRange(i)), seats: clone(G.seats || []), stairs: LVS[G.lv].stairs || null }),
     route: (x, y, f) => route(P[meK()], x, y, f), depth: (y, f) => depthS(y, f),
     interact: (k) => interact(k), hand: () => (G.hand ? { order: G.hand.order } : null),
+    hear: (m) => onLive({ v: HOME_V, who: CHAR[peerK()], ...m }), dance: () => !!G.dance, quiet: () => [...QUIET], yt: () => !!G.yt,
+    tvWin: () => { const w = UI.tvWin; if (!w || w.hidden) return null; const r = w.getBoundingClientRect(), b = UI.tvBox.getBoundingClientRect(); return { mode: w.classList.contains('hm-tv-dock') ? 'dock' : 'mini', side: w.classList.contains('hm-tv-side'), x: r.left, y: r.top, w: r.width, h: r.height, bx: b.left, by: b.top, bw: b.width, bh: b.height, title: UI.tvT.textContent, area: (() => { const A = tvArea(); return { x0: A.x0, x1: A.x1, y0: A.y0, y1: A.y1 }; })() }; },
+    nearFree: (f, x, y) => nearFree(f, x, y), builtins: () => builtins(), seatsNow: () => clone(G.seats || []), sofaSeatAt: (x, y) => sofaSeatAt(x, y),
     // a partner who is home, on this phone only (the two-phone tests do it for real)
     fakePeer: (x, y, f = 0) => { G.partner.on = true; G.partner.at = Date.now() + 1e9; const b = P[peerK()]; b.el.classList.remove('hm-off'); b.fi = f; [b.x, b.y] = clampPos(x, y != null ? y : G0, f); b.path = []; b.hv = null; status(); },
     peerWalk: (x, f = 0, y) => { const b = P[peerK()]; b.path = route(b, x, y != null ? y : (f ? G1 : G0), f); G.lead = "peer"; },

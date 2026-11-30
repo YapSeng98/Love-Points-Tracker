@@ -1514,8 +1514,10 @@ seed sheet 155, `game-cover` like the games (§7.32).
   pieces, clear of the window. The save holds photo ids; the photo's current
   address comes from the app (`api.photo(id)`), so an expired link is never
   stored, and a deleted photo simply isn't hung.
-- **一起坐沙发:** the 客厅's own `sofa2` has two seats (`G.sofas` gets `{x, y, w}` from the built-in, sized in % of the
-  scene; the seat is 42% up the drawing). Sitting is only a pose where you stand — the drawing is lifted onto the
+- **一起坐沙发:** the 客厅's own `sofa2` has two seats (`G.sofas` gets `{x, y, w}` from the sofa piece where it stands now —
+  it can be moved since v-109, and the seats carry their floor; the seat is 42% up the drawing). A tap on the sofa's
+  picture sits you on the seat nearer the tap (`sofaSeatAt`, only when the sofa is the nearest thing drawn there — the 茶几
+  stands in front of it); a tap where you sit stands you up. Sitting is only a pose where you stand — the drawing is lifted onto the
   cushion — so walking, stairs and saving never see it; `sit` and `up` travel live, and any move stands you up. Two
   on one sofa: 💕.
 
@@ -1540,8 +1542,8 @@ Asked for: 「make it can move up and down also and make it more 3D and more rea
 - **What stands on a floor goes in with the two of you** (`.hm-props` inside the actors layer, no stacking
   context of its own): the house's furniture, the garden's things, the pots, the balcony's front rail — each
   `z-index` by where its feet are. **The two of you and the pet are always in front of all of it** (`ACTOR_Z` = 2000
-  on top of y·10; asked 2026-11-30: 「the characters always front」): standing behind the sofa you are drawn over it,
-  and you still walk round it, never through it. The photo wall hangs on the 客厅's back wall (`.hm-bwall`).
+  on top of y·10; asked 2026-11-30: 「the characters always front」) — so nobody may stand where that would draw them IN
+  a piece: since v-109 the floor behind indoor furniture, as deep as the piece is tall, is out of bounds (below). The photo wall hangs on the 客厅's back wall (`.hm-bwall`).
 - **Walls are wall at the back and a doorway at the front** (`walls(fi)`, `passY(fi)`: the front 42% of a floor).
   Walking with the stick or keys, a wall is solid there (`wallStop` stops you against it and keeps you from
   stepping back into it from the doorway); a tap that needs to get past one goes forward to the doorways, along,
@@ -1581,8 +1583,9 @@ real for the 我们的家」.
 - **Everything standing on a floor has a footprint** (`addObst`, from what `renderProps` puts down: the 小窝's
   pieces by their drawn size, the house's furniture from `THING_FOOT`, the pots): the stick and keys slide along
   it, and a walk finds its way round it (A* on a grid of 1 × 0.7 per floor, then straightened with `clearLine`;
-  ~1 ms across the whole house). A walk that ENDS inside one — a seat on the sofa — goes to the nearest free square
-  and steps in, so sitting still works. A walk is then pulled straight (`route`): a corner you can see past is left
+  ~1 ms across the whole house). A walk never ends inside one (`nearFree` in `walkMe`: up to the 茶几, not onto it;
+  beside a piece rather than right in front of it — a person is as wide as the 茶几 and hid it — and in front rather than
+  behind) — except a walk to a seat, which goes to the nearest free square and steps in. A walk is then pulled straight (`route`): a corner you can see past is left
   out, so a doorway's waypoint and a way round the kitchen table don't zigzag together, and a detour's last grid
   square is not a second stop on top of the real one.
 - **More of a home:** a bookshelf, a fridge and a plant (the same drawing style: soft fill, darker edge, one
@@ -1830,7 +1833,8 @@ same second, louder near the speaker, the pet sways, 💞 互动 gets 跳舞.
 - **The computer's screen** (`.hm-av-mon`, inside `.hm-root` — game-cover hides body overlays): 🎵 音乐 (the list,
   ⏮⏯⏭, 🔁/🔀/🔂, 🔇, ＋ 加一首), 🖼️ 相册 (your photos, one every 5 s, the same one on both phones — `ph`), 🎬 小电影
   (`API.films`: the latest 周年 film and the 生日 surprises you received, replayed over the house, the next 周年 locked),
-  📺 一起看 (YouTube's own player from youtube-nocookie, ≥ 200 px each way, never hidden — closing the screen destroys it;
+  📺 一起看 (YouTube's own player from youtube-nocookie, ≥ 200 px each way, never hidden — closing the screen moves it into a
+  small window, v-109 below;
   `tv` carries the video, the second and whether it plays; a local play/pause/seek is followed by both, echoes ignored for
   1.2 s; ❤️😂😮😭👏 travel as `rx`; the list is the save's `tv`, ops `tvadd`/`tvdel`). A video stops the music. The room's
   computer shows what is on (music bars, the photo, the video's thumbnail) — swapped in `.hm-av-scr`.
@@ -1867,8 +1871,9 @@ same second, louder near the speaker, the pet sways, 💞 互动 gets 跳舞.
   the bar opened 一起看 in a house that had only a speaker.
 - **🎹** ten white keys and their black ones, an octave down / up; a laptop's A–; and W E T Y U O P. A key sounds at the
   piano and travels as `pk` (≤ 16 a second); the partner's phone plays it from the piano's place.
-- **💃 跳舞** joins 💞 互动 only while a song plays; the pet sways to the beat. All of it still under reduced motion.
-- `HOME_V` 4.
+- **💃 跳舞** joins 💞 互动 only while a song plays; the pet sways to the beat. All of it still under reduced motion. Since
+  v-109 it lasts until someone stops it (below).
+- `HOME_V` 4 (5 since v-109).
 
 Found building it, both the §1.1 trap twice in one hour: the piano keys used **`data-key`**, which the house already
 puts on its buttons as the keyboard-hint label — every menu tap was taken for a piano key; and the piano panel was
@@ -1881,6 +1886,73 @@ music box, the four screens, YouTube links, Esc, pause, the next song, 跳舞 wa
 nothing to play from, 360 / 844×390 / 1280 both themes, reduced motion); `tools/home-live-test.js` §9d (the same song at the
 same second, a pause from the other phone, coming home mid-song, a piano note across, a video on both and the music
 stopping for it — YouTube's script a stand-in).
+
+### 🛋️ The house made logical — a video in a small window, furniture you can move and can't stand in, 跳舞 together (2026-11-30, v-109)
+
+Three asks in one afternoon, with screenshots: 「can this display on the screen while this still running after close the pop
+up, and also can auto close the main sound from the page」 (一起看), 「this no logic, can help the free furniture also can
+move? and the table should block the road」 (CS standing on the 茶几), and 「when i click dance, another characters no dance
+… deep checking this kind of things」.
+
+**📺 The video goes on in a small window** when the computer's screen closes (or shows another tab):
+- YouTube's player lives in a box of its own (`.hm-tv`, `UI.tvBox`), made once (`ytMount`) and **never moved in the page**
+  — an iframe that is moved is reloaded, and a reloaded player on an iPhone may not start again without a tap. On 📺 the box
+  sits exactly over the screen's video space (`hm-tv-dock`, z 72 over the screen's 70, clipped where the screen's list
+  scrolls it away, as any page clips a video); closed, it is a window over the house (`hm-tv-mini`, z 66: above the sheets and
+  the piano; 72 while the screen is open on another tab, in its bottom corner, clear of the tabs). `tvPlace()` puts it right
+  on every change (open, close, tab, re-render, scroll, resize, a short follow while the screen grows in).
+- **YouTube's rules hold:** never smaller than 200 × 200 (16:9 when there is room; on a phone held sideways the bar goes to
+  its side, `hm-tv-side`), nothing in front of it — the reactions now float up out of the row under the video and off the top
+  of the window, never over the picture (they used to fly over it). That is also why it can't play inside the room's little
+  computer: at that size the player is far under 200 px, so the room's computer shows the thumbnail.
+- The window: the title, ⤢ (back to the big screen), ✕ (stop watching here — a partner who is home watches on; with nobody
+  home the video waits where you stopped it), dragged by its bar to any corner (`hm_tvc`, per phone), kept clear of the
+  buttons at the top and the bottom (`tvArea`, measured). The computer put away, a 小电影, or the house closing ends it.
+- **The app's own song waits while a video is up** (`quiet('tv')`). The house's music and the video now hold it as two
+  reasons in one set (`QUIET`); they used to share one flag, so the video stopping the house's music handed the app's song
+  back while the video played — the reported bug, exactly.
+
+**The house's own furniture is 🎨 布置's** (`builtins()`, ids `hm_b_<kind>` and `hm_b_<kind>_2`, the same from level to
+level, so a moved sofa stays where it was put after an upgrade, clamped into the new rooms): listed first in the tray's 屋里
+as 房子自带, dragged like any piece, never put away — ↶ 放回原处 sends it home (the level's `things`). Saved in `deco` like
+the rest; `dzNorm`'s pattern already let the ids through, so an older phone keeps them, and `HOME_V` 5 asks a phone on 4 to
+reopen (it would draw them at home and walk through them).
+
+**Furniture you walk round, never stand in:**
+- **Indoor pieces block wherever they stand, and so does the floor behind them, as deep as they are tall** (`addObst`'s
+  `back`: `drawnH` from `ART_TOP` / `DECO_TOP`, the top of each drawing measured from the art). The two of you are drawn in
+  front of everything, so standing behind a piece WAS standing in it — CS between the sofa and the 茶几 looked like CS on the
+  茶几. Placing a piece minds only its footprint (`py0`).
+- **The front of every floor stays clear of indoor pieces** (`WALKWAY` 2.6: `dzRegions` keeps them behind it), so the way
+  from room to room is always open — this replaces "pieces on the front strip don't block", which let you walk through them.
+- The default 客厅 moved to leave that way open: the sofa back against the wall (y 84.2; Lv3 85.2), the 茶几 just in front
+  of it (88.2; 88.6), Lv2's 盆栽 a step back (88.4). Before, there was no row of floor in front of the 茶几, so every walk across
+  the room went behind the sofa or through the gap — which is how CS got onto the table.
+- **…and as wide as a person is drawn** (`CHAR_HALF` 2.8, a second rect per piece marked `behind`), not just their feet
+  (`BODY_X` 1.2): with feet-width only, someone half behind the 茶几's edge was still drawn over it. The first pictures of the
+  build caught it, not a test.
+- **Up from the sofa you step out** (`standUp`): sitting, you stand where the seat is — in the sofa, behind the 茶几 — and
+  standing up for a dance left YY on the table in the first pictures. A walk that follows replaces the step.
+- **A walk slides along furniture instead of cutting a corner into it** (`stepActor`, as `holdStep` already did for the
+  stick): the turn at a corner kept the old speed for a moment and carried you into the edge.
+- Someone standing where furniture now is (it was moved onto them, or a place saved before these rules) steps out to the
+  nearest free spot on both phones (`unstick`, in `renderDeco`).
+
+**💃 跳舞 is a state, like holding hands:** both of you and the pet (`hm-pdance`) dance to the beat until one of you walks,
+sits or taps 停下来, the music stops, or one of you leaves. Each of those already reaches both phones, so each phone ends it
+on its own; only 停下来 is said (`dance` {on: 0}). Why the other one didn't dance: it was six seconds of one pose, and a
+partner on the sofa sat it out — `.hm-sit`'s `animation: none !important` comes later in the stylesheet than the dance's —
+while their own phone stood them up without telling yours. **Every 💞 互动 now stands both up on both phones** (`playAct`),
+and the arriving walker's walk ends on the other phone when the action arrives.
+
+`tools/home-test.js` §16 (55 checks: the window docked and closed — the same frame, never reloaded, ≥ 200 × 200, nothing in
+front at its middle and corners, clear of the buttons, a sheet under it, dragged to a corner, ⤢, another tab, ❤️ off its top,
+✕ with a partner home and with nobody home, the computer put away — at 360 / 390 / 430 / 844×390 / 1280 both themes and
+reduced motion; the app's song waiting through the music stopping; nowhere to stand between the sofa and the 茶几, the front
+of the 客厅 a clear way, a tap on the 茶几 and on the sofa, the door to the kitchen on free floor only, the walkway clamp, the
+tray's 房子自带, a moved 茶几 put back, a moved sofa's seats; dancing with a partner on the sofa, the pet, still at 7 s,
+停下来, the partner's ask and walk, the music, your walk, a hug from the sofa, reduced motion); `tools/home-live-test.js` §9e
+(the same on two phones, and a moved 茶几 followed and kept by the server).
 
 ### Progress that follows you to every device (game-save 'play')
 
@@ -3196,8 +3268,8 @@ whoever was already signed in keeps using a half-updated build).
 | `node tools/kartbomb-live-test.js` | The same through app.js on two logged-in phones, live backend: the channel only while the page is open, finding each other by name, a race with the winner alone paid into 本月记录, a maze with both paid, leaving |
 | `node tools/coop-net-test.js` | The same two phones over a simulated phone network: how evenly the partner moves (good / 4G / poor), stacking and the box on 4G, nothing lost when a socket drops (heart, star, flag, hit, win), a locked phone pausing both through a 27 s call, a partner gone for good, simultaneous picks, 下一关/重来 with a lost request, falls, gift blocks, crumbling clouds, stomps, the same login on an iPad, token renewal and refusal, 默契拍拍 verdicts through jitter and a drop, a 90 s soak, two slow phones. `PHONE_B=webkit` for an iPhone partner |
 | `node tools/nav-test.js` | 首页 · 积分 · ＋ · 一起 · 商店 (§7.36, `ONLY=…`, `LOOK=classic`; §10: the night sky above the card, 流星 head first and never behind it): the bar in order in both looks, every page and pane and the old names landing in them, 今天's rows and each button (and YY's side), 本月 = the score card, the four tiles staying put, every 一起 tile opening its place, the shop under the bar, ＋ on top from every page, 320–1280 by day and night with nothing under the bar or off the side, keyboard, reduced motion, HTML_V = the meta |
-| `node tools/home-test.js` | 我们的家 on demo data and a faked clock (`ONLY=…` sections, `BROWSER=webkit`; §15 is 🔊 音箱 · 💻 电脑 · 🎹 小钢琴: the songs, where you stand, the music box, the screens, the keys; §14 is the night sky: thirty stars twinkling, the real moon, 流星 the same on every phone, the meteor-shower calendar, a wish by a tap on the sky; §13 is 🎨 布置: the 35 pieces, the 小店's tabs, putting them anywhere the house's logic allows, front and back, two layouts of the tray; §12 is the two of you: 💞 互动's four actions, walking up and facing each other, hand in hand with either leading and letting go on the stairs, walking round the sofa and never through it, the clock keeping time, birds / fireflies / butterflies, reduced motion): the garden rules on their own (five waterings, two a day together, three dry days droop, the saving watering doesn't count, one flower picked once), a week of tapping through it, seeds opening with flowers and festivals, every way to move (a tap anywhere on a floor, the stick, the keys incl. diagonals, walls with doorways, smaller further back, behind and in front of the sofa) incl. stairs and the view following, upgrades and festival pieces from the one wallet, festivals by date (12-24 is both 周年 and 圣诞), a save whose answer is lost, offline actions kept across closing, the 客厅 = the 小窝, the full-screen layout at 360×740 / 390×844 / 430×932 / 844×390 / 820×1180 / 1280×800 both themes (the house under the top buttons, the bottom buttons off the floor), reduced motion, and the screen used only by its buttons: the welcome, every menu closed four ways, a whole week of gardening by the 「下一步」 chip alone, and a laptop playing it all from the keyboard (§11: held walking, blur, stairs, Space, E, H/J/K, 1–4, Esc, ⌘ left alone, the key labels — and none on a phone) |
-| `node tools/home-live-test.js` | 我们的家 on two logged-in phones, live backend (§9d: the same song at the same second, coming home mid-song, a piano note across, a video on both; §9c: the same 流星 on both, a wish seen on the other, both on one → hearts; §9b: 🎨 布置 — a piece bought, put out, dragged, turned and put away on one phone and followed on the other): arriving and leaving, tap and hold walking mirrored, wave, 💞 互动 on both phones (a hug in the same place on both, a kiss with the right one blushing, hand in hand following on both, 放手 from either), one garden across phones, both watering at the same instant (both count), both picking one flower (picked once, the loser told who), two seeds for one pot, an upgrade built on both, watering a pot the partner planted a moment ago before their save arrives (§8a — it waits, it is not lost), sitting together, the off-screen tag walking you to your partner, where you left |
+| `node tools/home-test.js` | 我们的家 on demo data and a faked clock (`ONLY=…` sections, `BROWSER=webkit`; §16 is v-109: the video in a small window, the app's song waiting, the house's own furniture moved and walked round, 跳舞 together; §15 is 🔊 音箱 · 💻 电脑 · 🎹 小钢琴: the songs, where you stand, the music box, the screens, the keys; §14 is the night sky: thirty stars twinkling, the real moon, 流星 the same on every phone, the meteor-shower calendar, a wish by a tap on the sky; §13 is 🎨 布置: the 35 pieces, the 小店's tabs, putting them anywhere the house's logic allows, front and back, two layouts of the tray; §12 is the two of you: 💞 互动's four actions, walking up and facing each other, hand in hand with either leading and letting go on the stairs, walking round the sofa and never through it, the clock keeping time, birds / fireflies / butterflies, reduced motion): the garden rules on their own (five waterings, two a day together, three dry days droop, the saving watering doesn't count, one flower picked once), a week of tapping through it, seeds opening with flowers and festivals, every way to move (a tap anywhere on a floor, the stick, the keys incl. diagonals, walls with doorways, smaller further back, behind and in front of the sofa) incl. stairs and the view following, upgrades and festival pieces from the one wallet, festivals by date (12-24 is both 周年 and 圣诞), a save whose answer is lost, offline actions kept across closing, the 客厅 = the 小窝, the full-screen layout at 360×740 / 390×844 / 430×932 / 844×390 / 820×1180 / 1280×800 both themes (the house under the top buttons, the bottom buttons off the floor), reduced motion, and the screen used only by its buttons: the welcome, every menu closed four ways, a whole week of gardening by the 「下一步」 chip alone, and a laptop playing it all from the keyboard (§11: held walking, blur, stairs, Space, E, H/J/K, 1–4, Esc, ⌘ left alone, the key labels — and none on a phone) |
+| `node tools/home-live-test.js` | 我们的家 on two logged-in phones, live backend (§9e: 跳舞 on both phones with a partner standing up from the sofa, a moved 茶几 followed; §9d: the same song at the same second, coming home mid-song, a piano note across, a video on both; §9c: the same 流星 on both, a wish seen on the other, both on one → hearts; §9b: 🎨 布置 — a piece bought, put out, dragged, turned and put away on one phone and followed on the other): arriving and leaving, tap and hold walking mirrored, wave, 💞 互动 on both phones (a hug in the same place on both, a kiss with the right one blushing, hand in hand following on both, 放手 from either), one garden across phones, both watering at the same instant (both count), both picking one flower (picked once, the loser told who), two seeds for one pot, an upgrade built on both, watering a pot the partner planted a moment ago before their save arrives (§8a — it waits, it is not lost), sitting together, the off-screen tag walking you to your partner, where you left |
 | `node supabase/test-songs.mjs` | 我们的家 🔊 your own songs, attacked (run after deploying `songs` and its SQL): a signed upload for one path in your own folder, counted only once the file is there, a resent `done`, the partner listing and downloading it, another couple seeing and touching nothing, only the one who added it deleting it, 10 MB, audio only, 20 at most, the table and the bucket shut to a session |
 | `node tools/songs-live-test.js` | ＋ 加一首 through the app on two logged-in phones, live backend (`BROWSER=webkit` for the iPhone's engine): ＋ shows once the function answers, a 4.4 MB file picked the way a person does, its progress, the row on both phones, the partner downloading it once and playing it from the phone, both on the same song, 🗑 only for the one who added it, deleted on both and on the server; 我们的歌单 — a tick, a rename and a whole group on one phone reach the other (with a message on its screen), the same next song on both, saved on the server and seen by a device that opens later. The PUT to the signed upload URL and the download are cross-origin — only a browser checks them (§9.06) |
 | `node supabase/test-games.mjs` | game-save, attacked: compare-and-set (stale writes, six rounds of simultaneous writes), the flower count that only grows, bad requests, one house save, each person's own progress slot (the partner reads, can't write), another couple, direct Postgres |
