@@ -790,7 +790,14 @@ function norm(d) {
   if (!d || typeof d !== 'object') return b;
   return { ...b, ...d, pots: Array.isArray(d.pots) ? d.pots.slice(0, 6) : [], album: d.album && typeof d.album === 'object' ? d.album : {},
     log: Array.isArray(d.log) ? d.log : [], pos: d.pos && typeof d.pos === 'object' ? d.pos : {}, picked: Number.isInteger(d.picked) && d.picked >= 0 ? d.picked : 0, deco: dzNorm(d.deco),
-    tv: Array.isArray(d.tv) ? d.tv.filter(q => q && /^[A-Za-z0-9_-]{11}$/.test(q.v || '')).slice(-30) : [] };
+    tv: Array.isArray(d.tv) ? d.tv.filter(q => q && /^[A-Za-z0-9_-]{11}$/.test(q.v || '')).slice(-30) : [], pl: plNorm(d.pl) };
+}
+// 🎵 我们的歌单: { off: [song ids not on the list], n: { song id: the name you gave it } }
+function plNorm(p) {
+  const off = p && Array.isArray(p.off) ? [...new Set(p.off.filter(k => typeof k === 'string' && SONG_ID.test(k)))].slice(-120) : [];
+  const n = {};
+  if (p && p.n && typeof p.n === 'object') for (const [k, v] of Object.entries(p.n).slice(0, 120)) if (SONG_ID.test(k) && typeof v === 'string' && v.trim()) n[k] = v.trim().slice(0, PL_NAME);
+  return { off, n };
 }
 // How far a planting has got, from its waterings alone — derived, so two phones can never disagree.
 // One of you watering = one step, both of you the same day = two. A growing plant left WILT days droops;
@@ -864,6 +871,24 @@ function apply(data, op) {
     d.tv = d.tv.filter(q => q.v !== op.v);
     return d;
   }
+  // 🎵 我们的歌单: tick a song on or off the list, or give it a name (an empty name gives it back its own)
+  if (op.t === 'songoff') {
+    const ks = Array.isArray(op.ks) ? op.ks.slice(0, 60) : [op.k];
+    if (!ks.length || !ks.every(k => SONG_ID.test(k || '')) || !BIT[op.who]) return null;
+    const off = new Set(d.pl.off), was = off.size + ':' + [...off].join();
+    for (const k of ks) { if (op.off) off.add(k); else off.delete(k); }
+    if (off.size + ':' + [...off].join() === was) return null;
+    d.pl = { ...d.pl, off: [...off].slice(-120) };
+    return d;
+  }
+  if (op.t === 'songname') {
+    if (!SONG_ID.test(op.k || '') || !BIT[op.who]) return null;
+    const v = String(op.n || '').trim().slice(0, PL_NAME), n = { ...d.pl.n };
+    if ((n[op.k] || '') === v) return null;
+    if (v) n[op.k] = v; else delete n[op.k];
+    d.pl = { ...d.pl, n };
+    return d;
+  }
   return null;
 }
 const fold = (data, ops) => ops.reduce((acc, op) => apply(acc, op) || acc, norm(data));
@@ -876,6 +901,8 @@ function landed(data, op) {
   if (op.t === 'pick') return d.log.some(e => e[3] === op.id && e[1] === op.who);
   if (op.t === 'place') { const v = d.deco[op.k]; return !!v && v[0] === Math.round(op.x * 10) / 10 && v[1] === Math.round(op.y * 10) / 10 && v[2] === (op.fl ? 1 : 0); }
   if (op.t === 'stow') return !d.deco[op.k];
+  if (op.t === 'songoff') return (Array.isArray(op.ks) ? op.ks : [op.k]).every(k => d.pl.off.includes(k) === !!op.off);
+  if (op.t === 'songname') return (d.pl.n[op.k] || '') === String(op.n || '').trim().slice(0, PL_NAME);
   return false;
 }
 // who got there first, from the save
@@ -1716,7 +1743,12 @@ const near = () => P.cs && P.yy && G.partner.on && P.cs.fi >= 0 && P.cs.fi === P
 /* ── what you do ───────────────────────────────────────────────────────────────────────────────── */
 function fx(x, y, t) { if (!UI.actors) return; const e = document.createElement('div'); e.className = 'hm-pop'; e.textContent = t; e.style.left = x + '%'; e.style.top = y + '%'; UI.actors.appendChild(e); setTimeout(() => e.remove(), 1300); }
 let toastT = 0;
-function say(t) { if (!UI.toast) return; UI.toast.textContent = t; UI.toast.hidden = false; clearTimeout(toastT); toastT = setTimeout(() => { if (UI.toast) UI.toast.hidden = true; }, 2600); }
+function say(t) {
+  const el = G.avOpen && UI.avSay ? UI.avSay : UI.toast; if (!el) return;
+  for (const o of [UI.toast, UI.avSay]) if (o && o !== el) o.hidden = true;
+  el.textContent = t; el.hidden = false; clearTimeout(toastT);
+  toastT = setTimeout(() => { if (UI.toast) UI.toast.hidden = true; if (UI.avSay) UI.avSay.hidden = true; }, 2600);
+}
 function drops(x, y, who) {
   if (REDUCE || !UI.actors) return;
   for (let n = 0; n < 6; n++) { const d = document.createElement('div'); d.className = 'hm-abs hm-drop'; d.style.left = (x - 2 + Math.random() * 4) + '%'; d.style.top = (y - 13 + Math.random() * 3) + '%'; d.style.background = who === 'cs' ? '#7FB2EC' : '#FF9CC4'; d.style.animationDelay = (n * 60) + 'ms'; UI.actors.appendChild(d); setTimeout(() => d.remove(), 900 + n * 60); }
@@ -2076,21 +2108,30 @@ function tuneOf(id) {
   const r = { ...t, mel, bass, loop: mel.len, d: +(mel.len * reps).toFixed(2), sub: '八音盒' };
   tuneCache.set(id, r); return r;
 }
-// the whole list, in the order both phones play it: the app's songs, yours, then the music box (a festival's tune only in its days)
-function songList() {
+// every song, in the order both phones play it: the app's songs, yours, then the music box (a festival's tune only in its
+// days) — with 我们的歌单 on top, one checklist both phones share (the home save's `pl`): a song left unticked is hidden and
+// never played; a name of your own replaces its title everywhere (`n0` keeps the original).
+const SONG_ID = /^[ftu]_[A-Za-z0-9_-]{1,48}$/, PL_NAME = 40;
+function songsAll() {
   const up = (G.songs || []).map(s => ({ id: 'u_' + s.id, n: s.title, sub: `${nameOf(KEY[s.char] || 'cs')} 加的`, up: s, d: +s.duration || 0 })).filter(s => s.d > 0);
   const tunes = TUNES.filter(t => !t.fest || (G.fests && G.fests.has(t.fest))).map(t => tuneOf(t.id));
-  return [...SONG_FILES, ...up, ...tunes];
+  const pl = (G.view && G.view.pl) || { off: [], n: {} }, off = new Set(pl.off || []), names = pl.n || {};
+  return [...SONG_FILES, ...up, ...tunes].map(s => ({ ...s, n0: s.n, n: names[s.id] || s.n, off: off.has(s.id) }));
 }
-const songById = (id) => songList().find(s => s.id === id) || null;
+const songList = () => songsAll().filter(s => !s.off);
+const songById = (id) => songsAll().find(s => s.id === id) || null;   // a song unticked while it plays still finishes
 // what plays after a song: the next one, the same one, or one the shuffle picks — from the song and when it started, so
 // both phones pick the same one without asking each other
 function songAfter(id, mode, at) {
-  const L = songList(), i = L.findIndex(s => s.id === id);
+  const A = songsAll(), L = A.filter(s => !s.off), i = L.findIndex(s => s.id === id);
   if (!L.length) return null;
   if (mode === 'one' && i >= 0) return L[i];
-  if (mode === 'shuf' && L.length > 1) { const r = skyRng('mu:' + at)(); let j = Math.floor(r * (L.length - 1)); if (j >= i && i >= 0) j++; return L[j]; }
-  return L[(i + 1) % L.length];
+  if (mode === 'shuf' && L.length > 1) { const r = skyRng('mu:' + at)(); let j = Math.floor(r * (L.length - (i >= 0 ? 1 : 0))); if (j >= i && i >= 0) j++; return L[j]; }
+  if (i >= 0) return L[(i + 1) % L.length];
+  // taken off the list while it played: the next ticked one after where it stood
+  const k = A.findIndex(s => s.id === id);
+  for (let j = 1; j <= A.length; j++) { const q = A[(k + j + A.length) % A.length]; if (!q.off) return q; }
+  return L[0];
 }
 // where the song is now: walking forward from the one that started, one song after another, as both phones do
 function muNow(now = Date.now()) {
@@ -2246,7 +2287,7 @@ function muToggle() {
 }
 function muSkip(dir) {
   const n = muNow(), L = songList(); if (!L.length) return;
-  const i = n ? L.findIndex(s => s.id === n.s.id) : -1, s = dir < 0 ? L[(i - 1 + L.length) % L.length] : (n ? songAfter(n.s.id, G.mu.mode === 'one' ? 'list' : G.mu.mode, Date.now()) : L[0]);
+  const i = n ? L.findIndex(s => s.id === n.s.id) : -1, s = dir < 0 ? L[i < 0 ? L.length - 1 : (i - 1 + L.length) % L.length] : (n ? songAfter(n.s.id, G.mu.mode === 'one' ? 'list' : G.mu.mode, Date.now()) : L[0]);
   muPlay(s.id);
 }
 function muMode() { const order = ['list', 'shuf', 'one'], m = order[(order.indexOf(G.mu.mode || 'list') + 1) % 3], n = muNow(); muSet({ ...G.mu, mode: m, ...(n ? { id: n.s.id, at: n.at } : {}) }); say(m === 'shuf' ? '🔀 随机播放' : m === 'one' ? '🔂 单曲循环' : '🔁 按顺序放'); }
@@ -2336,13 +2377,46 @@ function avScreenOpen(tab) {
 }
 function avScreenClose() {
   if (!G.avOpen) return;
+  plRenSave(true); G.avEdit = false; if (UI.avSay) UI.avSay.hidden = true;
   G.avOpen = false; if (UI.avMon) UI.avMon.hidden = true; UI.root.classList.remove('hm-av-open');
   ytDrop();   // a video is never left playing where nobody can see it (and YouTube asks for that too)
+  avPaint();
+}
+// 🎵 我们的歌单's checklist and names
+function plTick(k) {
+  const s = songById(k); if (!s) return;
+  if (!s.off && songList().length <= 1) { say('歌单里至少要留一首'); return; }
+  // what plays now stays where it is: the walk from the song that started is redone on the new list, so start it from here
+  const n = muNow(); if (n && G.mu.on && n.s.id !== G.mu.id) muSet({ ...G.mu, id: n.s.id, at: n.at });
+  act({ t: 'songoff', k, off: !s.off });
+  avScreenRender();
+}
+function plGroup(g) {
+  const A = songsAll(), grp = A.filter(s => (g === 'box') === !!s.mel), turnOff = grp.every(s => !s.off);
+  if (turnOff && A.filter(s => !s.off && !grp.includes(s)).length === 0) { say('歌单里至少要留一首：先给另一组打个勾'); return; }
+  const ks = grp.filter(s => s.off !== turnOff).map(s => s.id); if (!ks.length) return;
+  const n = muNow(); if (n && G.mu.on && n.s.id !== G.mu.id) muSet({ ...G.mu, id: n.s.id, at: n.at });
+  act({ t: 'songoff', ks, off: turnOff });
+  avScreenRender();
+}
+// save a rename in progress (quiet: only if it changed — leaving the field by another button keeps what was typed)
+function plRenSave(quiet) {
+  const k = G.avRen; if (!k) return;
+  const i = UI.avPane && UI.avPane.querySelector('[data-r2="rename"]'), s = songById(k);
+  const v = String(i ? i.value : G.avRenV || '').trim().slice(0, PL_NAME);
+  G.avRen = null; G.avRenV = null;
+  if (s && v && v !== s.n) { act({ t: 'songname', k, n: v === s.n0 ? '' : v }); if (!quiet) say(`✏️ 改好了 · 现在叫「${v}」`); }
+  if (!quiet) avScreenRender();
+}
+// a partner's change to the list: redraw the music screen, but never under a name being typed
+function plRender() {
+  if (G.avOpen && G.avTab === 'music' && !G.avRen) avScreenRender();
   avPaint();
 }
 function avScreenRender(force) {
   if (!UI.avMon || !G.avOpen) return;
   const tab = G.avTab;
+  { const i = UI.avPane && UI.avPane.querySelector('[data-r2="rename"]'); if (i && G.avRen) G.avRenV = i.value; }
   if (force || UI.avMon.dataset.tab !== tab) {
     UI.avMon.dataset.tab = tab;
     UI.avTabs.innerHTML = AV_TABS.map(([k, n]) => `<button type="button" role="tab" class="hm-av-tab${k === tab ? ' on' : ''}" aria-selected="${k === tab}" data-avtab="${k}">${n}</button>`).join('');
@@ -2358,7 +2432,7 @@ function avScreenTick() {
     const n = muNow(), bar = UI.avPane.querySelector('.hm-av-bar i'), t = UI.avPane.querySelector('.hm-av-pos');
     if (n && bar) { bar.style.width = (100 * Math.min(1, n.pos / (n.s.d || 1))).toFixed(1) + '%'; if (t) t.textContent = fmtT(n.pos); }
     const cur = UI.avPane.dataset.song || '', id = n ? n.s.id + (G.mu.on ? '1' : '0') : '';
-    if (cur !== id) { UI.avPane.dataset.song = id; UI.avPane.innerHTML = musicHtml(); }
+    if (cur !== id && !G.avRen) { UI.avPane.dataset.song = id; UI.avPane.innerHTML = musicHtml(); }
   }
   if (G.avTab === 'photo') { const i = phIndex(); if (UI.avPane.dataset.ph !== String(i)) { UI.avPane.innerHTML = photoHtml(); } }
   if (G.avTab === 'watch') tvSync();
@@ -2366,23 +2440,31 @@ function avScreenTick() {
 
 /* 🎵 */
 function musicHtml() {
-  const n = muNow(), cur = n ? n.s : null, on = !!(G.mu && G.mu.on), src = muSource(), mode = G.mu.mode || 'list';
+  const n = muNow(), cur = n ? n.s : null, on = !!(G.mu && G.mu.on), src = muSource(), mode = G.mu.mode || 'list', ed = !!G.avEdit;
   const row = (s, i) => {
     const mine = s.up && s.up.char === CHAR[meK()], playing = cur && cur.id === s.id;
-    return `<div class="hm-av-row${playing ? ' on' : ''}"><button type="button" data-song="${esc(s.id)}" aria-pressed="${!!playing}"><span class="hm-av-i">${playing && on ? '🔊' : i}</span><b>${esc(s.n)}</b><small>${esc(s.sub || '')}</small><small class="hm-av-d">${fmtT(s.d)}</small></button>${mine ? `<button type="button" class="hm-av-del" data-del="${esc(s.up.id)}" aria-label="删掉${esc(s.n)}">🗑</button>` : ''}</div>`;
+    if (ed && G.avRen === s.id) return `<form class="hm-av-ren" onsubmit="return false"><input type="text" data-r2="rename" maxlength="${PL_NAME}" value="${esc(G.avRenV != null ? G.avRenV : s.n)}" aria-label="给「${esc(s.n0)}」改个名字" enterkeyhint="done"><button type="button" data-a="av-rensave" class="hm-av-go">好</button><button type="button" data-a="av-renno">取消</button>${s.n !== s.n0 ? `<button type="button" data-a="av-renreset" class="hm-av-ren0">用原名「${esc(s.n0)}」</button>` : ''}</form>`;
+    if (ed) return `<div class="hm-av-row hm-av-er${s.off ? ' off' : ''}"><button type="button" data-chk="${esc(s.id)}" role="checkbox" aria-checked="${!s.off}"><span class="hm-av-ck" aria-hidden="true">${s.off ? '' : '✓'}</span><span class="hm-av-nm"><b>${esc(s.n)}</b>${s.n !== s.n0 || s.sub ? `<small>${esc(s.n !== s.n0 ? '原名 ' + s.n0 : s.sub)}</small>` : ''}</span><small class="hm-av-d">${fmtT(s.d)}</small></button><button type="button" class="hm-av-del" data-ren="${esc(s.id)}" aria-label="给「${esc(s.n)}」改名字">✏️</button>${mine ? `<button type="button" class="hm-av-del" data-del="${esc(s.up.id)}" aria-label="删掉${esc(s.n)}">🗑</button>` : ''}</div>`;
+    return `<div class="hm-av-row${playing ? ' on' : ''}"><button type="button" data-song="${esc(s.id)}" aria-pressed="${!!playing}"><span class="hm-av-i">${playing && on ? '🔊' : i}</span><b>${esc(s.n)}</b><small>${esc(s.sub || '')}</small><small class="hm-av-d">${fmtT(s.d)}</small></button></div>`;
   };
-  const L = songList(), ours = L.filter(s => !s.mel), box = L.filter(s => s.mel);
+  const A = songsAll(), L = ed ? A : A.filter(s => !s.off), ours = L.filter(s => !s.mel), box = L.filter(s => s.mel), hidden = A.length - A.filter(s => !s.off).length;
   const canAdd = !!(API.songs && API.songs.ok && API.songs.ok());
+  const all = (g, k) => g.length ? `<button type="button" class="hm-av-all" data-all="${k}">${g.every(s => !s.off) ? '全部取消' : '全部打勾'}</button>` : '';
+  if (ed) return `<div class="hm-av-h hm-av-edh"><span>编辑歌单 · ${A.length - hidden} / ${A.length} 首打了勾</span><button type="button" class="hm-av-add" data-a="av-edit">完成</button></div>
+    <p class="hm-av-note2">点一首打勾或取消：打了勾的才会放。✏️ 改名字。你们两个人看到的是同一张歌单。</p>
+    ${G.avUp ? upHtml() : ''}
+    <div class="hm-av-h"><span>我们的歌</span><span class="hm-av-hb">${all(ours, 'ours')}${canAdd ? '<button type="button" class="hm-av-add" data-a="av-add">＋ 加一首</button>' : ''}</span></div><div class="hm-av-list">${ours.map((s, i) => row(s, i + 1)).join('')}</div>
+    <div class="hm-av-h"><span>八音盒 · 手机自己弹的老曲子</span>${all(box, 'box')}</div>
+    <div class="hm-av-list">${box.map((s, i) => row(s, ours.length + i + 1)).join('')}</div>`;
   return `<div class="hm-av-now2"><div class="hm-av-cover" aria-hidden="true">${VINYL}</div><div class="hm-av-tt"><b>${cur ? esc(cur.n) : '还没放歌'}</b><small>${cur ? esc(cur.sub || '') : '点下面的歌开始放'}</small>
     <div class="hm-av-bar"><i></i></div><div class="hm-av-times"><span class="hm-av-pos">${fmtT(n ? n.pos : 0)}</span><span>${fmtT(cur ? cur.d : 0)}</span></div></div></div>
     <div class="hm-av-ctl"><button type="button" data-a="av-prev" aria-label="上一首">⏮</button><button type="button" class="big" data-a="av-pp" aria-label="${on ? '暂停' : '放'}">${on ? '⏸' : '▶'}</button><button type="button" data-a="av-next" aria-label="下一首">⏭</button><button type="button" data-a="av-mode" aria-label="播放方式">${mode === 'shuf' ? '🔀' : mode === 'one' ? '🔂' : '🔁'}</button><button type="button" data-a="av-mute" aria-label="这部手机静音">${store.get('hm_mute', 0) ? '🔇' : '🔊'}</button></div>
     <div class="hm-av-chips"><span class="hm-av-chip">${src ? (src.k === 'speaker' ? '🔊 从小音箱放出来' : '💻 电脑自己的小喇叭 · 摆一个小音箱更好听') : '先在 🎨 布置 里把小音箱或电脑摆出来'}</span>${G.partner.on ? `<span class="hm-av-chip p">💞 ${esc(nameOf(peerK()))} 也在家 · 听到的是同一秒</span>` : ''}</div>
-    <div class="hm-av-h"><span>我们的歌</span>${canAdd ? '<button type="button" class="hm-av-add" data-a="av-add">＋ 加一首</button>' : ''}</div>
+    <div class="hm-av-h"><span>我们的歌单 · ${L.length} 首</span><span class="hm-av-hb"><button type="button" class="hm-av-add hm-av-ed" data-a="av-edit">✏️ 编辑歌单</button>${canAdd ? '<button type="button" class="hm-av-add" data-a="av-add">＋ 加一首</button>' : ''}</span></div>
     ${G.avUp ? upHtml() : ''}
-    <div class="hm-av-list">${ours.map((s, i) => row(s, i + 1)).join('')}</div>
-    <div class="hm-av-h"><span>八音盒 · 手机自己弹的老曲子</span></div>
-    <div class="hm-av-list">${box.map((s, i) => row(s, ours.length + i + 1)).join('')}</div>
-    <p class="hm-av-note2">想加一首老曲子？告诉 Claude 曲名就好。</p>`;
+    ${ours.length ? `<div class="hm-av-list">${ours.map((s, i) => row(s, i + 1)).join('')}</div>` : ''}
+    ${box.length ? `<div class="hm-av-h"><span>八音盒 · 手机自己弹的老曲子</span></div><div class="hm-av-list">${box.map((s, i) => row(s, ours.length + i + 1)).join('')}</div>` : ''}
+    <p class="hm-av-note2">${hidden ? `还有 ${hidden} 首没打勾，在 ✏️ 编辑歌单 里。` : ''}想加一首老曲子？告诉 Claude 曲名就好。</p>`;
 }
 const VINYL = '<svg viewBox="0 0 64 64"><rect width="64" height="64" rx="12" fill="#FF9EC0"/><circle cx="32" cy="32" r="23" fill="#2E2A3C"/><circle cx="32" cy="32" r="16" fill="none" stroke="#4A4560" stroke-width="1"/><circle cx="32" cy="32" r="8.5" fill="#FFE27A"/><path d="M32 36.2c-2.4-1.8-4.2-3.3-3.2-5 .8-1.3 2.6-1.1 3.2.3.6-1.4 2.4-1.6 3.2-.3 1 1.7-.8 3.2-3.2 5z" fill="#FF6F9F"/></svg>';
 
@@ -2593,6 +2675,9 @@ function avClick(b) {
   const d = b.dataset;
   if (d.avtab) { G.avTab = d.avtab; if (d.avtab !== 'watch') ytDrop(); if (d.avtab === 'photo') phLoad().then(() => avScreenRender()); if (d.avtab === 'film') filmsLoad(); avScreenRender(true); const t = UI.avMon.querySelector('.hm-av-tab.on'); if (t) t.focus({ preventScroll: true }); return true; }
   if (d.song) { muPlay(d.song); return true; }
+  if (d.chk) { plTick(d.chk); return true; }
+  if (d.all) { plGroup(d.all); return true; }
+  if (d.ren) { plRenSave(true); G.avRen = d.ren; G.avRenV = null; avScreenRender(); const i = UI.avPane.querySelector('[data-r2="rename"]'); if (i) { i.focus(); i.select(); } return true; }
   if (d.del) { upDel(d.del); return true; }
   if (d.film) { const [k, id] = d.film.split('|'); filmPlay(k, id); return true; }
   if (d.tv) { tvGo(d.tv); return true; }
@@ -2602,6 +2687,10 @@ function avClick(b) {
   switch (d.a) {
     case 'av-open': auUnlock(); avScreenOpen(G.tv && G.tv.on && !(G.mu && G.mu.on) ? 'watch' : 'music'); return true;
     case 'av-close': avScreenClose(); return true;
+    case 'av-edit': plRenSave(true); G.avEdit = !G.avEdit; G.avRen = null; avScreenRender(); return true;
+    case 'av-rensave': plRenSave(); return true;
+    case 'av-renno': G.avRen = null; G.avRenV = null; avScreenRender(); return true;
+    case 'av-renreset': { const k = G.avRen; G.avRen = null; G.avRenV = null; if (k) act({ t: 'songname', k, n: '' }); avScreenRender(); return true; }
     case 'av-pp': muToggle(); return true;
     case 'av-prev': muSkip(-1); return true;
     case 'av-next': muSkip(1); return true;
@@ -2736,6 +2825,19 @@ function onLive(m) {
     case 'pk': if (Number.isInteger(m.n)) keyHit(m.n, 'peer'); break;
     case 'songs': songsLoad(); break;
     case 'op': if (m.op && typeof m.op === 'object' && (m.op.t === 'place' || m.op.t === 'stow')) { dzHeardOp(m.op); break; }
+      if (m.op && typeof m.op === 'object' && (m.op.t === 'songoff' || m.op.t === 'songname') && m.op.who === CHAR[peerK()]) {
+        const op = { t: m.op.t, k: String(m.op.k || ''), off: !!m.op.off, n: String(m.op.n || '').slice(0, PL_NAME), who: m.op.who, id: String(m.op.id || '').slice(0, 24), date: G.today };
+        if (Array.isArray(m.op.ks)) op.ks = m.op.ks.slice(0, 60).map(String);
+        const before = songById(op.k);
+        if (apply(G.view, op)) {
+          G.remote.push({ op, at: Date.now() }); recompute(); plRender();
+          const who = nameOf(peerK()), after = songById(op.k);
+          if (op.t === 'songname') say(`✏️ ${who} 把「${before ? before.n : '一首歌'}」改名叫「${after ? after.n : op.n}」`);
+          else if (op.ks) say(op.off ? `🎵 ${who} 把 ${op.ks.length} 首拿出了歌单` : `🎵 ${who} 把 ${op.ks.length} 首放回了歌单`);
+          else say(op.off ? `🎵 ${who} 把「${before ? before.n : '一首歌'}」拿出了歌单` : `🎵 ${who} 把「${before ? before.n : '一首歌'}」放回了歌单`);
+        }
+        break;
+      }
       if (m.op && typeof m.op === 'object' && (m.op.t === 'tvadd' || m.op.t === 'tvdel') && m.op.who === CHAR[peerK()]) { const op = { t: m.op.t, v: String(m.op.v || ''), n: String(m.op.n || '').slice(0, 60), at: +m.op.at || 0, who: m.op.who, id: String(m.op.id || '').slice(0, 24), date: G.today }; if (apply(G.view, op)) { G.remote.push({ op, at: Date.now() }); recompute(); if (G.avOpen && G.avTab === 'watch') avScreenRender(); } break; }
       if (m.op && typeof m.op === 'object' && ['plant', 'water', 'pick'].includes(m.op.t) && m.op.who === CHAR[peerK()] && Number.isInteger(m.op.pot) && m.op.pot >= 0 && m.op.pot < 6) {
         const op = { t: m.op.t, pot: m.op.pot, id: String(m.op.id || '').slice(0, 24), seed: m.op.seed, who: m.op.who, date: /^\d{4}-\d{2}-\d{2}$/.test(m.op.date || '') ? m.op.date : G.today };
@@ -3209,6 +3311,30 @@ html[data-theme="dark"] .hm-root{--hm-ink:#F0EAF8;--hm-sub:#CFC5E6;--hm-line:rgb
 .hm-av-h{display:flex;justify-content:space-between;align-items:center;font-size:12px;font-weight:700;color:#BDB2DA;letter-spacing:.04em;margin-top:2px}
 .hm-av-add{border:0;font-weight:700;font-size:12.5px;font-family:inherit;color:#2A1020;background:#FF8FB3;border-radius:999px;padding:5px 11px;min-height:30px}
 .hm-av-list{display:grid;gap:2px}
+.hm-av-hb{display:flex;gap:6px;flex-wrap:wrap;justify-content:flex-end}
+.hm-av-ed{background:rgba(255,255,255,.12);color:#F3EEFF}
+.hm-av-edh{font-size:13px;color:#FFD2E1}
+.hm-av-ck{width:22px;height:22px;border-radius:7px;border:2px solid #FF8FB3;background:#FF8FB3;color:#2A1020;display:grid;place-items:center;font-size:13px;font-weight:900;line-height:1;animation:hm-av-ck .22s ease-out}
+@keyframes hm-av-ck{0%{transform:scale(.6)}70%{transform:scale(1.15)}100%{transform:scale(1)}}
+.hm-av-row.off .hm-av-ck{animation:none}
+.hm-av-er>button:first-child{grid-template-columns:22px minmax(0,1fr) auto}
+.hm-av-nm{display:grid;min-width:0;line-height:1.3}
+.hm-av-nm b,.hm-av-nm small{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.hm-av-nm small{font-size:11.5px}
+.hm-av-ren input:focus{outline:2px solid #FFD2E1;outline-offset:1px}
+.hm-av-all{border:0;background:none;color:#FFB3CB;font:inherit;font-size:12.5px;font-weight:700;padding:4px 6px;min-height:30px;border-radius:8px}
+.hm-av-scrn{position:relative}
+.hm-av-say{position:absolute;left:50%;bottom:12px;transform:translateX(-50%);z-index:3;width:max-content;max-width:calc(100% - 24px);background:#FFE3EC;color:#3A1430;font-weight:800;font-size:13px;line-height:1.4;padding:7px 14px;border-radius:99px;box-shadow:0 8px 22px -8px rgba(0,0,0,.65);pointer-events:none;text-align:center;animation:hm-av-say .2s ease-out}
+@keyframes hm-av-say{from{opacity:0;transform:translate(-50%,6px)}to{opacity:1;transform:translate(-50%,0)}}
+@media (prefers-reduced-motion:reduce){.hm-av-say{animation:none}}
+@media (prefers-reduced-motion:reduce){.hm-av-ck{animation:none}}
+.hm-av-row.off .hm-av-ck{background:none;border-color:#7E75A3}
+.hm-av-row.off b,.hm-av-row.off small{opacity:.55}
+.hm-av-ren{display:flex;flex-wrap:wrap;gap:6px;align-items:center;padding:6px;border-radius:9px;background:rgba(255,143,179,.12)}
+.hm-av-ren input{flex:1 1 160px;min-width:0;font:inherit;font-size:16px;color:#fff;background:rgba(0,0,0,.25);border:1.5px solid #FF8FB3;border-radius:8px;padding:7px 9px}
+.hm-av-ren button{border:0;font:inherit;font-size:13px;font-weight:700;border-radius:999px;padding:6px 12px;min-height:34px;background:rgba(255,255,255,.12);color:#F3EEFF}
+.hm-av-ren .hm-av-go{background:#FF8FB3;color:#2A1020}
+.hm-av-ren .hm-av-ren0{flex-basis:100%;background:none;color:#BDB2DA;text-align:left;padding:2px 4px;min-height:28px}
 .hm-av-row{display:flex;align-items:center;border-radius:9px}
 .hm-av-row>button:first-child{flex:1;min-width:0;display:grid;grid-template-columns:22px minmax(0,1fr) auto auto;gap:8px;align-items:center;border:0;background:none;color:inherit;font-size:14px;font-family:inherit;text-align:left;padding:8px 6px;min-height:40px}
 .hm-av-row.on{background:rgba(255,143,179,.14)}.hm-av-row.on b{color:#FF8FB3}
@@ -3697,7 +3823,7 @@ function build() {
     <div class="hm-acts" data-r="acts" role="menu" aria-label="和 TA 一起" hidden>${Object.entries(ACTS).map(([k, v]) => `<button type="button" role="menuitem" class="hm-actb" data-act="${k}"><i>${v.e}</i><span>${v.n}</span></button>`).join('')}</div>
     <div class="hm-av-now" data-r="avNow" hidden><button type="button" class="hm-av-t" data-a="av-open"></button><button type="button" data-a="av-pp" aria-label="暂停 / 放">⏯</button><button type="button" data-a="av-mute" aria-label="这部手机静音">🔊</button></div>
     <div class="hm-piano" data-r="keys" role="group" aria-label="小钢琴" hidden><div class="hm-piano-top"><b>🎹 小钢琴</b><button type="button" data-a="keys-lo" aria-label="低一个八度">−</button><button type="button" data-a="keys-hi" aria-label="高一个八度">＋</button><button type="button" data-a="keys-x" aria-label="不弹了">✕</button></div><div class="hm-piano-row"></div></div>
-    <div class="hm-av-mon" data-r="avMon" role="dialog" aria-label="小电脑" hidden><div class="hm-av-frame"><div class="hm-av-bez"><div class="hm-av-scrn"><div class="hm-av-top"><div class="hm-av-tabs" data-r="avTabs" role="tablist"></div><button type="button" class="hm-av-x" data-a="av-close" aria-label="关上电脑">✕</button></div><div class="hm-av-pane" data-r="avPane"></div></div></div><div class="hm-av-stand"></div><div class="hm-av-base"></div></div></div>
+    <div class="hm-av-mon" data-r="avMon" role="dialog" aria-label="小电脑" hidden><div class="hm-av-frame"><div class="hm-av-bez"><div class="hm-av-scrn"><div class="hm-av-top"><div class="hm-av-tabs" data-r="avTabs" role="tablist"></div><button type="button" class="hm-av-x" data-a="av-close" aria-label="关上电脑">✕</button></div><div class="hm-av-pane" data-r="avPane"></div><div class="hm-av-say" data-r="avSay" role="status" aria-live="polite" hidden></div></div></div><div class="hm-av-stand"></div><div class="hm-av-base"></div></div></div>
     <i class="hm-safeb" data-r="safeb" aria-hidden="true"></i>`;
   document.body.appendChild(root);
   UI.root = root;
@@ -3803,6 +3929,12 @@ const keyName = (e) => (e.key && e.key.length === 1 ? e.key.toLowerCase() : e.ke
 const KEY_V = { ArrowLeft: [-1, 0], a: [-1, 0], ArrowRight: [1, 0], d: [1, 0], ArrowUp: [0, -1], w: [0, -1], ArrowDown: [0, 1], s: [0, 1] };
 function keysV() { let x = 0, y = 0; for (const k of G.keys || []) { const v = KEY_V[k]; if (v) { x += v[0]; y += v[1]; } } return { x: clamp(x, -1, 1), y: clamp(y, -1, 1) }; }
 function onKey(e) {
+  const box = e.target && e.target.dataset ? e.target.dataset.r2 : '';
+  if (G.avOpen && box && (e.key === 'Enter' || e.key === 'Escape') && !e.isComposing) {
+    e.preventDefault();
+    if (box === 'rename') { if (e.key === 'Enter') plRenSave(); else { G.avRen = null; G.avRenV = null; avScreenRender(); } return; }
+    if (e.key === 'Enter') { if (box === 'uptitle') upGo(); else if (box === 'tvurl') tvGo(e.target.value); return; }
+  }
   if (e.key === 'Escape') { if (G.avOpen) avScreenClose(); else if (G.keysOn) keysClose(); else if (UI.acts && !UI.acts.hidden) closeActs(); else if (G.sheet) closeSheet(); else if (G.arr) arrClose(); else close(); return; }
   if (G.avOpen) return;   // the screen has its own buttons and its own text box
   if (keysKey(e)) return;
@@ -4032,7 +4164,7 @@ window.HomeGame = {
   open, close: () => close(),
   // for the tests: the rules on their own, and the state of the open house
   test: {
-    api: () => API,
+    api: () => API, pl: () => clone((G.view && G.view.pl) || null), plSaved: () => clone((G.srv.data && G.srv.data.pl) || null),
     SEEDS, HOUSE, LVS, FESTS, grow, apply, fold, blank, norm, festWin, seedState: (k) => seedState(k, G.today),
     state: () => !G.open ? null : ({
       me: G.me, lv: G.lv, today: G.today, fest: G.fest, season: G.season, night: G.night, camX: G.camX, W: G.W, H: G.H,
