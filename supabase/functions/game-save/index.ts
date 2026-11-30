@@ -69,7 +69,7 @@ const home: Check = (next, prev) => {
 // which levels have already paid their first-clear point, and 接零食 / 翻牌 records. The phones merge
 // (more levels, every star, the fastest time, every paid level, the better record), so nothing here
 // needs more than a shape check.
-const play: Check = (next) => {
+const play: Check = (next, prev) => {   // (prev: the coins below are checked against the save before — leaving it out was a 500 on every save with coins)
   if (next.coop !== undefined) {
     if (!isObj(next.coop)) return "coop";
     if (next.coop.best !== undefined && (!isObj(next.coop.best) || Object.keys(next.coop.best).length > 300)) return "coop best";

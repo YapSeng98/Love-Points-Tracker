@@ -2873,6 +2873,10 @@ A game used to pay only love points (≤ +3 a day, about 1.5 小窝币).
 - **game-save keeps it honest**: a counter only grows, by at most two days' worth in one write, no day over the cap (+2)
   across devices, a device's counter never disappears — and a save from an older app (no `gc`) gets the previous coins
   carried over instead of wiping them. Deploy the function before pushing an app that relies on the rule.
+- **A deploy does not type-check.** The first deploy (2026-11-30 23:08) used `prev` in `play`, whose signature only took
+  `next`: it bundled fine and answered **500 on every save with coins** for four minutes, until `supabase/test-games.mjs`
+  caught it and the fix went out. Run that suite straight after every game-save deploy — a phone's failed save keeps its
+  local copy and tries again, so nothing was lost, but nothing synced either.
 
 `tools/coins-test.js` (the list's line, a run's card, the wallet and EXP, the cap, a new day, the per-device merge);
 `tools/coop-test.js` §3 and `tools/kartbomb-app-test.js` A2 (a clear and a win pay, replays again); `tools/sync-live-test.js`
