@@ -2741,6 +2741,32 @@ went live, Singapore time — bump both together; `tools/version-test.js` checks
 after an update says 「已更新到 v-100 · 11月29日 10:30」 once (`noteUpdate`, from the session-up hook); a phone opening the
 app for the first time only remembers the version. Per phone, like the shop's NEW badges.
 
+## 7.42 📱 The app's own icon
+
+Reported 2026-11-30 with a screenshot of the Mac's Dock: the app was a blank square. index.html declared **no icon at
+all** — no favicon, no touch icon, no manifest — for its whole life, so every device made up its own (a screenshot on an
+iPhone, a blank tile in the Dock).
+
+- **Declared all three ways** (v-108): `manifest.webmanifest` (192 + 512 icons, `display: standalone`, start and scope
+  `./`), an `apple-touch-icon` 180×180 and a 32×32 favicon, and `apple-mobile-web-app-title` 「恋爱积分簿」 — the Dock
+  named it after the `<title>`, 🐾 included. Which one a device reads is not documented: Safari's Dock has been reported
+  reading the manifest and ignoring the touch icon, iOS the other way round. Keep all three.
+- **`display: standalone` is load-bearing.** A manifest without it means `browser`, and a new iPhone home-screen icon
+  would open in a Safari tab instead of as the app.
+- **`.gitignore` has `*.png`** (the test screenshots). The first fix would have pushed index.html pointing at icons the
+  site never got; `!/icon-*.png` and `!/favicon-*.png` let them through. A new image the app ships needs its own exception.
+- **Drawn from code**, `tools/make-icon.js` (the opening screen's glossy tile and two drawn paws, not the emoji): full
+  bleed and opaque, because iOS and macOS round the corners themselves and iOS paints transparency black. `PREVIEW=` draws
+  it at Dock sizes to look at.
+- **An icon is copied when the app is ADDED.** A changed icon reaches nobody who already has the app until they add it
+  again — and removing a home-screen web app deletes its storage (it is its own app, §7.31): signed out, per-phone
+  settings gone. A Mac web app can take a new icon in place, signed in: open it, the app's name in the menu bar › 设置
+  › 通用 › 图标 ("click to choose a different image for the Dock icon" — `icon-512.png` will do).
+
+`tools/icon-test.js` checks the tags, that every file is served at the size it claims, opaque, and not gitignored, and
+that Chrome reads the manifest with no errors and calls it installable (in a real profile: Chrome calls nothing
+installable in incognito, which is what Playwright's default context is). Point `APP_URL` at the live site after a push.
+
 ## 7.27 🔁 The stale-HTML guard must COMPARE, not just check presence
 
 `app.js` is always fetched fresh; `index.html` (which carries every bit of CSS
@@ -3042,7 +3068,7 @@ What made the difference, and what must not come back:
   coop-endless-live-test.js, coop-editor-test.js, coop-editor-live-test.js, coop-story-test.js,
   coop-story-live-test.js, kartbomb-test.js, kartbomb-app-test.js, kartbomb-net-test.js,
   kartbomb-live-test.js, home-test.js,
-  home-live-test.js, sync-live-test.js, nav-test.js, version-test.js — serve the repo
+  home-live-test.js, sync-live-test.js, nav-test.js, version-test.js, icon-test.js — serve the repo
   on :8765 first, or any port with APP_URL=http://localhost:PORT/index.html;
   loader-test.js and speed-test.js serve it themselves)
 □ node supabase/cleanup-test-accounts.mjs --yes   (the suites leave couples behind)
@@ -3164,6 +3190,7 @@ whoever was already signed in keeps using a half-updated build).
 | `node tools/kart-cost.js` | Not pass/fail: what a 卡丁车 race frame costs the CPU, the committed version (or `KB_REF=`) against the working copy on the same re-seeded race — the drawing thread's own CPU time, so a busy laptop doesn't move it the way it moves frame rates. `RES=`, `RES2=` (a third column), `CASES=` (§7.39) |
 | `node tools/kart-calls.js` | Not pass/fail: every drawing call a 卡丁车 frame makes, by method and by the line that made it (`CASE=night:2p:844x390`, `KB_REF=`) — the list to cut from, though a call the clip throws away costs almost nothing (§7.39) |
 | `node tools/version-test.js` | 设置's version line (APP_VERSION, APP_BUILT, both themes, readable) and the 「已更新到」 note: once after an update, never on a first open, never twice |
+| `node tools/icon-test.js` | The app's icon (§7.42): manifest, touch icon and favicon declared, every file served at the size it claims, opaque to the corners, not gitignored; Chrome reads the manifest with no errors and calls it installable; standalone, a 512 icon. `APP_URL=` the live site after a push |
 | `node tools/kartbomb-app-test.js` | The two games inside the app (§7.37): opening from 小游戏 full screen, never asking who you are, 倾斜 allowed, +1 for a first win / clear, nothing twice, 拿满 after three, YY's phone paying YY, the records in Prog and their merge, 今天's chip, ✕ and Esc, the app's day and night and the bands round the frame, the app's song pausing and coming back, 390 / 844×390 / 1280 / 经典, WebKit |
 | `node tools/kartbomb-net-test.js` | 🤝 卡丁车 / 烟花炸弹 on two pages of `tools/kb-harness.html` (`ONLY=kart,bomb,junk,net`, `BROWSER=webkit`): finding each other, being asked and saying no or 出发, the same track / boxes / pets on both, each drawn where they really are (timestamped, `drawGap`), a 布丁 and a 小雨云 crossing, the same finish and end card with each paid on their own phone, 再来一次 from the partner, pause, leaving; the maze: walking, monsters, a firework set down on the partner's phone going off on both, a monster's touch, a 📷, falling and being picked up, the little house, 下一关, 对战's next round; junk, our own login elsewhere, an old version; a lost 出发, a 4G line, a dropped line, ≤ 10 messages a second |
 | `node tools/kartbomb-live-test.js` | The same through app.js on two logged-in phones, live backend: the channel only while the page is open, finding each other by name, a race with the winner alone paid into 本月记录, a maze with both paid, leaving |
