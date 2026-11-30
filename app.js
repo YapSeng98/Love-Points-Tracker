@@ -40,8 +40,8 @@ const App = (() => {
     sub: '很快就好，等一下再来看看吧',
   };
 
-  const APP_VERSION = 'v2026.11.30-105';  // bump on each deploy — shown in ⚙️设置 + console
-  const APP_BUILT = '2026-11-30 11:46';   // when this version went live, Singapore time — bump WITH APP_VERSION (设置 shows it)
+  const APP_VERSION = 'v2026.11.30-106';  // bump on each deploy — shown in ⚙️设置 + console
+  const APP_BUILT = '2026-11-30 16:59';   // when this version went live, Singapore time — bump WITH APP_VERSION (设置 shows it)
   // which version this is, as people say it: 'v-100', and when it went live: '11月29日 10:30'
   const appVer = () => { const n = (APP_VERSION.match(/-(\d+)$/) || [])[1], m = /^\d{4}-(\d\d)-(\d\d) (\d\d:\d\d)/.exec(APP_BUILT); return { n: n ? 'v-' + n : APP_VERSION, when: m ? `${+m[1]}月${+m[2]}日 ${m[3]}` : '' }; };
 
@@ -506,7 +506,7 @@ const App = (() => {
   // be served from an old cache (mixed new-JS/old-HTML broke the UI). If the
   // freshness marker is missing, force ONE reload with a cache-busting query.
   // Must match <meta name="app-html-v"> in index.html. Bump BOTH together.
-  const HTML_V = '2026.11.30a';
+  const HTML_V = '2026.11.30b';
 
   (function ensureFreshHtml() {
     try {
@@ -2864,24 +2864,35 @@ html[data-theme="dark"] .pz-size[aria-pressed="true"]{background:linear-gradient
   };
   // 我们的家 💻 🎬: the films you have opened before (the latest 周年 film, the 生日 surprises you received), and the next
   // 周年 still locked; and playing one over the house
-  // 🔒 The 周年 film's replay is locked while a new cut is made (asked 2026-11-30): 小电影 lists it locked and won't play
-  // it. Only the replay on an ordinary day — the day itself (annivOccasion) still opens it as always.
-  const ANV_REPLAY_LOCK = true;
-  const _anvReplayLocked = () => ANV_REPLAY_LOCK && !annivOccasion();
+  // 🎬 小电影 holds ONE 周年 film, from 两周年 on (asked 2026-11-30: 「skip 一周年 only show 二周年 and future … lock until
+  // 24-12-2026 only can auto unlock」): the latest occasion whose day has come, to replay — or before that, the next one,
+  // locked with a countdown until its day, when it unlocks by itself. The device's date decides, like the film itself
+  // (§7.257); the 悄悄话 inside is the server's to release (§7.258), so a moved phone date opens no secret.
+  const ANV_FIRST = 2;
+  const _anvListed = (o) => !!o && (o.kind !== 'year' || o.n >= ANV_FIRST);
+  function _anvFilmOcc() {
+    if (!S.startDate) return null;
+    const t = now(), start = String(S.startDate).slice(0, 10);
+    for (let back = 0; back < 1200; back++) {
+      const d = new Date(t.getFullYear(), t.getMonth(), t.getDate() - back);
+      if (todayStr(d) < start) break;
+      const o = annivOccasion(d); if (_anvListed(o)) return { occ: o, ok: true };
+    }
+    for (let i = 1; i <= 1200; i++) {
+      const o = annivOccasion(new Date(t.getFullYear(), t.getMonth(), t.getDate() + i)); if (_anvListed(o)) return { occ: o, ok: false, days: i };
+    }
+    return null;
+  }
   async function _homeFilms() {
-    const out = [], occ = _annivLatest();
-    if (occ) out.push({ k: 'anniv', id: occ.key || '', n: `${occ.label} · 小电影`, sub: `${occ.key || ''} · 那一年的照片和 TA 写的话`,
-                        ...(_anvReplayLocked() ? { ok: false, lock: '整理中' } : { ok: true }) });
+    const out = [], f = _anvFilmOcc();
+    if (f) out.push(f.ok ? { k: 'anniv', id: f.occ.key || '', n: `${f.occ.label} · 小电影`, sub: `${f.occ.key || ''} · 那一年的照片和 TA 写的话`, ok: true }
+                         : { k: 'anniv', id: '', n: `${f.occ.label} · 小电影`, sub: '那天会自己打开', ok: false, lock: `还有 ${f.days} 天` });
     let list = []; try { list = (await Data.listSurprises()) || []; } catch (e) {}
     for (const r of list) if (r && /^\d{4}-\d{2}-\d{2}$/.test(r.openOn || '')) out.push({ k: 'bday', id: r.openOn, n: `${+r.openOn.slice(0, 4)} 年 · 收到的生日惊喜`, sub: r.openOn, ok: true });
-    if (S.startDate) {
-      const t = now();
-      for (let i = 1; i <= 400; i++) { const d = new Date(t.getFullYear(), t.getMonth(), t.getDate() + i), o = annivOccasion(d); if (o) { out.push({ k: 'anniv', id: '', n: `${o.label} · 小电影`, sub: '那天第一次打开', ok: false, lock: `还有 ${i} 天` }); break; } }
-    }
     return out;
   }
   async function _homePlayFilm(k, id) {
-    if (k === 'anniv') { const o = _annivLatest(); if (!o || _anvReplayLocked()) return false; openAnniversary(o); return true; }
+    if (k === 'anniv') { const f = _anvFilmOcc(); if (!f || !f.ok) return false; openAnniversary(f.occ); return true; }
     if (k === 'bday' && /^\d{4}-\d{2}-\d{2}$/.test(id || '')) {
       let data = null; try { data = await Data.getSurprise(id); } catch (e) {}
       if (!data || !data.theirs) return false;
@@ -3155,6 +3166,7 @@ html[data-theme="dark"] .pz-size[aria-pressed="true"]{background:linear-gradient
       songs: _homeSongs,
       toast: showToast,
       openNest: () => { showPetHome(); },
+      nestName: () => nestName(),
       onClose: () => { try { Live.want('home', false); _homeCard(); renderPetBanner(); } catch (e) {} _gameCover(); },
     };
   }
@@ -3502,7 +3514,7 @@ html[data-theme="dark"] .pz-size[aria-pressed="true"]{background:linear-gradient
     }
     const games = document.querySelector('.pet-panel .mg-open');
     if (games && !document.querySelector('.pet-panel .hm-open')) {
-      games.insertAdjacentHTML('afterend', `<button type="button" class="pet-decor-open hm-open" onclick="App.openHome()">🏡 带它回家 · 去花园</button>`);
+      games.insertAdjacentHTML('afterend', `<button type="button" class="pet-decor-open hm-open" onclick="App.openHome()">🏡 回我们的家</button>`);
     }
     const play = document.getElementById('lp-mem-play');
     if (play && !document.getElementById('mg-cards-open')) {
@@ -7107,6 +7119,8 @@ html[data-theme="dark"] .bdf-warn{background:#33240F;color:#F3C27A}
 
   const petSpecies = () => PET_SPECIES[S.petSpecies] || PET_SPECIES.dog;
   const petName    = () => S.petName || petSpecies().label;
+  // the pet's room is the pet's: 「呆呆的小窝」 (2026-11-30: 「need to be more indicate specific like that is the room for 呆呆」)
+  const nestName   = () => S.petSpecies ? `${petName()}的小窝` : '小窝';
 
   function petSpeech() {
     const sp = petSpecies();
@@ -7196,6 +7210,20 @@ html[data-theme="dark"] .bdf-warn{background:#33240F;color:#F3C27A}
                    svg:_ds(`<path d="M34 20h32l8 26H26z" fill="#F6D98E" stroke="#C29A45" stroke-width="2.6" stroke-linejoin="round"/> <ellipse cx="50" cy="52" rx="16" ry="5" fill="#FFF0BF" opacity="0.75"/> <path d="M50 46v36" stroke="#8A7B6B" stroke-width="4.5" stroke-linecap="round"/> <ellipse cx="50" cy="86" rx="17" ry="6" fill="#A99684" stroke="#7B6957" stroke-width="2.4"/>${_hi(44,30,6,7)}`) },
     fishtank:   { k:'af', name:'小鱼缸',     art:'🐠', slot:'floor', ratio:0.55, price:55,
                    svg:_ds(`<rect x="16" y="34" width="68" height="48" rx="8" fill="#BFE6F2" stroke="#5C93A8" stroke-width="2.8"/> <path d="M18 52h64v26a6 6 0 0 1-6 6H24a6 6 0 0 1-6-6z" fill="#7FCBE3" opacity="0.85"/> <ellipse cx="42" cy="64" rx="9" ry="6" fill="#FF9F5B" stroke="#D2703A" stroke-width="1.8"/> <path d="M51 64l8-5v10z" fill="#FF9F5B" stroke="#D2703A" stroke-width="1.8" stroke-linejoin="round"/> <circle cx="39" cy="62" r="1.6" fill="#3A2A22"/> <circle cx="64" cy="46" r="3" fill="#fff" opacity="0.7"/> <circle cx="70" cy="56" r="2" fill="#fff" opacity="0.55"/>${_hi(28,42,7,4)}`) },
+    // ── 呆呆's own things (2026-11-30, the 小窝 / 我们的家 split): the 小窝 is the pet's room, so its shop sells what a pet
+    //    would have; the house sells what the two of you would. Never sold in both (CLAUDE.md §7.34). ──
+    pet_bed:     { k:'bl', name:'宠物软窝',   art:'🛏️', slot:'floor', ratio:0.62, price:60,
+                   svg:_ds(`<ellipse cx="50" cy="72" rx="43" ry="19" fill="#F2A7BE" stroke="#C4738F" stroke-width="3"/><ellipse cx="50" cy="68" rx="31" ry="11" fill="#FFE6EE" stroke="#C4738F" stroke-width="2.4"/><path d="M14 66q36-20 72 0" fill="none" stroke="#fff" stroke-width="3" stroke-linecap="round" opacity=".6"/><g fill="#F2A7BE"><circle cx="40" cy="69" r="3.4"/><circle cx="35" cy="65" r="1.7"/><circle cx="38.5" cy="63.2" r="1.7"/><circle cx="42.5" cy="63.2" r="1.7"/><circle cx="45.5" cy="65" r="1.7"/></g><g transform="rotate(-10 64 66)"><g stroke="#C9A98A" stroke-width="1.6" fill="#FFF6EC"><circle cx="55" cy="63.5" r="3"/><circle cx="55" cy="68.5" r="3"/><circle cx="73" cy="63.5" r="3"/><circle cx="73" cy="68.5" r="3"/><rect x="55" y="63" width="18" height="6" rx="2.5"/></g><g fill="#FFF6EC"><circle cx="55" cy="63.5" r="2.2"/><circle cx="55" cy="68.5" r="2.2"/><circle cx="73" cy="63.5" r="2.2"/><circle cx="73" cy="68.5" r="2.2"/><rect x="55.5" y="63.8" width="17" height="4.4" rx="2"/></g></g>`) },
+    pet_bowls:   { k:'bm', name:'食盆水盆',   art:'🥣', slot:'floor', ratio:0.44, price:30,
+                   svg:_ds(`<path d="M8 66h38l-5 20a5 5 0 0 1-5 4H18a5 5 0 0 1-5-4z" fill="#7FB2EC" stroke="#4E83C4" stroke-width="3" stroke-linejoin="round"/><ellipse cx="27" cy="66" rx="19" ry="5" fill="#5F93D6" stroke="#4E83C4" stroke-width="2.4"/><g fill="#C68A52" stroke="#9A6233" stroke-width="1"><circle cx="20" cy="64" r="3"/><circle cx="26" cy="62.6" r="3"/><circle cx="32" cy="64" r="3"/><circle cx="23" cy="59.8" r="2.6"/><circle cx="29.5" cy="59.6" r="2.6"/></g><path d="M15 74h8" stroke="#fff" stroke-width="2.6" stroke-linecap="round" opacity=".7"/><path d="M54 66h38l-5 20a5 5 0 0 1-5 4H64a5 5 0 0 1-5-4z" fill="#F6B7C8" stroke="#C4738F" stroke-width="3" stroke-linejoin="round"/><ellipse cx="73" cy="66" rx="19" ry="5" fill="#BFE6F2" stroke="#C4738F" stroke-width="2.4"/><path d="M66 65.2q4-2 8 0" stroke="#fff" stroke-width="1.8" fill="none" stroke-linecap="round"/><g fill="#fff" opacity=".9"><circle cx="73" cy="80.5" r="3"/><circle cx="69" cy="76.4" r="1.4"/><circle cx="72" cy="75.2" r="1.4"/><circle cx="75" cy="75.2" r="1.4"/><circle cx="78" cy="76.4" r="1.4"/></g>`) },
+    toy_basket:  { k:'bn', name:'玩具篮',     art:'🧺', slot:'floor', ratio:0.48, price:40,
+                   svg:_ds(`<circle cx="38" cy="47" r="13" fill="#FF8FA3" stroke="#D9586F" stroke-width="3"/><path d="M27 43q11 6 22 0" fill="none" stroke="#fff" stroke-width="2.4" opacity=".85"/><g transform="rotate(-28 67 42)"><g stroke="#C9A98A" stroke-width="2" fill="#FFF6EC"><circle cx="56" cy="39" r="4"/><circle cx="56" cy="46" r="4"/><circle cx="78" cy="39" r="4"/><circle cx="78" cy="46" r="4"/><rect x="56" y="38.5" width="22" height="8" rx="3"/></g><g fill="#FFF6EC"><circle cx="56" cy="39" r="3"/><circle cx="56" cy="46" r="3"/><circle cx="78" cy="39" r="3"/><circle cx="78" cy="46" r="3"/><rect x="56.5" y="39.6" width="21" height="5.8" rx="2.5"/></g></g><path d="M18 56h64l-7 30a6 6 0 0 1-6 5H31a6 6 0 0 1-6-5z" fill="#E9C08B" stroke="#A9825C" stroke-width="3" stroke-linejoin="round"/><path d="M23 67h54M25 78h50M37 59v32M50 59v33M63 59v32" stroke="#C9A06B" stroke-width="2"/><rect x="15" y="52" width="70" height="8" rx="4" fill="#F2CF9E" stroke="#A9825C" stroke-width="3"/><path d="M22 55.5h20" stroke="#fff" stroke-width="2.4" stroke-linecap="round" opacity=".7"/>`) },
+    pet_tent:    { k:'bo', name:'小帐篷',     art:'⛺', slot:'floor', ratio:0.82, price:70,
+                   svg:_ds(`<path d="M43 5l14 18M57 5L43 23" stroke="#8A6A55" stroke-width="3" stroke-linecap="round"/><path d="M50 14L88 90H12Z" fill="#F7E3C4" stroke="#B99467" stroke-width="3" stroke-linejoin="round"/><path d="M50 44L64 90H36Z" fill="#6E5242"/><path d="M50 44L36 90H27Z" fill="#FFF3E0" stroke="#B99467" stroke-width="2" stroke-linejoin="round"/><path d="M50 44L64 90H73Z" fill="#FFF3E0" stroke="#B99467" stroke-width="2" stroke-linejoin="round"/><ellipse cx="50" cy="88" rx="11" ry="3.4" fill="#F6B7C8"/><path d="M38 34l3 5 3-5z" fill="#FF8FB3"/><path d="M44.5 32.6l3 5 3-5z" fill="#7FB2EC"/><path d="M51 32.6l3 5 3-5z" fill="#FFD75E"/><path d="M57 34l3 5 3-5z" fill="#8FD093"/><path d="M38 34q12-3 25 0" stroke="#B99467" stroke-width="1.2" fill="none"/><path d="M25 78L46 25" stroke="#fff" stroke-width="3" stroke-linecap="round" opacity=".5"/>`) },
+    bone_pillow: { k:'bp', name:'骨头抱枕',   art:'🦴', slot:'floor', ratio:0.5, price:35,
+                   svg:_ds(`<g stroke="#D9B48A" stroke-width="3" fill="#FFF6EC"><circle cx="21" cy="59" r="13"/><circle cx="21" cy="79" r="13"/><circle cx="79" cy="59" r="13"/><circle cx="79" cy="79" r="13"/><rect x="19" y="55" width="62" height="28" rx="12"/></g><g fill="#FFF6EC"><circle cx="21" cy="59" r="11.5"/><circle cx="21" cy="79" r="11.5"/><circle cx="79" cy="59" r="11.5"/><circle cx="79" cy="79" r="11.5"/><rect x="20.5" y="56.5" width="59" height="25" rx="11"/></g><path d="M50 77c-6-4-9-7-7.5-10.5 1.4-3 5-2.6 7.5.4 2.5-3 6.1-3.4 7.5-.4 1.5 3.5-1.5 6.5-7.5 10.5z" fill="#FF8FB3" stroke="#E0508F" stroke-width="1.6"/><path d="M28 61q22-7 44 0" stroke="#fff" stroke-width="2.6" fill="none" stroke-linecap="round" opacity=".75"/><path d="M30 70h5M65 70h5" stroke="#E7CBA6" stroke-width="2" stroke-linecap="round" stroke-dasharray="1 3"/>`) },
+    cat_tree:    { k:'bq', name:'猫爬架',     art:'🐈', slot:'floor', ratio:0.96, price:70,
+                   svg:_ds(`<rect x="22" y="82" width="56" height="10" rx="3" fill="#EADBC8" stroke="#C9A98A" stroke-width="2.6"/><rect x="30" y="40" width="9" height="42" fill="#D9B98C" stroke="#B5925F" stroke-width="2"/><rect x="60" y="56" width="9" height="26" fill="#D9B98C" stroke="#B5925F" stroke-width="2"/><path d="M30 44H39M30 50H39M30 56H39M30 62H39M30 68H39M30 74H39" stroke="#B5925F" stroke-width="1.2"/><rect x="50" y="50" width="30" height="7" rx="3" fill="#EADBC8" stroke="#C9A98A" stroke-width="2.4"/><rect x="18" y="32" width="34" height="9" rx="4" fill="#EADBC8" stroke="#C9A98A" stroke-width="2.6"/><path d="M22 32Q22 16 35 16Q48 16 48 32Z" fill="#F8B7CC" stroke="#E58AAB" stroke-width="2.6"/><ellipse cx="35" cy="30" rx="9" ry="4" fill="#FFE3EC"/><path d="M74 57V70" stroke="#9A6F4A" stroke-width="1.2"/><circle cx="74" cy="72" r="3.4" fill="#FF8FB3" stroke="#E0508F" stroke-width="1.4"/>`) },
     // ── wall ──
     pic_couple: { k:'ag', name:'全家福',     art:'🖼️', slot:'wall',  ratio:0.42, price:0,  free:true,
                    svg:_ds(`<rect x="16" y="22" width="68" height="56" rx="6" fill="#C9A227" stroke="#8E7015" stroke-width="3"/> <rect x="24" y="30" width="52" height="40" rx="3" fill="#DFF1FB"/> <path d="M24 58l14-13 10 9 12-14 16 18v-4H24z" fill="#8FCB9B"/> <circle cx="63" cy="40" r="6" fill="#FFD86B"/> <circle cx="41" cy="58" r="6.5" fill="#F5A9C4" stroke="#C4738F" stroke-width="1.6"/> <circle cx="55" cy="58" r="6.5" fill="#9AC6E8" stroke="#4B7EA8" stroke-width="1.6"/>`) },
@@ -7249,7 +7277,7 @@ html[data-theme="dark"] .bdf-warn{background:#33240F;color:#F3C27A}
     xmas_tree:   { k:'as', name:'圣诞树',   art:'🎄', slot:'floor', ratio:0.88, price:90,
                    from:'12-10', to:'12-28', season:'圣诞',
                    svg:_ds(`<path d="M50 12l16 24H34z" fill="#4E9A5B" stroke="#2F6B3C" stroke-width="2.6" stroke-linejoin="round"/> <path d="M50 28l21 28H29z" fill="#57A867" stroke="#2F6B3C" stroke-width="2.6" stroke-linejoin="round"/> <path d="M50 46l26 32H24z" fill="#63B573" stroke="#2F6B3C" stroke-width="2.6" stroke-linejoin="round"/> <rect x="43" y="78" width="14" height="12" rx="3" fill="#96683C" stroke="#6B4726" stroke-width="2.4"/> <path d="M50 4l3 6 6 1-5 4 2 6-6-3-6 3 2-6-5-4 6-1z" fill="#FFD24A" stroke="#C79A1E" stroke-width="1.8" stroke-linejoin="round"/> <circle cx="42" cy="40" r="3.4" fill="#E8556B"/><circle cx="60" cy="50" r="3.4" fill="#7FB3DC"/> <circle cx="46" cy="64" r="3.4" fill="#F0C24B"/><circle cx="60" cy="30" r="3" fill="#F5A9C4"/>`) },
-    fireplace:   { k:'at', name:'小壁炉',   art:'🔥', slot:'floor', ratio:0.72, price:85,
+    fireplace:   { k:'at', name:'小壁炉',   art:'🔥', slot:'floor', ratio:0.72, price:85, retired:true,   // the house sells the 壁炉; 圣诞小窝垫 here
                    from:'12-05', to:'12-31', season:'圣诞',
                    svg:_ds(`<rect x="14" y="40" width="72" height="46" rx="5" fill="#C08A6A" stroke="#8A5B40" stroke-width="2.8"/> <rect x="10" y="32" width="80" height="11" rx="4" fill="#D9A481" stroke="#8A5B40" stroke-width="2.6"/> <path d="M28 56h44v30H28z" fill="#3A2B24" stroke="#8A5B40" stroke-width="2.4" stroke-linejoin="round"/> <path d="M50 84c-7 0-12-5-12-11 0-5 4-8 5-12 2 3 4 4 5 7 1-5 4-8 8-11 0 5 2 7 4 10 1 2 2 4 2 6 0 6-5 11-12 11z" fill="#FF9A3C" stroke="#E0661E" stroke-width="2" stroke-linejoin="round"/> <path d="M50 84c-4 0-6-3-6-6 0-3 3-5 3-8 2 2 3 3 4 6 1-3 2-4 3-6 1 3 2 5 2 8 0 3-2 6-6 6z" fill="#FFD84A"/> <circle cx="24" cy="47" r="2.4" fill="#F2E4D4"/><circle cx="76" cy="47" r="2.4" fill="#F2E4D4"/>`) },
     xmas_socks:  { k:'au', name:'圣诞袜',   art:'🧦', slot:'wall',  ratio:0.42, price:40,
@@ -7282,7 +7310,7 @@ html[data-theme="dark"] .bdf-warn{background:#33240F;color:#F3C27A}
     firecracker_28:{ k:'a3', name:'2028 鞭炮串',  art:'🧨', slot:'wall',  ratio:0.44, price:50,
                    from:'01-20', to:'02-25', season:'新年', year:2028,
                    svg:_ds(`<path d="M12 20q22 12 44 0t32 4" fill="none" stroke="#8A6137" stroke-width="2.6" stroke-linecap="round"/> <g stroke="#8E2A26" stroke-width="2.4" stroke-linejoin="round"> <rect x="20" y="26" width="12" height="26" rx="4" fill="#E24B4B"/> <rect x="38" y="30" width="12" height="30" rx="4" fill="#F0726A"/> <rect x="56" y="26" width="12" height="26" rx="4" fill="#E24B4B"/> <rect x="72" y="32" width="12" height="24" rx="4" fill="#F0726A"/> </g> <path d="M20 36h12M38 40h12M56 36h12M72 42h12" stroke="#F2D68A" stroke-width="2.6"/> <path d="M26 52v9M44 60v9M62 52v9M78 56v9" stroke="#C79A1E" stroke-width="2" stroke-linecap="round"/> <path d="M26 66l3 6-6 0zM44 74l3 6-6 0zM62 66l3 6-6 0z" fill="#FFD24A"/>`) },
-    star_string: { k:'a4', name:'星星彩灯', art:'✨', slot:'wall',  ratio:0.36, price:45,
+    star_string: { k:'a4', name:'星星彩灯', art:'✨', slot:'wall',  ratio:0.36, price:45, retired:true,   // the house sells 星星串灯; 骨头彩旗 here
                    from:'12-10', to:'01-05', season:'节日',
                    svg:_ds(`<path d="M6 26q22 22 44 0t44 0" fill="none" stroke="#8A7B6B" stroke-width="2.6" stroke-linecap="round"/> <g stroke-linejoin="round" stroke-width="2"> <path d="M22 40l3.5 7 7.5 1-5.5 5 1.5 8-6.5-4-6.5 4 1.5-8-5.5-5 7.5-1z" fill="#FFD24A" stroke="#C79A1E"/> <path d="M50 52l3.5 7 7.5 1-5.5 5 1.5 8-6.5-4-6.5 4 1.5-8-5.5-5 7.5-1z" fill="#FFE9A6" stroke="#C79A1E"/> <path d="M78 40l3.5 7 7.5 1-5.5 5 1.5 8-6.5-4-6.5 4 1.5-8-5.5-5 7.5-1z" fill="#FFD24A" stroke="#C79A1E"/> </g>`) },
     sakura_vase: { k:'a5', name:'樱花瓶',   art:'🌸', slot:'floor', ratio:0.46, price:50,
@@ -7343,6 +7371,12 @@ html[data-theme="dark"] .bdf-warn{background:#33240F;color:#F3C27A}
     // Drawn ahead like the keepsakes (§4.4); season-check counts the runway.
     // `spot` hangs each one centred on the wall above the pet, in a row that
     // grows outward year by year (two years' frames are ~20% of the room wide).
+    xmas_cushion:{ k:'br', name:'圣诞小窝垫', art:'🎁', slot:'floor', ratio:0.64, price:70,
+                   from:'12-05', to:'12-31', season:'圣诞',
+                   svg:_ds(`<ellipse cx="50" cy="73" rx="43" ry="18" fill="#D9445A" stroke="#9E2A3C" stroke-width="3"/><ellipse cx="50" cy="69" rx="31" ry="10" fill="#F05D73" stroke="#9E2A3C" stroke-width="2.2"/><path d="M9 72q6 6 12 1t12 2 12-1 12 2 12-1 12 1 12-3" fill="none" stroke="#FFF7F2" stroke-width="6" stroke-linecap="round"/><path d="M60 52q9-9 17-2-8 3-17 2z" fill="#3F9A5A" stroke="#2C6E40" stroke-width="1.6" stroke-linejoin="round"/><path d="M60 52q-1-11 9-13-2 8-9 13z" fill="#4FAE68" stroke="#2C6E40" stroke-width="1.6" stroke-linejoin="round"/><circle cx="59" cy="54" r="3" fill="#E23B4E" stroke="#A82233" stroke-width="1"/><circle cx="64" cy="56" r="2.6" fill="#E23B4E" stroke="#A82233" stroke-width="1"/><path d="M22 64q24-12 52-5" stroke="#fff" stroke-width="2.6" fill="none" stroke-linecap="round" opacity=".55"/>`) },
+    bone_bunting:{ k:'bs', name:'骨头彩旗',   art:'🦴', slot:'wall',  ratio:0.5, price:45,
+                   from:'12-10', to:'01-05', season:'节日',
+                   svg:_ds(`<path d="M4 26q46 30 92 0" fill="none" stroke="#8A7B6B" stroke-width="2.4" stroke-linecap="round"/><path d="M12 33.7l6 15 6-15z" fill="#FF9EC0" stroke="#D9558C" stroke-width="1.8" stroke-linejoin="round"/><path d="M44 41l6 15 6-15z" fill="#7FB2EC" stroke="#4E83C4" stroke-width="1.8" stroke-linejoin="round"/><path d="M76 33.7l6 15 6-15z" fill="#FFD75E" stroke="#C9A02E" stroke-width="1.8" stroke-linejoin="round"/><path d="M34 39v6M66 39v6" stroke="#8A7B6B" stroke-width="1.4"/><g stroke="#C9A98A" stroke-width="1.8" fill="#FFF6EC"><circle cx="26" cy="47" r="3.4"/><circle cx="26" cy="53" r="3.4"/><circle cx="42" cy="47" r="3.4"/><circle cx="42" cy="53" r="3.4"/><rect x="26" y="47" width="16" height="6" rx="2"/></g><g fill="#FFF6EC"><circle cx="26" cy="47" r="2.5"/><circle cx="26" cy="53" r="2.5"/><circle cx="42" cy="47" r="2.5"/><circle cx="42" cy="53" r="2.5"/><rect x="26" y="47.9" width="16" height="4.2" rx="1.6"/></g><path d="M29 48.4h7" stroke="#fff" stroke-width="1.4" stroke-linecap="round"/><g stroke="#C9A98A" stroke-width="1.8" fill="#FFF6EC"><circle cx="58" cy="47" r="3.4"/><circle cx="58" cy="53" r="3.4"/><circle cx="74" cy="47" r="3.4"/><circle cx="74" cy="53" r="3.4"/><rect x="58" y="47" width="16" height="6" rx="2"/></g><g fill="#FFF6EC"><circle cx="58" cy="47" r="2.5"/><circle cx="58" cy="53" r="2.5"/><circle cx="74" cy="47" r="2.5"/><circle cx="74" cy="53" r="2.5"/><rect x="58" y="47.9" width="16" height="4.2" rx="1.6"/></g><path d="M61 48.4h7" stroke="#fff" stroke-width="1.4" stroke-linecap="round"/>`) },
     anniv_frame_2:{ k:'bi', name:'两周年相框', art:'🖼️', slot:'wall', ratio:0.46, price:0, anniv:2, season:'周年',
                    spot:[50, 44], svg:_annivFrame(2) },
     anniv_frame_3:{ k:'bj', name:'三周年相框', art:'🖼️', slot:'wall', ratio:0.46, price:0, anniv:3, season:'周年',
@@ -7552,6 +7586,7 @@ html[data-theme="dark"] .bdf-warn{background:#33240F;color:#F3C27A}
      and out of year, because taking back something someone paid for would be
      indefensible (see decorOwns in the shop filter).                        */
   function decorInSeason(item, d = now()) {
+    if (item.retired) return false;   // not sold any more; an owned one stays and works
     if (item.anniv) {
       const w = _annivGiftWindow(item.anniv);
       return !!w && d >= w.start && d <= w.end;
@@ -7895,7 +7930,7 @@ html[data-theme="dark"] .bdf-warn{background:#33240F;color:#F3C27A}
       <div class="pet-banner-avatar">${petSvg(st.idx)}</div>
       <div class="pet-banner-info">
         <div class="pet-banner-top">
-          <span class="pet-banner-name">${_escHtml(petName())}</span>
+          <span class="pet-banner-name">${_escHtml(nestName())}</span>
           <span class="pet-banner-lv">Lv.${st.stage.lv} ${st.stage.name}</span>
           <span class="pet-banner-mood">${face.emoji}</span>
           <span class="pet-banner-moodtxt">${face.label}</span>
@@ -8861,7 +8896,8 @@ html[data-theme="dark"] .bdf-warn{background:#33240F;color:#F3C27A}
     const face = petMoodFace(mood);
     const sp   = petSpecies();
 
-    document.getElementById('pet-page-name').textContent = petName();
+    document.getElementById('pet-page-name').textContent = nestName();
+    for (const el of document.querySelectorAll('.pet-decor-name')) el.textContent = `装扮${nestName()}`;
     document.getElementById('pet-page-lv').textContent   = `Lv.${st.stage.lv} · ${st.stage.name}`;
 
     // Window art follows the real clock, tying the room to the day/night theme

@@ -63,9 +63,12 @@ function charSvg(k) {
     </g></g></svg>`;
 }
 
-/* ── the house's own furniture (the 客厅 holds the couple's real 小窝 furniture instead) ── */
+/* ── the house's own furniture. The 客厅 has its own since 2026-11-30 (before, it copied 呆呆的小窝 piece for piece) ── */
 const SH = '<ellipse cx="50" cy="94" rx="42" ry="5.5" fill="rgba(60,30,20,.2)"/>';
 const ART = {
+  sofa2: `${SH}<rect x="11" y="30" width="78" height="34" rx="13" fill="#A8D2B1" stroke="#5E9A6C" stroke-width="3"/><path d="M20 36q30-6 60 0" stroke="#fff" stroke-width="3" stroke-linecap="round" opacity=".55" fill="none"/><rect x="8" y="56" width="84" height="24" rx="9" fill="#B9DDBF" stroke="#5E9A6C" stroke-width="3"/><path d="M50 58v20" stroke="#5E9A6C" stroke-width="2.4"/><rect x="2" y="44" width="17" height="38" rx="8" fill="#93C49E" stroke="#5E9A6C" stroke-width="3"/><rect x="81" y="44" width="17" height="38" rx="8" fill="#93C49E" stroke="#5E9A6C" stroke-width="3"/><rect x="24" y="40" width="20" height="17" rx="7" fill="#FFD3DF" stroke="#E58AAB" stroke-width="2.6"/><path d="M34 52c-4-3-6-5-5-7.5 1-2 3.5-1.7 5 .3 1.5-2 4-2.3 5-.3 1 2.5-1 4.5-5 7.5z" fill="#F07CA2"/><rect x="57" y="40" width="20" height="17" rx="7" fill="#FFF3D2" stroke="#D9B45C" stroke-width="2.6"/><rect x="13" y="80" width="6" height="10" rx="2" fill="#9A6F4A"/><rect x="81" y="80" width="6" height="10" rx="2" fill="#9A6F4A"/>`,
+  ctable: `<ellipse cx="50" cy="94" rx="40" ry="5" fill="rgba(60,30,20,.2)"/><path d="M14 64v6a36 9 0 0 0 72 0v-6" fill="#C2935F" stroke="#8E6338" stroke-width="3" stroke-linejoin="round"/><ellipse cx="50" cy="64" rx="36" ry="9" fill="#DDB389" stroke="#8E6338" stroke-width="3"/><path d="M26 76v14M74 76v14" stroke="#8E6338" stroke-width="5" stroke-linecap="round"/><rect x="28" y="49" width="11" height="12" rx="2.5" fill="#fff" stroke="#C9A98A" stroke-width="2.4"/><path d="M39 52q5 0 5 3.5T39 59" fill="none" stroke="#C9A98A" stroke-width="2.4"/><path d="M31 46q1.5-3 0-6M35 46q1.5-3 0-6" stroke="#E6D7C8" stroke-width="2" fill="none" stroke-linecap="round"/><rect x="54" y="55" width="20" height="5" rx="1.5" fill="#7FB2EC" stroke="#5F8CC8" stroke-width="2"/><rect x="56" y="50" width="17" height="5" rx="1.5" fill="#FF9EC0" stroke="#D9558C" stroke-width="2"/>`,
+  tv: `${SH}<rect x="8" y="60" width="84" height="28" rx="5" fill="#EAD3B5" stroke="#A9825C" stroke-width="3"/><path d="M50 62v24M18 74h24M58 74h24" stroke="#A9825C" stroke-width="2.4" stroke-linecap="round"/><rect x="14" y="88" width="6" height="5" fill="#A9825C"/><rect x="80" y="88" width="6" height="5" fill="#A9825C"/><rect x="20" y="14" width="60" height="40" rx="5" fill="#3A3550" stroke="#24203A" stroke-width="3"/><rect x="25" y="19" width="50" height="30" rx="3" fill="#8FB5E8"/><path d="M25 41q12-9 22-3t28-6v17H25z" fill="#7BC28A" opacity=".9"/><circle cx="64" cy="27" r="5" fill="#FFE27A"/><rect x="44" y="54" width="12" height="6" fill="#24203A"/>`,
   bed: `${SH}<rect x="6" y="26" width="16" height="62" rx="6" fill="#C99B74" stroke="#9A6F4A" stroke-width="3"/><rect x="12" y="52" width="82" height="32" rx="8" fill="#FFF6EC" stroke="#C9A98A" stroke-width="3"/><path d="M40 52H86Q94 52 94 60V84H40Z" fill="#F8B7CC" stroke="#E58AAB" stroke-width="3" stroke-linejoin="round"/><rect x="18" y="44" width="24" height="16" rx="7" fill="#fff" stroke="#C9A98A" stroke-width="3"/>`,
   bear: `<ellipse cx="50" cy="94" rx="24" ry="4.5" fill="rgba(60,30,20,.2)"/><circle cx="30" cy="28" r="10" fill="#C99466" stroke="#96663E" stroke-width="3"/><circle cx="70" cy="28" r="10" fill="#C99466" stroke="#96663E" stroke-width="3"/><ellipse cx="50" cy="72" rx="24" ry="22" fill="#D2A074" stroke="#96663E" stroke-width="3"/><circle cx="50" cy="40" r="23" fill="#D2A074" stroke="#96663E" stroke-width="3"/><ellipse cx="50" cy="47" rx="9" ry="7" fill="#F3DDC4"/><circle cx="41" cy="37" r="3" fill="#3A2A20"/><circle cx="59" cy="37" r="3" fill="#3A2A20"/>`,
   lamp: `<ellipse cx="50" cy="94" rx="18" ry="4" fill="rgba(60,30,20,.2)"/><rect x="47" y="34" width="6" height="54" fill="#B98A5E"/><ellipse cx="50" cy="90" rx="15" ry="4.5" fill="#B98A5E"/><path d="M34 8H66L74 38H26Z" fill="#FFE9A8" stroke="#D9B45C" stroke-width="3" stroke-linejoin="round"/>`,
@@ -88,6 +91,9 @@ const XTREE = '<svg viewBox="0 0 60 100" aria-hidden="true"><ellipse cx="30" cy=
 const SNOWMAN = '<svg viewBox="0 0 50 70" aria-hidden="true"><ellipse cx="25" cy="67" rx="16" ry="3" fill="rgba(60,30,20,.18)"/><circle cx="25" cy="50" r="16" fill="#FFFFFF" stroke="#C9D6E6" stroke-width="2"/><circle cx="25" cy="24" r="11" fill="#FFFFFF" stroke="#C9D6E6" stroke-width="2"/><rect x="16" y="6" width="18" height="10" rx="2" fill="#3A2F4F"/><rect x="12" y="15" width="26" height="3" rx="1.5" fill="#3A2F4F"/><circle cx="21" cy="22" r="1.6" fill="#3A2F4F"/><circle cx="29" cy="22" r="1.6" fill="#3A2F4F"/><path d="M25 26l8 2-8 1.5z" fill="#FF8A3C"/><path d="M14 34q11 5 22 0" stroke="#E5402E" stroke-width="4" fill="none" stroke-linecap="round"/></svg>';
 const LION = '<svg viewBox="0 0 50 50" aria-hidden="true"><ellipse cx="25" cy="48" rx="19" ry="2.5" fill="rgba(60,30,20,.2)"/><rect x="8" y="36" width="34" height="11" rx="3" fill="#C9874A" stroke="#9A6F4A" stroke-width="2"/><circle cx="25" cy="21" r="17" fill="#E5402E" stroke="#B5281C" stroke-width="2"/><circle cx="25" cy="23" r="11" fill="#FFD75E" stroke="#E8A32E" stroke-width="2"/><circle cx="21" cy="20" r="2" fill="#3A2F4F"/><circle cx="29" cy="20" r="2" fill="#3A2F4F"/><path d="M20 27q5 4 10 0" stroke="#B5281C" stroke-width="2" fill="none"/><path d="M25 4v-3" stroke="#FFD75E" stroke-width="3" stroke-linecap="round"/></svg>';
 const MAIL = '<svg viewBox="0 0 40 60" aria-hidden="true"><ellipse cx="20" cy="58" rx="9" ry="2" fill="rgba(60,30,20,.2)"/><rect x="18" y="26" width="4" height="32" fill="#9A6F4A"/><rect x="5" y="10" width="30" height="20" rx="8" fill="#E5402E" stroke="#B5281C" stroke-width="2"/><path d="M20 15c-2-3-6-1-5 2 1 2 5 4 5 4s4-2 5-4c1-3-3-5-5-2z" fill="#FFFFFF"/></svg>';
+const PUMPKINLAMP = '<svg viewBox="0 0 40 90" aria-hidden="true"><ellipse cx="20" cy="88" rx="11" ry="2.4" fill="rgba(60,30,20,.2)"/><rect x="17.5" y="34" width="5" height="54" rx="1.5" fill="#5A4A3E"/><rect x="11" y="84" width="18" height="4" rx="1.5" fill="#4A3C32"/><path d="M20 12q1-5 5-6" stroke="#4F8E46" stroke-width="2.6" fill="none" stroke-linecap="round"/><ellipse cx="20" cy="24" rx="15" ry="12" fill="#FF9E3D" stroke="#C96A1C" stroke-width="2"/><path d="M20 12v24M11 14q-4 10 0 20M29 14q4 10 0 20" stroke="#C96A1C" stroke-width="1.4" fill="none"/><path class="hm-jack" d="M12 21l3.5 3.5h-5zM28 21l-3.5 3.5h5zM12.5 29q7.5 5 15 0q-3.5 3.5-7.5 3.5t-7.5-3.5z" fill="#5A2E12"/><path d="M12.5 17q3-3 6-3" stroke="#FFF" stroke-width="1.6" stroke-linecap="round" opacity=".6" fill="none"/></svg>';
+const MOONLAMP = '<svg viewBox="0 0 40 90" aria-hidden="true"><ellipse cx="20" cy="88" rx="11" ry="2.4" fill="rgba(60,30,20,.2)"/><rect x="17.5" y="40" width="5" height="48" rx="1.5" fill="#5A4A3E"/><rect x="11" y="84" width="18" height="4" rx="1.5" fill="#4A3C32"/><path d="M5 15L20 4 35 15Z" fill="#E5402E" stroke="#B5281C" stroke-width="1.8" stroke-linejoin="round"/><rect class="hm-bulbglass" x="8" y="15" width="24" height="24" rx="4" fill="#FFE9A8" stroke="#C9A24A" stroke-width="2"/><path d="M24 20a7.5 7.5 0 1 0 0 14 6 6 0 1 1 0-14z" fill="#F2B83A"/><path d="M11 19v6" stroke="#FFF" stroke-width="1.6" stroke-linecap="round" opacity=".7"/><path d="M20 39v2" stroke="#B5281C" stroke-width="2"/></svg>';
+const LANTERNS = '<svg viewBox="0 0 100 60" aria-hidden="true"><ellipse cx="50" cy="58" rx="46" ry="2.2" fill="rgba(60,30,20,.18)"/><rect x="5" y="9" width="4" height="49" rx="1.5" fill="#6B4A3A"/><rect x="91" y="9" width="4" height="49" rx="1.5" fill="#6B4A3A"/><path d="M7 12q43 20 86 0" stroke="#6B4A3A" stroke-width="1.6" fill="none"/>' + [[28, 18], [50, 21], [72, 18]].map(([x, y]) => `<path d="M${x} ${y - 2}v4" stroke="#6B4A3A" stroke-width="1.2"/><rect x="${x - 5}" y="${y + 1}" width="10" height="2.4" rx="1" fill="#F2B83A"/><ellipse class="hm-bulbglass" cx="${x}" cy="${y + 10}" rx="8.5" ry="7" fill="#E5402E" stroke="#A82222" stroke-width="1.6"/><path d="M${x} ${y + 3.5}v13M${x - 4.5} ${y + 5}q-2 5 0 10M${x + 4.5} ${y + 5}q2 5 0 10" stroke="#B5281C" stroke-width="1" opacity=".55" fill="none"/><rect x="${x - 5}" y="${y + 16.6}" width="10" height="2.4" rx="1" fill="#F2B83A"/><path d="M${x} ${y + 19}v6" stroke="#F2B83A" stroke-width="1.6"/>`).join('') + '</svg>';
 const POSTLAMP = '<svg viewBox="0 0 30 90" aria-hidden="true"><ellipse cx="15" cy="88" rx="10" ry="2.5" fill="rgba(60,30,20,.2)"/><rect x="13" y="22" width="4" height="66" fill="#5A5568"/><path class="hm-bulbglass" d="M6 10h18l-3 14H9z" fill="#FFE9A8" stroke="#B98A5E" stroke-width="2"/><rect x="5" y="6" width="20" height="5" rx="2" fill="#5A5568"/></svg>';
 const BAT = '<svg viewBox="0 0 60 30" aria-hidden="true"><path d="M30 12c-4-6-10-8-16-6 3 2 4 5 3 8-4-2-9-1-12 2 5 0 9 3 10 7 3-4 8-5 15-4 7-1 12 0 15 4 1-4 5-7 10-7-3-3-8-4-12-2-1-3 0-6 3-8-6-2-12 0-16 6z" fill="#5B4A7A"/><circle cx="27" cy="13" r="1" fill="#FFD75E"/><circle cx="33" cy="13" r="1" fill="#FFD75E"/></svg>';
 const BALLOON = (c, e) => `<svg viewBox="0 0 30 70" aria-hidden="true"><path d="M15 34Q10 50 16 68" stroke="#B98A5E" stroke-width="1.5" fill="none"/><path d="M15 32C5 24 2 16 6 9c3-5 9-5 9 0 0-5 6-5 9 0 4 7 1 15-9 23z" fill="${c}" stroke="${e}" stroke-width="2"/></svg>`;
@@ -358,7 +364,7 @@ const DECO = {
     `<rect x="16" y="20" width="68" height="68" rx="4" fill="#FFFFFF" stroke="#E58AAB" stroke-width="3"/><rect x="22" y="26" width="56" height="56" fill="#FFF0F4"/>
     <path d="M50 74C30 60 26 50 30 42C34 34 46 34 50 44C54 34 66 34 70 42C74 50 70 60 50 74Z" fill="#FF8FB3" stroke="#E0508F" stroke-width="2.6" stroke-linejoin="round"/>
     ${dzHL('M36 42Q38 38 42 38')}` },
-  usframe: { n: '我们的合照框', e: '📷', foot: null, max: 2, cat: 'wall', price: 50, w: 5.5, tip: '你们俩手拉手（以后也可以放你们自己的照片）', art:
+  usframe: { n: '我们俩的合照', e: '📷', foot: null, max: 2, cat: 'wall', price: 50, w: 5.5, tip: '你们俩手拉手（以后也可以放你们自己的照片）', art:
     `<rect x="12" y="18" width="76" height="70" rx="4" fill="#FFE9A8" stroke="#D9A23A" stroke-width="3"/><rect x="19" y="25" width="62" height="56" fill="#E8F4FF"/>
     <path d="M19 66H81V81H19Z" fill="#B5E0A0"/>
     <circle cx="40" cy="48" r="9" fill="#FFF6EC" stroke="#7FB2EC" stroke-width="2.4"/><path d="M33 72q7 -14 14 0" fill="#7FB2EC"/>
@@ -389,18 +395,20 @@ const DECO = {
     <path d="M50 80L40 74L40 86ZM50 80L60 74L60 86Z" fill="#FF6B7A" stroke="#D63C5C" stroke-width="1.6"/><circle cx="50" cy="80" r="3" fill="#FF6B7A" stroke="#D63C5C" stroke-width="1.6"/>` },
 };
 
+// the house stops selling what is 呆呆's (猫爬架 moved to 呆呆的小窝's shop) and what the 小窝 keeps (鱼缸); owned ones stay
+const DECO_RETIRED = new Set(['aquarium', 'cattree']);
 const DZ = 'hm_d_', DECO_ORDER = Object.keys(DECO);
 // the festival pieces bought before 布置 came out stand where you put them now — still only in their festival, and in
 // the row on the lawn they always stood in until you move them
 const FEST_PIECES = {
   hm_lamp: { own: 'hm_lamp', n: '花园小路灯', svg: POSTLAMP, w: 2.8, glow: 1, foot: [.12, .4] },
   hm_snowman: { own: 'hm_snowman', fest: 'xmas', n: '雪人', svg: SNOWMAN, w: 5.6, foot: [.3, .6] },
-  hm_lion: { own: 'hm_lion', fest: 'cny', n: '舞狮摆件', svg: LION, w: 5.6, foot: [.3, .6] },
+  hm_lion: { own: 'hm_lion', fest: 'cny', n: '红灯笼串', svg: LANTERNS, w: 9, glow: 1, foot: [.45, .4] },   // the 小窝 has the 舞狮
   hm_mailbox: { own: 'hm_mailbox', fest: 'vday', n: '情侣信箱', svg: MAIL, w: 3.4, foot: [.15, .4] },
-  hm_rabbit: { own: 'hm_rabbit', fest: 'midautumn', n: '兔子灯', svg: RABBIT, w: 5.4, glow: 1 },
-  'hm_rabbit~2': { own: 'hm_rabbit', fest: 'midautumn', n: '小兔子灯', svg: RABBIT, w: 4.6, glow: 1 },
-  hm_pumpkin: { own: 'hm_pumpkin', fest: 'halloween', n: '南瓜灯', svg: PUMPKIN, w: 5, glow: 1, cls: 'hm-pumpkin' },
-  'hm_pumpkin~2': { own: 'hm_pumpkin', fest: 'halloween', n: '小南瓜灯', svg: PUMPKIN, w: 4.2, glow: 1, cls: 'hm-pumpkin' },
+  hm_rabbit: { own: 'hm_rabbit', fest: 'midautumn', n: '月亮小路灯', svg: MOONLAMP, w: 3.4, glow: 1, foot: [.15, .4] },   // the 小窝 has the 兔子灯
+  'hm_rabbit~2': { own: 'hm_rabbit', fest: 'midautumn', n: '小月亮路灯', svg: MOONLAMP, w: 2.9, glow: 1, foot: [.15, .4] },
+  hm_pumpkin: { own: 'hm_pumpkin', fest: 'halloween', n: '南瓜小路灯', svg: PUMPKINLAMP, w: 3.4, glow: 1, cls: 'hm-pumpkin', foot: [.15, .4] },   // the 小窝 has the 南瓜灯
+  'hm_pumpkin~2': { own: 'hm_pumpkin', fest: 'halloween', n: '小南瓜路灯', svg: PUMPKINLAMP, w: 2.9, glow: 1, cls: 'hm-pumpkin', foot: [.15, .4] },
 };
 const FEST_ORDER = Object.keys(FEST_PIECES);
 const arOf = (svg) => { const m = /viewBox="0 0 ([\d.]+) ([\d.]+)"/.exec(svg); return m ? +m[2] / +m[1] : 1; };   // how tall it stands for its width
@@ -726,15 +734,15 @@ function dzHeardDrag(m) {
    same cards. */
 const SHOP_TABS = [['garden', '花园'], ['fest', '节日']];
 const HOUSE_TABS = [['lv', '房子'], ['room', '屋里'], ['wall', '墙上']];
-const decoCount = (k) => DECO_ORDER.filter(x => DECO[x].cat === k).length;
+const decoCount = (k) => DECO_ORDER.filter(x => DECO[x].cat === k && (!DECO_RETIRED.has(x) || dzCopies(x))).length;
 function tabsHtml(list, on, attr) {
   return `<div class="hm-dz-tabs hm-dz-stabs" role="tablist">${list.map(([k, n]) => `<button type="button" class="hm-dz-tab${k === on ? ' on' : ''}" data-${attr}="${k}" role="tab" aria-selected="${k === on}">${n}${DECO_ORDER.some(x => DECO[x].cat === k) ? ` ${decoCount(k)}` : ''}</button>`).join('')}</div>`;
 }
 // the cards of one kind of piece: buy (another copy, while there is one to buy), 去摆
 function decoCards(cat) {
   let c = 0; try { c = API.coins(); } catch (e) {}
-  const cards = DECO_ORDER.filter(k => DECO[k].cat === cat).map(k => {
-    const it = DECO[k], have = dzCopies(k), next = dzNext(k), poor = c < it.price;
+  const cards = DECO_ORDER.filter(k => DECO[k].cat === cat && (!DECO_RETIRED.has(k) || dzCopies(k))).map(k => {
+    const it = DECO[k], have = dzCopies(k), next = DECO_RETIRED.has(k) ? '' : dzNext(k), poor = c < it.price;
     const buyB = next ? `<button type="button" class="hm-buy" data-buy="${next}"${poor ? ' disabled' : ''}>${poor ? `还差 🪙 ${it.price - c}` : `${have ? '再买一个' : '买'} 🪙 ${it.price}`}</button>` : '';
     const goB = have ? `<button type="button" class="hm-dz-go" data-dz-go="${dzGoId(k)}">去摆</button>` : '';
     const tags = [it.glow ? '<span class="hm-tagx keep">晚上会亮</span>' : '', it.flat ? '<span class="hm-tagx keep">可以踩上去</span>' : '', k === 'rosearch' ? '<span class="hm-tagx keep">可以走过去</span>' : '',
@@ -758,24 +766,24 @@ function shopHtml() {
 const LVS = {
   1: { name: '小木屋', world: 100, garden: 40,
        floors: [{ back: 76, front: 92 }],
-       rooms: [{ id: 'living', n: '客厅', x0: 40, x1: 92, top: 46, f: 0 }],
+       rooms: [{ id: 'living', n: '客厅', x0: 40, x1: 92, top: 46, f: 0, win: [.62, 7, 7.5] }],
        roof: [36, 96, 22, 46], chim: [80, 4, 9],
-       things: [], pots: [[13, G0], [26, G0]], garden_things: [['tree', 6, 80, 9]] },
+       things: [['lamp', 44, 79.4, 4], ['tv', 81, 79.6, 13], ['sofa2', 55, 85.6, 19], ['ctable', 57, 90.4, 11], ['plant', 89, 88.6, 5]], pots: [[13, G0], [26, G0]], garden_things: [['tree', 6, 80, 9], ['pethouse', 35.4, 80.5, 6]] },
   2: { name: '小平房', world: 132, garden: 40,
        floors: [{ back: 76, front: 92 }],
-       rooms: [{ id: 'living', n: '客厅', x0: 40, x1: 92, top: 46, f: 0 }, { id: 'bed', n: '卧室', x0: 92, x1: 128, top: 46, f: 0, win: [.5, 7, 8], clock: .84 }],
+       rooms: [{ id: 'living', n: '客厅', x0: 40, x1: 92, top: 46, f: 0, win: [.62, 7, 7.5] }, { id: 'bed', n: '卧室', x0: 92, x1: 128, top: 46, f: 0, win: [.5, 7, 8], clock: .84 }],
        roof: [36, 132, 20, 46], chim: [118, 4, 9],
-       things: [['shelf', 101, 79.2, 10], ['bed', 113, 81, 15], ['bear', 121.2, 81.6, 4], ['lamp', 124, 80, 4], ['plant', 98.6, 89.4, 5]],
+       things: [['lamp', 44, 79.4, 4], ['tv', 81, 79.6, 13], ['sofa2', 55, 85.6, 19], ['ctable', 57, 90.4, 11], ['shelf', 101, 79.2, 10], ['bed', 113, 81, 15], ['bear', 121.2, 81.6, 4], ['lamp', 124, 80, 4], ['plant', 98.6, 89.4, 5]],
        pots: [[9, G0], [20, G0], [31, G0]], garden_things: [['tree', 4, 80, 7.5], ['pethouse', 35.4, 80.5, 6]] },
   3: { name: '两层小楼', world: 142, garden: 40,
        floors: [{ back: 78, front: 92 }, { back: 45.5, front: 56 }],
        rooms: [
-         { id: 'living', n: '客厅', x0: 40, x1: 92, top: 59, f: 0 }, { id: 'hall', n: '楼梯', x0: 92, x1: 104, top: 59, f: 0 },
+         { id: 'living', n: '客厅', x0: 40, x1: 92, top: 59, f: 0, win: [.62, 6.5, 6.5] }, { id: 'hall', n: '楼梯', x0: 92, x1: 104, top: 59, f: 0 },
          { id: 'kitchen', n: '厨房', x0: 104, x1: 140, top: 59, f: 0, win: [.5, 6, 6] },
          { id: 'bed', n: '二楼卧室', x0: 40, x1: 92, top: 24, f: 1, win: [.36, 7, 7.5] }, { id: 'hall2', n: '楼梯', x0: 92, x1: 104, top: 24, f: 1, clock: .4 },
          { id: 'balcony', n: '阳台', x0: 104, x1: 140, top: 24, f: 1, open: true }],
        roof: [36, 144, 6, 24], chim: [128, 4, 8],
-       things: [['stove', 112, 82, 9], ['table', 124, 86, 11], ['fridge', 133, 81, 10.5], ['shelf', 49.6, 48.2, 10], ['bed', 67, 49.5, 15], ['bear', 56.6, 49.6, 4], ['lamp', 87, 48.5, 4], ['bench', 133, 48.8, 8]],
+       things: [['lamp', 44, 81.4, 4], ['tv', 81, 81.6, 13], ['sofa2', 55, 87, 19], ['ctable', 57, 91, 11], ['stove', 112, 82, 9], ['table', 124, 86, 11], ['fridge', 133, 81, 10.5], ['shelf', 49.6, 48.2, 10], ['bed', 67, 49.5, 15], ['bear', 56.6, 49.6, 4], ['lamp', 87, 48.5, 4], ['bench', 133, 48.8, 8]],
        pots: [[8, G0], [16, G0], [24, G0], [32, G0], [111, G1], [121, G1]],
        garden_things: [['tree', 4, 80, 7.5], ['pethouse', 35.4, 80.5, 5.6]],
        stairs: { bx: 94.2, by: 86.5, tx: 101.6, ty: 50.5 }, pond: [3, 93.6, 24, 5], balcony: [104, 140] },
@@ -1426,7 +1434,8 @@ function houseSvg(L, room) {
 }
 
 function levelOf() { return owns('hm_lv3') ? 3 : owns('hm_lv2') ? 2 : 1; }
-function roomLook() { let room = { items: [], paper: null, mat: null }; try { room = API.room() || room; } catch (e) {} return room; }
+// the 客厅 is the couple's own room now: nothing of 呆呆的小窝 comes into it (its pieces, paper and floor stay there)
+function roomLook() { return { items: [], paper: null, mat: null }; }
 // The 客厅 is the couple's own 小窝: the same pieces where they put them, the same wallpaper and floor. Its wall pieces
 // hang on the back wall; its floor pieces stand on the floor in perspective (the 小窝's floor is the lower 42% of its
 // picture), smaller the further back, in among the two of you.
@@ -1437,7 +1446,7 @@ function backWall(r, room) {
     const size = (o.ratio || .5) * (o.s || 1) * .82;
     return `<div class="hm-mp hm-mpw" style="left:${clamp(+o.x || 50, 0, 100)}%;top:${clamp((+o.y || 30) / 58 * 100, 8, 100).toFixed(1)}%;z-index:${z + 2};font-size:calc(var(--hm-mh, 60px) * ${size.toFixed(3)})">${o.svg || `<span class="hm-mpe">${esc(o.art || '')}</span>`}</div>`;
   }).join('');
-  return `<div class="hm-abs hm-bwall" style="left:${x0.toFixed(2)}%;top:${y0.toFixed(2)}%;width:${(x1 - x0).toFixed(2)}%;height:${(y1 - y0).toFixed(2)}%"><div class="hm-mwin"><i></i></div>${photoWall()}${items}</div>`;
+  return `<div class="hm-abs hm-bwall" style="left:${x0.toFixed(2)}%;top:${y0.toFixed(2)}%;width:${(x1 - x0).toFixed(2)}%;height:${(y1 - y0).toFixed(2)}%">${photoWall()}${items}</div>`;
 }
 function livingPieces(r, room) {
   const F = LVS[G.lv].floors[r.f], dx = dxOf(r);
@@ -1464,12 +1473,26 @@ function photoWall() {
 }
 // what stands on a floor (the house's own furniture, the garden's things): smaller further back, ordered by where it stands
 const propSvg = (svg, x, y, w, cls = '') => `<div class="hm-abs hm-thing${cls ? ' ' + cls : ''}" style="left:${x}%;top:${y}%;width:${(w * depthS(y, floorOfY(y))).toFixed(2)}%;z-index:${Math.round(y * 10)}">${svg}</div>`;
-const THING_FOOT = { bed: [.44, 2.4], table: [.42, 1.6], stove: [.42, 1.8], bench: [.44, 1.2], bear: [.3, .7], lamp: [.18, .5], pethouse: [.42, 1.6], tree: [.12, 1], fridge: [.42, 1.6], shelf: [.44, 1], plant: [.3, .7] };
+const THING_FOOT = { sofa2: [.44, 2.2], ctable: [.4, 1.4], tv: [.44, 1.2], bed: [.44, 2.4], table: [.42, 1.6], stove: [.42, 1.8], bench: [.44, 1.2], bear: [.3, .7], lamp: [.18, .5], pethouse: [.42, 1.6], tree: [.12, 1], fridge: [.42, 1.6], shelf: [.44, 1], plant: [.3, .7] };
 const propThing = (k, x, y, w, cls = '') => {
   const f = THING_FOOT[k];
   if (f && G.obst) addObst(x, y, w * depthS(y, floorOfY(y)) * f[0], f[1], floorOfY(y), k);
   return propSvg(art(k), x, y, w, cls);
 };
+const ACTOR_Z = 2000;   // above everything on the floors (furniture, pieces, pots, the balcony rail: all y·10, under 1000)
+// 呆呆's door: the 宠物屋 in the garden leads into 呆呆的小窝. It wears the room's name, under the two of you.
+function doorHtml(x, y, w) {
+  const f = THING_FOOT.pethouse; if (f && G.obst) addObst(x, y, w * depthS(y, 0) * f[0], f[1], 0, 'pethouse');
+  let nm = '小窝'; try { nm = (API.nestName && API.nestName()) || nm; } catch (e) {}
+  return `<div class="hm-abs hm-thing hm-door" data-door="nest" role="button" tabindex="-1" aria-label="去${esc(nm)}" style="left:${x}%;top:${y}%;width:${(w * depthS(y, 0)).toFixed(2)}%;z-index:${Math.round(y * 10)}">${art('pethouse')}<span class="hm-door-tag">🐾 ${esc(nm)}</span></div>`;
+}
+function doorTap() {
+  const L = LVS[G.lv], d = L.garden_things.find(t => t[0] === 'pethouse'); if (!d) return;
+  const a = P[meK()], sy = clamp(d[2] + 2.4, band(0)[0], band(0)[1]);
+  if (a.fi === 0 && Math.abs(a.x - d[1]) < 6 && Math.abs(a.y - sy) < 4) { goNest(); return; }
+  walkMe(d[1] + (a.x < d[1] ? -3 : 3), sy, 0, { door: 'nest' });
+}
+function goNest() { close(); try { API.openNest(); } catch (e) {} }
 // the front door: the doorway at the front of the 客厅's left wall, where a festival hangs things
 function doorAt(L) { const r = L.rooms[0], F = L.floors[0]; return { x: r.x0, y0: F.front - (F.front - r.top) * DOOR_V, y1: F.front }; }
 // → what goes on the house (h) and what stands on the lawn among the two of you (p)
@@ -1517,8 +1540,9 @@ function renderHouse(opening) {
 function renderProps(L, room, fd) {
   G.obst = [];
   let p = livingPieces(L.rooms[0], room);
-  for (const [k, x, y, w] of L.things) p += propThing(k, x, y, w);
+  for (const [k, x, y, w] of L.things) { p += propThing(k, x, y, w); if (k === 'sofa2') G.sofas.push({ x, y, w }); }
   for (const [k, x, y, w] of L.garden_things) {
+    if (k === 'pethouse') { p += doorHtml(x, y, w); continue; }
     if (k === 'tree' && owns('hm_xtree') && showFest('xmas')) { p += propSvg(XTREE, x + 1, y + .6, w + 1.5, 'hm-glows hm-xtree'); continue; }
     p += propThing(k, x, y, w, k === 'tree' ? 'hm-tree' : '');
   }
@@ -1691,7 +1715,8 @@ function sizeMini() {
   // two seats a sofa; the cushion is 42% up the drawing (sofa_blue's seat), and you sit just into it
   G.seats = [];
   for (const f of G.sofas || []) {
-    const wpx = f.size * mh, half = wpx / 4 / G.W * 100;
+    // the 客厅's own sofa is sized in % of the scene's width (its seat is 42% up its drawing too)
+    const wpx = f.w ? f.w * depthS(f.y, 0) / 100 * G.W : f.size * mh, half = wpx / 4 / G.W * 100;
     G.seats.push({ x: f.x - half, y: f.y + .35, lift: .4 * wpx }, { x: f.x + half, y: f.y + .35, lift: .4 * wpx });
   }
   for (const k of ['cs', 'yy']) if (P[k]) poseSit(P[k]);
@@ -1947,6 +1972,8 @@ function onScenePointer(e) {
   if (potEl) { e.preventDefault(); return potAction(+potEl.dataset.i); }
   const avEl = e.target.closest('.hm-dz-item[data-av]');
   if (avEl) { e.preventDefault(); return avTap(avEl); }
+  const door = e.target.closest('[data-door]');
+  if (door) { e.preventDefault(); return doorTap(); }
   const [tx, ty] = sceneXY(e), hit = nearPot(tx, ty);
   if (hit >= 0) { e.preventDefault(); return potAction(hit); }
   const edge = e.target.closest('.hm-edge');
@@ -2325,8 +2352,11 @@ function avPaint() {
     }
   }
   if (pet && pet.el) pet.el.classList.toggle('hm-groove', on && !!src && !REDUCE);
+  const pc = !!avPiece('computer');
+  if (G.avOpen && !pc) avScreenClose();   // the computer was put away: so is its screen
   if (UI.avNow) {
-    UI.avNow.hidden = !on && !(G.tv && G.tv.on && !G.avOpen);
+    UI.avNow.hidden = !on && !(G.tv && G.tv.on && !G.avOpen && pc);
+    UI.avNow.classList.toggle('hm-av-nopc', !pc);
     if (!UI.avNow.hidden) {
       if (G.avTop) UI.avNow.style.top = (!G.avTop[2] && UI.todo && !UI.todo.hidden ? G.avTop[1] : G.avTop[0]) + 'px';
       const tvOn = G.tv && G.tv.on && !on;
@@ -2366,6 +2396,9 @@ const AV_TABS = [['music', '🎵 音乐'], ['photo', '🖼️ 相册'], ['film',
 const fmtT = (s) => { s = Math.max(0, Math.floor(s || 0)); return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`; };
 function avScreenOpen(tab) {
   if (!UI.avMon) return;
+  // the screen is the computer's: with no computer out there is no screen (the bar under the menus still runs the
+  // speaker's music). Reported 2026-11-30: the bar opened 一起看 in a house that had only a speaker.
+  if (!avPiece('computer')) { say(owns('hm_d_computer') ? '先在 🎨 布置 里把 💻 小电脑摆出来，才有屏幕' : '在 🏠 房子 › 屋里 买一台 💻 小电脑，就能换歌、看相册、看小电影、一起看'); return; }
   auUnlock();
   G.avOpen = true; G.avTab = tab || G.avTab || 'music';
   UI.avMon.hidden = false; UI.root.classList.add('hm-av-open');
@@ -2929,7 +2962,7 @@ function together3(dt) {
         UI.hheart.hidden = false;
         const s = depthS((a.y + b.y) / 2, Math.max(0, a.fi));
         UI.hheart.style.transform = `translate3d(${(((a.x + b.x) / 2) / 100 * G.W).toFixed(1)}px,${((((a.y + b.y) / 2) - 5.6 * s) / 100 * G.H).toFixed(1)}px,0) translate(-50%,-50%) scale(${s.toFixed(2)})`;
-        UI.hheart.style.zIndex = String(Math.round(Math.max(a.y, b.y) * 10) + 3);
+        UI.hheart.style.zIndex = String(ACTOR_Z + Math.round(Math.max(a.y, b.y) * 10) + 3);
       }
     }
   }
@@ -2961,7 +2994,9 @@ function place(a) {
   const s = a.fi === -1 ? .88 : depthS(a.y, a.fi);
   const t = `translate3d(${(a.x / 100 * G.W).toFixed(1)}px,${(a.y / 100 * G.H).toFixed(1)}px,0) translate(-50%,-100%) scale(${s.toFixed(3)})`;
   if (t !== a.tf) { a.tf = t; a.el.style.transform = t; }
-  const z = Math.round(a.y * 10) + 2;
+  // the two of you and the pet are drawn in front of every piece of furniture, wherever you stand (asked 2026-11-30:
+  // 「the characters always front」); among yourselves the nearer one is in front
+  const z = ACTOR_Z + Math.round(a.y * 10) + 2;
   if (z !== a.z) { a.z = z; a.el.style.zIndex = String(z); }
 }
 function frame(t) {
@@ -2981,6 +3016,7 @@ function frame(t) {
       if (af.sit != null && G.seats && G.seats[af.sit]) { a.sit = af.sit; poseSit(a); send('sit', { s: af.sit, x: r1(a.x) }); together(); }
       if (af.act && near()) { playAct(af.act, meK()); send('act', { k: af.act, x: r1(a.x), y: r1(a.y), f: a.fi }); }
       if (af.av) avUse(af.av);
+      if (af.door === 'nest') goNest();
     }
     // the partner sits once their walk to the seat is done
     if (k === peerK() && a.sitWant >= 0 && !a.path.length) { a.sit = a.sitWant; a.sitWant = -1; poseSit(a); together(); }
@@ -3166,7 +3202,7 @@ function houseHtml() {
   const lvRow = (lv) => {
     const L = LVS[lv], id = lv === 2 ? 'hm_lv2' : lv === 3 ? 'hm_lv3' : '', it = HOUSE[id];
     const have = lv <= G.lv, next = lv === G.lv + 1;
-    const desc = lv === 1 ? '客厅（就是你们的小窝）和一个 2 盆花的小花园' : it.tip;
+    const desc = lv === 1 ? '客厅和一个 2 盆花的小花园' : it.tip;
     const btn = have ? `<span class="hm-have">${lv === G.lv ? '现在住这里' : '住过 ✓'}</span>`
       : next ? `<button type="button" class="hm-buy" data-buy="${id}"${c < it.price ? ' disabled' : ''}>${c < it.price ? `还差 🪙 ${it.price - c}` : `升级 🪙 ${it.price}`}</button>`
       : `<span class="hm-have">先升到 Lv${lv - 1}</span>`;
@@ -3175,7 +3211,7 @@ function houseHtml() {
   return `${tabsHtml(HOUSE_TABS, 'lv', 'house-tab')}<div class="hm-lvs">${[1, 2, 3].map(lvRow).join('')}</div>
     <p class="hm-how">升级用小窝币，和小窝的家具是同一个钱包：宠物长大会攒，花园收花也会攒。两个人谁升级都一样，房子是你们两个的。</p>
     <button type="button" class="hm-wide" data-a="arr">🎨 布置我们的家（花园、门前、屋里、墙上）</button>
-    <button type="button" class="hm-wide" data-a="nest">🛋️ 布置客厅（打开小窝摆家具）</button>`;
+    <button type="button" class="hm-wide" data-a="nest">🐾 去${esc((API.nestName && API.nestName()) || '小窝')}（花园的宠物屋也能进去）</button>`;
 }
 function festShopHtml() {
   let c = 0; try { c = API.coins(); } catch (e) {}
@@ -3384,6 +3420,7 @@ html[data-theme="dark"] .hm-root{--hm-ink:#F0EAF8;--hm-sub:#CFC5E6;--hm-line:rgb
 .hm-kw.down{background:linear-gradient(#FFD3E2,#FFB3CB)}.hm-kb.down{background:linear-gradient(#E0508F,#B9366F)}
 .hm-piano-up .hm-ctl{display:none!important}
 .hm-av-open .hm-todo,.hm-av-open .hm-av-now,.hm-av-open .hm-ctl{visibility:hidden}
+.hm-av-nopc .hm-av-t{cursor:default}
 
 /* the night sky: stars that twinkle, a faint Milky Way, the real moon, 流星 (every class hm-, §1.1) */
 .hm-star{position:absolute;width:2px;height:2px;margin:-1px 0 0 -1px;border-radius:50%;background:#FFF8DC;display:none;box-shadow:0 0 3px rgba(255,248,220,.7)}
@@ -3435,6 +3472,9 @@ html[data-theme="dark"] .hm-root{--hm-ink:#F0EAF8;--hm-sub:#CFC5E6;--hm-line:rgb
 @media (prefers-reduced-motion:no-preference){.hm-smoke i{animation:hm-smoke 4.2s ease-out infinite}.hm-smoke i:nth-child(2){animation-delay:-1.4s}.hm-smoke i:nth-child(3){animation-delay:-2.8s}}
 @keyframes hm-smoke{0%{transform:translate(0,0) scale(.5);opacity:0}15%{opacity:.7}100%{transform:translate(16px,-48px) scale(1.9);opacity:0}}
 .hm-thing{transform:translate(-50%,-100%);pointer-events:none}
+.hm-door{pointer-events:auto;cursor:pointer}
+.hm-door-tag{position:absolute;left:50%;bottom:100%;transform:translate(-50%,-2px);white-space:nowrap;font:800 11px/1.3 system-ui,-apple-system,'PingFang SC',sans-serif;color:#6B4A3A;background:#FFF8EE;border:1.5px solid #E2C9A8;border-radius:999px;padding:2px 8px;box-shadow:0 3px 8px -4px rgba(80,50,30,.45);pointer-events:none}
+.hm-night .hm-door-tag{background:#3A3150;color:#F3E6FF;border-color:#5C4E7A}
 .hm-clock{width:calc(var(--hm-u) * 3.4);aspect-ratio:1;transform:translate(-50%,-50%);border-radius:50%;background:#FFFDF8;border:max(2px,calc(var(--hm-u) * .42)) solid #C99B74;box-shadow:0 1px 3px rgba(60,40,20,.3),inset 0 -2px 3px rgba(120,90,60,.15);pointer-events:none;box-sizing:border-box}
 .hm-night .hm-clock{background:#E5DCCD;border-color:#8E6E52}
 .hm-clock i{position:absolute;left:50%;bottom:50%;width:2px;margin-left:-1px;height:28%;background:#5A4A3A;border-radius:1px;transform-origin:50% 100%}

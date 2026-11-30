@@ -1451,11 +1451,11 @@ the garden), 首页's 今天 when a pot wants water or a flower is out (§7.36),
 「🏡 带它回家 · 去花园」 in the 小窝's panel. Overlay z-index 150, the
 seed sheet 155, `game-cover` like the games (§7.32).
 
-- **The 客厅 is their 小窝.** `api.room()` hands over the 小窝's own pieces
-  (`_stackOrder`, wall and floor only), paper and floor; the 客厅 draws them at
-  their own x/y, sized by `--hm-mh` = min(36% of the room's width, 62% of its
-  height). The 小窝 itself uses 33–43%, so a layout that fits the 小窝 fits the
-  客厅. The other rooms have their own furniture.
+- **The 客厅 has its own furniture (since 2026-11-30; it used to copy the 小窝).** Reported with a screenshot: the
+  小窝 and the house looked the same — the 客厅 showed 呆呆's blue sofa, table, pink bed and Halloween pieces, and 🏠 房子
+  even said 「布置客厅（打开小窝摆家具）」. Now `roomLook()` brings nothing of the 小窝 in; every level's 客厅 has a
+  built-in sage 双人沙发 (`sofa2`, where 一起坐沙发 happens), 茶几 (`ctable`), 电视柜 (`tv`), a lamp, a plant and its
+  own window (`win`), and is decorated from 🏠 房子 like the other rooms. See 「呆呆的小窝 and 我们的家」 below.
 - **Full screen, like a game** (asked for the same day, with 「make the design
   more user friendly」). The house is a 4:3 box, 100 units wide (x runs to 132 at
   Lv2, 142 at Lv3), drawn by `onResize`: on an upright phone about 58 units to
@@ -1514,10 +1514,10 @@ seed sheet 155, `game-cover` like the games (§7.32).
   pieces, clear of the window. The save holds photo ids; the photo's current
   address comes from the app (`api.photo(id)`), so an expired link is never
   stored, and a deleted photo simply isn't hung.
-- **一起坐沙发:** any 🛋️ piece in the 小窝 is a sofa with two seats. Sitting is
-  only a pose where you stand — the drawing is lifted onto the cushion (42% up
-  sofa_blue's drawing) — so walking, stairs and saving never see it; `sit` and
-  `up` travel live, and any move stands you up. Two on one sofa: 💕.
+- **一起坐沙发:** the 客厅's own `sofa2` has two seats (`G.sofas` gets `{x, y, w}` from the built-in, sized in % of the
+  scene; the seat is 42% up the drawing). Sitting is only a pose where you stand — the drawing is lifted onto the
+  cushion — so walking, stairs and saving never see it; `sit` and `up` travel live, and any move stands you up. Two
+  on one sofa: 💕.
 
 ### 3D, and walking anywhere on a floor (2026-11-26)
 
@@ -1538,10 +1538,10 @@ Asked for: 「make it can move up and down also and make it more 3D and more rea
   fence, stepping stones to the door, the pond in front. Night, dusk, the seasons and 圣诞's snow are colours
   chosen when it is drawn (`tickDay` redraws on a change), not CSS filters.
 - **What stands on a floor goes in with the two of you** (`.hm-props` inside the actors layer, no stacking
-  context of its own): the 小窝's floor pieces (its floor is the lower 42% of its picture, mapped onto the 客厅's
-  floor in perspective), the house's furniture, the garden's things, the pots, the balcony's front rail — each
-  `z-index` by where its feet are, so you walk behind the sofa or in front of it. The 小窝's wall pieces, window
-  and the photo wall hang on the 客厅's back wall (`.hm-bwall`).
+  context of its own): the house's furniture, the garden's things, the pots, the balcony's front rail — each
+  `z-index` by where its feet are. **The two of you and the pet are always in front of all of it** (`ACTOR_Z` = 2000
+  on top of y·10; asked 2026-11-30: 「the characters always front」): standing behind the sofa you are drawn over it,
+  and you still walk round it, never through it. The photo wall hangs on the 客厅's back wall (`.hm-bwall`).
 - **Walls are wall at the back and a doorway at the front** (`walls(fi)`, `passY(fi)`: the front 42% of a floor).
   Walking with the stick or keys, a wall is solid there (`wallStop` stops you against it and keeps you from
   stepping back into it from the doorway); a tap that needs to get past one goes forward to the doorways, along,
@@ -1715,8 +1715,9 @@ better experience」. Outside festivals the 小店 had sold one thing, the 花�
     spot, so a drag slides round things instead of through them, and so does a piece put out from the tray or nudged with
     the keys. Saved places are clamped on drawing, so an upgrade that moves walls never leaves a piece inside one.
 - **Front and back, the house's own rule:** a piece is nearer the further down the scene its feet are (`z = y × 10`),
-  among the two of you, the pet and the furniture; a rug lies under everyone (z 3); a wall piece hangs behind everything
-  on the floors (z 2); the balcony's rail stays in front of what stands on the balcony. You walk round big pieces — **but
+  among the furniture; the two of you and the pet are in front of all of it (`ACTOR_Z`); a rug lies under everyone
+  (z 3); a wall piece hangs behind everything on the floors (z 2); the balcony's rail stays in front of the pieces on
+  the balcony. You walk round big pieces — **but
   never across the front strip of a floor** (`passY`), where you go from room to room: a wardrobe dropped in a doorway
   would otherwise have shut someone in.
 - **布置 mode** (`arrOpen` from 🏠 房子 or 「去摆」): the walking buttons and menus give way to a top bar and a tray of your
@@ -1736,6 +1737,26 @@ overlays belong inside `.hm-root`. The demo store keeps a save as `{ data, rev }
 — beds, pots, the pond, rugs, walls, windows —, walking round, z-order, night glow, the lamp, the keyboard, festival tab,
 360–1280 both themes, reduced motion); `tools/home-live-test.js` §9b (bought in the real 小店, seen on the other phone,
 moving while dragged, the drop, the flip and 收起 followed, the server's save).
+
+### 🐾 呆呆的小窝 and 我们的家 — one room each (2026-11-30)
+
+Asked with a screenshot of the 小窝: 「what different this and the house … need to be more indicate specific like that is
+the room for 呆呆 then the 房子 is the main house, the decoration also cant be same ady」. A plan page with mockups made
+on the real house came back 「this can push」 (the recommended options), with 「the characters always front」 on the way.
+
+- **Names:** the pet's room is 「${petName}的小窝」 (`nestName()`, follows a rename; 「小窝」 with no pet) on 一起's tile,
+  the page header, 「装扮呆呆的小窝」 (index.html `.pet-decor-name`) and its shop; the way back is 「🏡 回我们的家」. 小窝币
+  is the currency and keeps its name.
+- **呆呆's door is the garden's 宠物屋** (every level; 小木屋 got one): `doorHtml` draws it with a 「🐾 呆呆的小窝」 tag (under
+  the two of you), `data-door="nest"`; a tap walks you there (`after.door`) and `goNest()` closes the house and opens the
+  小窝. 🏠 房子 has 「🐾 去呆呆的小窝」 too. The house API gives `nestName`.
+- **Nothing is sold in both shops.** 小窝's `retired: true` pieces (小壁炉, 星星彩灯) and the house's `DECO_RETIRED`
+  (鱼缸, 猫爬架) are off sale — `decorInSeason` / `decoCards` — and keep working for anyone who owns one. The garden's
+  festival pieces were redrawn as different objects: 南瓜小路灯, 月亮小路灯, 红灯笼串 (same ids, so owned ones simply look
+  new). 合照 differ by name (全家福 / 我们俩的合照).
+- **New in 呆呆的小窝's shop:** 宠物软窝 60, 食盆水盆 30, 玩具篮 40, 小帐篷 70, 骨头抱枕 35, 猫爬架 70 (codes `bl`–`bq`, never
+  reassign), and 圣诞小窝垫 (`br`, 圣诞) and 骨头彩旗 (`bs`, 节日) in place of the retired two. decor-buy needs no change
+  (it records whatever id is bought).
 
 ### 🌠 The night sky — stars that twinkle, the real moon, 流星 (2026-11-30)
 
@@ -1837,9 +1858,13 @@ same second, louder near the speaker, the pet sways, 💞 互动 gets 跳舞.
 - **While the computer's screen is open, `say()` speaks on the screen** (`.hm-av-say`). The house's toast lives in the
   scene's layer, which is under the screen whatever its z-index — a test that checked `z-index > 70` passed while
   the message was invisible; the test now measures that the message is inside the screen.
-- **🔒 The 周年 film's replay can be locked** (`ANV_REPLAY_LOCK` in app.js; asked 2026-11-30 while a new cut is made):
-  🎬 小电影 lists it as 「🔒 整理中」 and `playFilm('anniv')` refuses. Only the ordinary-day replay — on the day itself
-  (`annivOccasion()`) it opens as always. Set it back to `false` only after the user has seen the new cut.
+- **🎬 小电影 holds ONE 周年 film, from 两周年 on** (`_anvFilmOcc`, `ANV_FIRST = 2`; asked 2026-11-30: 「skip 一周年
+  only show 二周年 and future … lock until 24-12-2026 only can auto unlock」): the latest occasion whose day has come, to
+  replay; before that, the next one, 「🔒 还有 N 天」, unlocking by itself on its day (the device's date, like the film;
+  the 悄悄话 inside stays the server's to release, §7.258).
+- **The screen is the computer's.** `avScreenOpen` refuses with no computer placed (「在 🏠 房子 › 屋里 买一台 💻 小电脑…」),
+  and putting the computer away closes it; the bar under the menus still runs the speaker's music. Reported 2026-11-30:
+  the bar opened 一起看 in a house that had only a speaker.
 - **🎹** ten white keys and their black ones, an octave down / up; a laptop's A–; and W E T Y U O P. A key sounds at the
   piano and travels as `pk` (≤ 16 a second); the partner's phone plays it from the piano's place.
 - **💃 跳舞** joins 💞 互动 only while a song plays; the pet sways to the beat. All of it still under reduced motion.

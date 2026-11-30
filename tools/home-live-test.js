@@ -240,6 +240,8 @@ const openHouse = async (P) => { await P.p.evaluate(() => App.openHome()); await
   ok(/一起坐在沙发上/.test((await toastOf(A.p)) + (await toastOf(B.p))), '「一起坐在沙发上 💕」');
   await toGarden(B.p);
   ok(await until(A.p, () => document.querySelectorAll('.hm-ch.hm-sit').length === 1, null, 8000), 'B2 gets up and walks off; on A1\'s phone too');
+  // the 客厅's own sofa is on its left, so from it A1 still sees the near half of the garden: B2 goes to the far end
+  await idle(B.p); await B.p.evaluate(() => HomeGame.test.walk(3, 0)); await idle(B.p);
 
   console.log('\n8c. Off the screen: a tag at the edge walks you to them');
   ok(await until(A.p, () => { const e = document.querySelector('.hm-edge'); return !!e && !e.hidden && e.classList.contains('hm-edge-l') && /B2/.test(e.textContent); }, null, 10000), 'B2 walked off A1\'s screen to the left: a 「‹ B2」 tag at that edge');

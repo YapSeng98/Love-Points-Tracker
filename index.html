@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, viewport-fit=cover">
   <!-- HTML freshness marker: app.js checks this and force-reloads once if the
        cached index.html is older than the running app.js expects -->
-  <meta name="app-html-v" content="2026.11.30a">
+  <meta name="app-html-v" content="2026.11.30b">
   <title>🐾 恋爱积分簿</title>
   <script>
     // Stamp theme AND time-of-day before first paint (no flash).
@@ -4592,7 +4592,7 @@
     <div id="pet-exp-bar"></div>
     <div id="pet-contrib"></div>
     <button class="pet-decor-open" onclick="App.openDecor()">
-      🛍 装扮小窝 <span class="pet-coin-pill" id="pet-coin-pill">🪙 0</span>
+      🛍 <span class="pet-decor-name">装扮小窝</span> <span class="pet-coin-pill" id="pet-coin-pill">🪙 0</span>
     </button>
     <div class="pet-hint">💡 签到、记分、写情书、加回忆都会让它长大 · 点它试试</div>
   </div>
@@ -4603,7 +4603,7 @@
   <div class="modal-sheet">
     <div class="modal-handle"></div>
     <div class="decor-head">
-      <div class="modal-title" style="margin:0">🛍 装扮小窝</div>
+      <div class="modal-title" style="margin:0">🛍 <span class="pet-decor-name">装扮小窝</span></div>
       <div class="decor-coins" id="decor-coins">🪙 0</div>
     </div>
     <p class="decor-note">小窝币来自宠物的成长，<b>不会花掉你们的爱心积分</b> 💕</p>

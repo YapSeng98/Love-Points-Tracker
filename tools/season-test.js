@@ -96,8 +96,8 @@ const shot = (p, name) => p.screenshot({ path: `${SHOTS}/season_${name}.png` });
   s = await stock('2026-11-02'); ok(has(s, HAL), '11-02：万圣节最后一天');
   s = await stock('2026-11-03'); ok(none(s, HAL) && has(s, AUT), '11-03：万圣节下架，秋还在');
   s = await stock('2026-12-01'); ok(none(s, AUT), '12-01：秋下架');
-  s = await stock('2026-12-05'); ok(has(s, ['fireplace', 'xmas_socks', 'gingerbread', 'snow_globe_26']) && !s.includes('xmas_tree'), '12-05：圣诞 4 件先上，圣诞树 12-10');
-  s = await stock('2026-12-10'); ok(s.includes('xmas_tree') && s.includes('star_string'), '12-10：圣诞树、星星彩灯上架');
+  s = await stock('2026-12-05'); ok(has(s, ['xmas_cushion', 'xmas_socks', 'gingerbread', 'snow_globe_26']) && !s.includes('xmas_tree') && !s.includes('fireplace'), '12-05：圣诞 4 件先上（圣诞小窝垫代替小壁炉：壁炉只在我们的家卖），圣诞树 12-10');
+  s = await stock('2026-12-10'); ok(s.includes('xmas_tree') && s.includes('bone_bunting') && !s.includes('star_string'), '12-10：圣诞树、骨头彩旗上架（星星串灯只在我们的家卖）');
   s = await stock('2027-10-12'); ok(!s.includes('pumpkin_cottage_26') && has(s, ['jack_lantern', 'ghost_plush']), '2027-10-12：南瓜灯回来了，2026 南瓜小屋不会再卖');
   s = await stock('2027-09-05'); ok(s.includes('mooncake_box_27') && !s.includes('moon_rabbit_26'), '2027 中秋：卖 2027 月饼礼盒，不卖 2026 月兔');
   await probeCtx.close();
@@ -443,7 +443,7 @@ const shot = (p, name) => p.screenshot({ path: `${SHOTS}/season_${name}.png` });
     await p.evaluate(() => App.showPetHome()); await sleep(400);
     await p.evaluate(() => { App.decorTab('wall'); App.openDecor(); }); await sleep(400);
     const order = await p.$$eval('#decor-grid .decor-card', a => a.map(c => (c.querySelector('.decor-new') ? '🆕' : '') + c.querySelector('.decor-name').textContent));
-    ok(order.slice(0, 3).join() === '🆕两周年相框,🆕星星彩灯,🆕圣诞袜' && !order.slice(3).some(n => n.startsWith('🆕')),
+    ok(order.slice(0, 3).join() === '🆕两周年相框,🆕骨头彩旗,🆕圣诞袜' && !order.slice(3).some(n => n.startsWith('🆕')),
       `好久没逛商店：新的在前、最新的最前 → ${order.slice(0, 4).join('、')}…`);
     await ctx.close();
   }

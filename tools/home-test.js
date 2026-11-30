@@ -253,13 +253,13 @@ const go = async (p, where) => { await sheet(p, 'garden'); await p.click(`.hm-sh
     const front = await st(p);
     ok(back.cs.where === '客厅' && Math.abs(back.cs.y - (B0 + .6)) < .5 && Math.abs(front.cs.y - (F0 - .3)) < .5, `a tap walks to that spot, how far back included (y ${back.cs.y.toFixed(1)} → ${front.cs.y.toFixed(1)})`);
     ok(back.cs.s < front.cs.s - .15 && back.cs.z < front.cs.z, `further back is drawn smaller and further behind (${back.cs.s.toFixed(2)} at the back, ${front.cs.s.toFixed(2)} at the front)`);
-    // the furniture: behind it when you stand further back, in front of it when you stand nearer
-    const sofa = await p.evaluate(() => { const e = [...document.querySelectorAll('.hm-props .hm-mpf')].find(e => /7FB3DC/i.test(e.innerHTML)); return e ? { x: parseFloat(e.style.left), y: parseFloat(e.style.top), z: +e.style.zIndex } : null; });
+    // the furniture: the two of you are drawn in front of it wherever you stand, behind it or in front (「the characters always front」)
+    const sofa = await p.evaluate(() => { const e = [...document.querySelectorAll('.hm-props .hm-thing')].find(e => /A8D2B1/i.test(e.innerHTML)); return e ? { x: parseFloat(e.style.left), y: parseFloat(e.style.top), z: +e.style.zIndex } : null; });
     await p.evaluate(([x, y]) => HomeGame.test.teleport(x, 0, y), [sofa.x, sofa.y - 1.6]); await sleep(150);
     const behind = (await st(p)).cs.z;
     await p.evaluate(([x, y]) => HomeGame.test.teleport(x, 0, y), [sofa.x, sofa.y + 1.6]); await sleep(150);
     const before = (await st(p)).cs.z;
-    ok(sofa && behind < sofa.z && before > sofa.z, `behind the sofa and in front of it (z ${behind} < sofa ${sofa.z} < ${before})`);
+    ok(sofa && behind > sofa.z && before > sofa.z && behind < before, `in front of the 客厅's sofa from behind it and in front of it (sofa z ${sofa.z} < you ${behind} / ${before})`);
     // walls: the back part stops you; the doorway at the front lets you through
     await p.evaluate(([y]) => HomeGame.test.teleport(88, 0, y), [B0 + .4]); await sleep(150);
     await p.evaluate(() => HomeGame.test.hold(1, 0)); await sleep(900); await p.evaluate(() => HomeGame.test.stop()); await sleep(200);
@@ -269,10 +269,11 @@ const go = async (p, where) => { await sheet(p, 'garden'); await p.click(`.hm-sh
     const through = await st(p);
     ok(stopped.cs.x < 92 && stopped.cs.where === '客厅' && through.cs.x > 93, `at the back the wall stops you (x ${stopped.cs.x.toFixed(1)}); at the front you go through the doorway (x ${through.cs.x.toFixed(1)}, ${through.cs.where})`);
     // a tap from the back of one room to the back of another goes round by the doorways
-    await p.evaluate(([y]) => HomeGame.test.teleport(60, 0, y), [B0 + .4]); await sleep(150);
+    // (from x 70: behind the 客厅's own sofa the first step is round the sofa, not forward — the furniture is real now)
+    await p.evaluate(([y]) => HomeGame.test.teleport(70, 0, y), [B0 + .4]); await sleep(150);
     const r = await p.evaluate(([y]) => HomeGame.test.route(120, y, 0), [B0 + .4]);
     // (round the sofa and the kitchen table on the way: what matters is out through the front, every wall crossed in its doorway)
-    const wl = (await p.evaluate(() => HomeGame.test.geo().walls[0])).filter(w => w > 60 && w < 120), pts = [{ x: 60, y: B0 + .4 }, ...r], cross = [];
+    const wl = (await p.evaluate(() => HomeGame.test.geo().walls[0])).filter(w => w > 70 && w < 120), pts = [{ x: 70, y: B0 + .4 }, ...r], cross = [];
     for (let i = 1; i < pts.length; i++) for (const w of wl) { const a = pts[i - 1], b = pts[i]; if ((a.x - w) * (b.x - w) < 0) cross.push(a.y + (b.y - a.y) * (w - a.x) / (b.x - a.x)); }
     const end = r[r.length - 1], dup = r.some((q, i) => i && Math.hypot(q.x - r[i - 1].x, q.y - r[i - 1].y) < .3);
     ok(r[0].y >= PY && cross.length === wl.length && cross.every(y => y >= PY - .01) && Math.abs(end.y - (B0 + .4)) < .01 && end.x === 120 && !dup, `the back of the 客厅 → the back of the kitchen: forward to the doorways, along, and back (${r.map(q => q.x.toFixed(0) + ',' + q.y.toFixed(0)).join(' → ')})`);
@@ -444,34 +445,48 @@ const go = async (p, where) => { await sheet(p, 'garden'); await p.click(`.hm-sh
   }
 
   if (want(8)) {
-  console.log('\n8. The 客厅 is their own 小窝, and the doors');
+  console.log('\n8. The 客厅 has its own furniture; 呆呆的小窝 is 呆呆\'s, and its door is in the garden (2026-11-30)');
   {
     const { p, ctx, errs } = await open(browser, { data: seed({ entries: POINTS() }) });
     await enter(p);
-    const pieces = await p.evaluate(() => [...document.querySelectorAll('.hm-bwall .hm-mp, .hm-props .hm-mpf')].map(e => (e.classList.contains('hm-mpw') ? 'wall:' : 'floor:') + (e.querySelector('svg') ? 'svg' : 'emoji')));
-    ok(pieces.length === 4 && pieces.every(x => /svg$/.test(x)) && pieces.some(x => /^wall/.test(x)) && pieces.some(x => /^floor/.test(x)), `the 客厅 holds the 4 pieces the 小窝 has, drawn the same way, on its back wall and its floor (${pieces.join(' ')})`);
-    const inside = await p.evaluate(() => { const st = HomeGame.test.state(), L = HomeGame.test.LVS[st.lv], r0 = L.rooms[0], F = L.floors[0], b = document.querySelector('.hm-band').getBoundingClientRect(), X = (x) => b.left + (x - st.camX) * st.W / 100, Y = (y) => b.top + y / 100 * st.H, m = { left: X(r0.x0), right: X(r0.x1), top: Y(r0.top), bottom: Y(F.front) }; return [...document.querySelectorAll('.hm-bwall .hm-mp, .hm-props .hm-mpf')].every(e => { const r = e.getBoundingClientRect(); return r.width > 8 && r.left >= m.left - 1 && r.right <= m.right + 1 && r.bottom <= m.bottom + 1; }); });
-    ok(inside, 'every piece sits inside the room, at a size you can see');
-    // 一起坐沙发: the 小窝's own sofa is a seat
-    ok(await p.evaluate(() => !document.querySelector('[data-a="sit"]').hidden), 'their sofa is in the 客厅, so there is 🛋️ 坐下');
+    const look = await p.evaluate(() => ({ nest: document.querySelectorAll('.hm-bwall .hm-mp, .hm-props .hm-mpf, .hm-mwin').length,
+      own: ['A8D2B1', 'DDB389', '3A3550'].map((c) => [...document.querySelectorAll('.hm-props .hm-thing')].some((e) => e.innerHTML.includes(c))) }));
+    ok(look.nest === 0 && look.own.every(Boolean), `the 客厅 copies nothing of 呆呆的小窝 any more and has its own sofa, coffee table and TV (${look.own})`);
+    const inside = await p.evaluate(() => { const st = HomeGame.test.state(), L = HomeGame.test.LVS[st.lv], r0 = L.rooms[0], b = document.querySelector('.hm-band').getBoundingClientRect(), X = (x) => b.left + (x - st.camX) * st.W / 100;
+      return [...document.querySelectorAll('.hm-props .hm-thing')].filter((e) => /A8D2B1|DDB389|3A3550/.test(e.innerHTML)).every((e) => { const r = e.getBoundingClientRect(); return r.width > 20 && r.left >= X(r0.x0) - 2 && r.right <= X(r0.x1) + 2; }); });
+    ok(inside, 'its furniture stands inside the 客厅, at a size you can see');
+    // 一起坐沙发: the 客厅's own sofa is the seat
+    ok(await p.evaluate(() => !document.querySelector('[data-a="sit"]').hidden), 'the 客厅\'s sofa is a seat: there is 🛋️ 坐下');
     await p.click('[data-a="sit"]'); await idle(p); await sleep(250);
     const sat = await p.evaluate(() => {
       const el = document.querySelector('.hm-ch.hm-me'), ch = el.querySelector('svg').getBoundingClientRect();
-      const sofa = [...document.querySelectorAll('.hm-props .hm-mpf')].find(e => /7FB3DC/i.test(e.innerHTML)).getBoundingClientRect();
+      const so = [...document.querySelectorAll('.hm-props .hm-thing')].find(e => /A8D2B1/i.test(e.innerHTML)), sofa = so.getBoundingClientRect();
       const feet = ch.top + ch.height * (100 / 112);   // where the feet are in the drawing
-      return { sit: el.classList.contains('hm-sit'), label: document.querySelector('[data-a="sit"]').textContent, feet, top: sofa.top, bottom: sofa.bottom, cx: ch.x + ch.width / 2, l: sofa.left, r: sofa.right, where: HomeGame.test.state().cs.where };
+      return { sit: el.classList.contains('hm-sit'), label: document.querySelector('[data-a="sit"]').textContent, feet, top: sofa.top, bottom: sofa.bottom, cx: ch.x + ch.width / 2, l: sofa.left, r: sofa.right, where: HomeGame.test.state().cs.where, front: +el.style.zIndex > +so.style.zIndex };
     });
-    ok(sat.sit && /站起来/.test(sat.label) && sat.where === '客厅', `CS walked to the sofa and sat down (${sat.label})`);
+    ok(sat.sit && /站起来/.test(sat.label) && sat.where === '客厅' && sat.front, `CS walked to the sofa and sat down, drawn in front of it (${sat.label})`);
     ok(sat.feet > sat.top + (sat.bottom - sat.top) * .3 && sat.feet < sat.bottom && sat.cx > sat.l && sat.cx < sat.r, `on the cushion — not floating above it or sunk into the floor (feet ${sat.feet.toFixed(0)}, sofa ${sat.top.toFixed(0)}–${sat.bottom.toFixed(0)})`);
     await p.screenshot({ path: `${SHOTS}/home_sit.png` });
     await go(p, 'garden'); await sleep(150);
     ok(await p.evaluate(() => !document.querySelector('.hm-ch.hm-me').classList.contains('hm-sit') && /坐下/.test(document.querySelector('[data-a="sit"]').textContent)), 'walking away stands up');
     await idle(p);
-    await sheet(p, 'house'); await p.click('[data-a="nest"]'); await sleep(900);
-    ok(await p.evaluate(() => !document.querySelector('.hm-root') && document.getElementById('pet-page')?.classList.contains('open')), '布置客厅 opens the 小窝');
-    ok(await p.evaluate(() => !!document.querySelector('.pet-panel .hm-open')), 'the 小窝 has a door back to the house');
+    await sheet(p, 'house');
+    ok(/去呆呆的小窝/.test(await p.textContent('.hm-sheet [data-a="nest"]')) && !/布置客厅/.test(await p.textContent('.hm-sheet')), `🏠 房子 says where 呆呆's room is, and no longer sends you there to furnish the 客厅 (「${(await p.textContent('.hm-sheet [data-a="nest"]')).trim()}」)`);
+    await p.click('[data-a="nest"]'); await sleep(900);
+    ok(await p.evaluate(() => !document.querySelector('.hm-root') && document.getElementById('pet-page')?.classList.contains('open')), '…and its button opens 呆呆的小窝');
+    const nest = await p.evaluate(() => ({ title: document.getElementById('pet-page-name').textContent, decor: [...document.querySelectorAll('.pet-decor-name')].map((e) => e.textContent), back: document.querySelector('.pet-panel .hm-open')?.textContent || '' }));
+    ok(nest.title === '呆呆的小窝' && nest.decor.every((d) => d === '装扮呆呆的小窝'), `the room says whose it is: 「${nest.title}」, 「${nest.decor[0]}」`);
+    ok(/回我们的家/.test(nest.back), `and has a door back to the house: 「${nest.back.trim()}」`);
     await p.click('.pet-panel .hm-open'); await p.waitForFunction(() => !!document.querySelector('.hm-root'), null, { timeout: 8000 }).catch(() => {});
     ok(await p.evaluate(() => !!document.querySelector('.hm-root') && !document.getElementById('pet-page')?.classList.contains('open')), '…which opens it again');
+    // 呆呆's door: the garden's 宠物屋, with the room's name on it; a tap walks you there and in
+    await idle(p); await p.waitForSelector('[data-door="nest"]', { timeout: 6000 }).catch(() => {});
+    const door = await p.evaluate(() => { const d = document.querySelector('[data-door="nest"]'); return d ? { tag: d.querySelector('.hm-door-tag').textContent, z: +d.style.zIndex } : null; });
+    ok(door && /呆呆的小窝/.test(door.tag) && door.z < 2000, `the garden's 宠物屋 says 「${door && door.tag}」, under the two of you`);
+    await p.evaluate(() => HomeGame.test.walk(30, 0)); await idle(p); await settle(p);
+    await p.click('[data-door="nest"]'); await p.waitForFunction(() => document.getElementById('pet-page')?.classList.contains('open'), null, { timeout: 8000 }).catch(() => {});
+    ok(await p.evaluate(() => !document.querySelector('.hm-root') && document.getElementById('pet-page')?.classList.contains('open')), 'a tap on the 宠物屋 walks you there and into 呆呆的小窝');
+    await p.click('.pet-panel .hm-open'); await p.waitForFunction(() => !!document.querySelector('.hm-root'), null, { timeout: 8000 }).catch(() => {});
     ok(!errs.length, `no page errors ${errs.slice(0, 2)}`);
     await ctx.close();
   }
@@ -764,8 +779,8 @@ const go = async (p, where) => { await sheet(p, 'garden'); await p.click(`.hm-sh
     const S = () => st(p);
     const obst = await p.evaluate(() => HomeGame.test.obst());
     const kinds = [...new Set(obst.map(o => o.what))];
-    ok(['🛋️', 'bed', 'table', 'stove', 'fridge', 'shelf', 'bench', 'pot'].every(k => kinds.includes(k)), `everything standing on a floor is something to walk round: ${kinds.join(' ')}`);
-    const sofa = obst.find(o => o.what === '🛋️'), g = await p.evaluate(() => HomeGame.test.geo());
+    ok(['sofa2', 'ctable', 'tv', 'bed', 'table', 'stove', 'fridge', 'shelf', 'bench', 'pot', 'pethouse'].every(k => kinds.includes(k)), `everything standing on a floor is something to walk round, the 客厅's own sofa / coffee table / TV and 呆呆's 宠物屋 included: ${kinds.join(' ')}`);
+    const sofa = obst.find(o => o.what === 'sofa2'), g = await p.evaluate(() => HomeGame.test.geo());
     const cx = (sofa.x0 + sofa.x1) / 2;
     ok(!(await p.evaluate(([f, x0, y0, x1, y1]) => HomeGame.test.clearLine(f, x0, y0, x1, y1), [0, cx, sofa.y1 + .6, cx, g.band[0][0] + .3])) && await p.evaluate(([f, x, y0, y1]) => HomeGame.test.clearLine(f, x, y0, x, y1), [0, sofa.x1 + .8, sofa.y1 + .6, g.band[0][0] + .3]), 'there is no straight line through the sofa, and there is one beside it');
     await p.evaluate(([x, y]) => HomeGame.test.teleport(x, 0, y), [cx, sofa.y1 + .7]); await sleep(150);
@@ -837,7 +852,7 @@ const go = async (p, where) => { await sheet(p, 'garden'); await p.click(`.hm-sh
         copies: [T.dzDef('hm_d_bush_3') && T.dzDef('hm_d_bush_3').n, T.dzDef('hm_d_bush_4'), T.dzDef('hm_d_piano_2'), T.dzDef('hm_x'), T.dzDef('hm_rabbit~2') && T.dzDef('hm_rabbit~2').n] }; });
     ok(cat.n === 37 && cat.by.join() === '14,15,8' && !cat.bad.length, `37 pieces (the 35 and the 小音箱 / 小电脑): ${cat.by.join(' / ')} for the garden, the rooms and the walls, each with a drawing, a price and a size${cat.bad.length ? ' — missing: ' + cat.bad : ''}`);
     ok(cat.cls.every((c) => /^hm-dz-|^hm-av-|^hm-bulbglass$/.test(c)), `their drawings' classes are their own (${cat.cls.join(' ')}) — the pinwheel's first one was the pet's .hm-pin`);
-    ok(cat.copies[0] === '圆圆灌木 3' && cat.copies[1] === null && cat.copies[2] === null && cat.copies[3] === null && cat.copies[4] === '小兔子灯', `copies have their own ids, up to each piece's limit (${JSON.stringify(cat.copies)})`);
+    ok(cat.copies[0] === '圆圆灌木 3' && cat.copies[1] === null && cat.copies[2] === null && cat.copies[3] === null && cat.copies[4] === '小月亮路灯', `copies have their own ids, up to each piece's limit; the garden's 中秋 piece is a 月亮小路灯 now (${JSON.stringify(cat.copies)})`);
     // the shop
     await sheet(p, 'shop');
     const shop = await p.evaluate(() => ({ title: document.querySelector('.hm-sheet-top b').textContent, tabs: [...document.querySelectorAll('.hm-sheet [data-shop-tab]')].map((x) => x.textContent), on: document.querySelector('.hm-sheet .hm-dz-tab.on').dataset.shopTab, cards: document.querySelectorAll('.hm-sheet .hm-dz-it').length, art: document.querySelectorAll('.hm-sheet .hm-dz-it svg').length }));
@@ -849,8 +864,8 @@ const go = async (p, where) => { await sheet(p, 'garden'); await p.click(`.hm-sh
     const hr = await p.evaluate(() => ({ cards: document.querySelectorAll('.hm-sheet .hm-dz-it').length, piano: !!document.querySelector('.hm-sheet [data-buy="hm_d_piano"]'), bush: !!document.querySelector('.hm-sheet [data-buy="hm_d_bush"]'), how: document.querySelector('.hm-sheet .hm-how').textContent }));
     await p.click('.hm-sheet [data-house-tab="wall"]'); await sleep(150);
     const hw = await p.evaluate(() => document.querySelectorAll('.hm-sheet .hm-dz-it').length);
-    ok(hs.tabs.join('|') === '房子|屋里 15|墙上 8' && hs.on === 'lv' && hs.lvs === 3 && hs.arr, `🏠 房子 has 房子 / 屋里 / 墙上, opening on the house itself (${hs.tabs.join(' ')})`);
-    ok(hr.cards === 15 && hr.piano && !hr.bush && hw === 8 && /🎁 小店/.test(hr.how), `屋里 sells the 15 room pieces and 墙上 the 8 wall pieces — no garden piece, and it says where those are (${hr.cards} / ${hw})`);
+    ok(hs.tabs.join('|') === '房子|屋里 13|墙上 8' && hs.on === 'lv' && hs.lvs === 3 && hs.arr, `🏠 房子 has 房子 / 屋里 / 墙上, opening on the house itself (${hs.tabs.join(' ')})`);
+    ok(hr.cards === 13 && hr.piano && !hr.bush && hw === 8 && /🎁 小店/.test(hr.how), `屋里 sells the 13 room pieces (鱼缸 and 猫爬架 are 呆呆的小窝's) and 墙上 the 8 wall pieces — no garden piece, and it says where those are (${hr.cards} / ${hw})`);
     const shopHasRoom = await p.evaluate(async () => { document.querySelector('[data-sheet="shop"]').click(); await new Promise((r) => setTimeout(r, 150)); return !!document.querySelector('.hm-sheet [data-buy="hm_d_piano"], .hm-sheet [data-buy="hm_d_picture"]'); });
     ok(!shopHasRoom, 'and the 小店 sells no room or wall piece');
     const c0 = await p.evaluate(() => App.coinsTest ? App.coinsTest() : null);
@@ -1166,11 +1181,18 @@ const go = async (p, where) => { await sheet(p, 'garden'); await p.click(`.hm-sh
     await p.click('[data-avtab="film"]'); await sleep(500);
     const fl = await p.evaluate(() => [...document.querySelectorAll('.hm-av-film b')].map((b) => b.textContent));
     ok(fl.length >= 1, `小电影 lists the films (${fl.join(' / ')})`);
-    // 🔒 the 周年 film's replay is locked while a new cut is made: listed, no 重看, and asking to play it does nothing
-    const lk = await p.evaluate(async () => ({ btn: !!document.querySelector('.hm-av-pane [data-film^="anniv"]'),
-      locks: [...document.querySelectorAll('.hm-av-film')].filter((r) => /周年|千天/.test(r.textContent)).map((r) => (r.querySelector('.hm-av-lock') || {}).textContent || ''),
-      play: await window.HomeGame.test.api().playFilm('anniv', ''), film: !!document.getElementById('anv-root') }));
-    ok(!lk.btn && lk.locks.length >= 1 && lk.locks.every((t) => t.startsWith('🔒')) && lk.play === false && !lk.film, `the 周年 film can't be replayed for now (${lk.locks.join(' / ')})`);
+    // 🎬 one 周年 film, from 两周年 on: before its day it is locked with a countdown and won't play; on its day it unlocks
+    // by itself (asked 2026-11-30: 「skip 一周年 only show 二周年 and future … lock until 24-12-2026 only can auto unlock」)
+    const anvRows = () => p.evaluate(() => [...document.querySelectorAll('.hm-av-film')].filter((r) => /周年|千天/.test(r.textContent)).map((r) => ({ n: r.querySelector('b').textContent, lock: (r.querySelector('.hm-av-lock') || {}).textContent || '', play: !!r.querySelector('[data-film^="anniv"]') })));
+    const lk = await anvRows();
+    const lkPlay = await p.evaluate(async () => ({ play: await window.HomeGame.test.api().playFilm('anniv', ''), film: !!document.getElementById('anv-root') }));
+    ok(lk.length === 1 && /两周年/.test(lk[0].n) && /^🔒 还有 \d+ 天/.test(lk[0].lock) && !lk[0].play && lkPlay.play === false && !lkPlay.film, `before 12-24: only 两周年, locked, won't play (${lk.map((r) => r.n + ' ' + r.lock).join(' / ')}; no 一周年)`);
+    await at(p, '2026-12-25T10:00:00'); await p.click('[data-avtab="music"]'); await p.click('[data-avtab="film"]'); await sleep(500);
+    const unl = await anvRows();
+    ok(unl.length === 1 && /两周年/.test(unl[0].n) && unl[0].play && !unl[0].lock, `from 12-24 it unlocks by itself: 两周年 · ▶ 重看 (${unl.map((r) => r.n).join(' / ')})`);
+    const opened = await p.evaluate(async () => { const ok = await window.HomeGame.test.api().playFilm('anniv', ''); await new Promise((r) => setTimeout(r, 300)); const f = !!document.getElementById('anv-root'); if (f) App.closeAnniversary(); return ok && f; });
+    ok(opened, '…and 重看 plays it');
+    await sleep(700); await at(p, '2026-11-25T15:00:00');
     await p.click('[data-avtab="watch"]'); await sleep(300);
     const ids = await p.evaluate(() => ['https://www.youtube.com/watch?v=dQw4w9WgXcQ&t=10', 'https://youtu.be/dQw4w9WgXcQ', 'youtube.com/shorts/dQw4w9WgXcQ', 'https://m.youtube.com/watch?v=dQw4w9WgXcQ', 'https://example.com/x', 'hello'].map((u) => HomeGame.test.ytId(u)));
     ok(ids.slice(0, 4).every((x) => x === 'dQw4w9WgXcQ') && !ids[4] && !ids[5], `YouTube links in every shape are read; anything else is refused (${ids.join(',')})`);
@@ -1251,6 +1273,33 @@ const go = async (p, where) => { await sheet(p, 'garden'); await p.click(`.hm-sh
     ok(note >= 1, 'a key played: a note rises from the piano');
     await p.keyboard.press('Escape'); await sleep(150);
     ok(!(await av(p)).keys, 'Esc puts the keys away');
+    ok(!errs.length, 'no page errors ' + errs.join(' | '));
+    await ctx.close();
+  }
+  // only a speaker, no computer: the music plays and the bar runs it, but there is no screen to open (reported 2026-11-30)
+  {
+    const { p, ctx, errs } = await open(browser, { data: seed({ owned: ['hm_lv2', 'hm_lv3', 'hm_d_speaker'], save: avSave({ hm_d_speaker: [70, 80.4, 0] }), entries: POINTS(3000) }) });
+    await enter(p); await sleep(300);
+    await p.mouse.click(12, 400).catch(() => {});
+    await p.evaluate(() => HomeGame.test.avPlay('f_rhw')); await sleep(500);
+    const bar = await p.evaluate(() => { const b = document.querySelector('.hm-av-now'); return { on: HomeGame.test.av().mu.on, shown: !!b && !b.hidden }; });
+    ok(bar.on && bar.shown, 'only a speaker: the music plays and the bar under the menus shows it');
+    await p.click('.hm-av-now .hm-av-t'); await sleep(300);
+    const s1 = await p.evaluate(() => ({ open: HomeGame.test.av().open, mon: !document.querySelector('.hm-av-mon').hidden }));
+    ok(!s1.open && !s1.mon && /买一台 💻 小电脑/.test(await toast(p)), `…but its title opens no screen: no computer, no screen (「${await toast(p)}」)`);
+    await p.evaluate(() => HomeGame.test.avOpen('watch')); await sleep(200);
+    ok(!(await p.evaluate(() => HomeGame.test.av().open)), 'nothing else opens it either (一起看 included)');
+    ok(!errs.length, 'no page errors ' + errs.join(' | '));
+    await ctx.close();
+  }
+  // a computer put away while its screen is open: the screen closes with it
+  {
+    const { p, ctx, errs } = await open(browser, { data: seed({ owned: AV, save: avSave(), entries: POINTS(3000) }) });
+    await enter(p); await sleep(300);
+    await p.evaluate(() => HomeGame.test.avOpen('music')); await sleep(300);
+    const was = await p.evaluate(() => HomeGame.test.av().open);
+    await p.evaluate(() => HomeGame.test.act({ t: 'stow', k: 'hm_d_computer' })); await sleep(800);
+    ok(was && !(await p.evaluate(() => HomeGame.test.av().open)), 'the computer put away: its screen closes');
     ok(!errs.length, 'no page errors ' + errs.join(' | '));
     await ctx.close();
   }
