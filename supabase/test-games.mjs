@@ -138,6 +138,31 @@ async function run() {
   check("a paid list that isn't a list of level ids is refused", (await put(A1, 1, { v: 1, paid: { coop: [1, 2] } }, "play", "char1")).status === 400);
   check("another couple can't read it", (await get(B1, "play", "char1")).data.rev === 0);
 
+  // 🪙 coins from the games (v-110): one counter per device, only growing, never more than a day's worth at once,
+  // never over the day's cap; a save from an older app (no coins in it) keeps them
+  if (process.env.GC_RULE !== "0") {   // (GC_RULE=0 before game-save with the coin rule is deployed)
+  console.log("\n🪙 coins from the games");
+  const g0 = await get(A1, "play", "char1"), base = g0.data.data || {};
+  const day = "2026-11-30", gput = (rev, gc) => put(A1, rev, { ...base, gc }, "play", "char1");
+  const c1 = await gput(g0.data.rev, { phone01: { t: 10, d: day, n: 10 }, ipad002: { t: 6, d: day, n: 6 } });
+  check("two devices' coins are kept", c1.status === 200, `${c1.status} ${JSON.stringify(c1.data.error || "")}`);
+  let rv = (await get(A1, "play", "char1")).data.rev;
+  check("a counter can't go down", (await gput(rv, { phone01: { t: 4, d: day, n: 4 }, ipad002: { t: 6, d: day, n: 6 } })).status === 400);
+  check("a device's counter can't disappear", (await gput(rv, { phone01: { t: 10, d: day, n: 10 } })).status === 400);
+  check("no more than a day's worth at once", (await gput(rv, { phone01: { t: 80, d: day, n: 30 }, ipad002: { t: 6, d: day, n: 6 } })).status === 400);
+  check("no day over the cap across devices", (await gput(rv, { phone01: { t: 30, d: day, n: 30 }, ipad002: { t: 12, d: day, n: 12 } })).status === 400);
+  check("a day's count over 30 on one device is refused", (await gput(rv, { phone01: { t: 41, d: day, n: 31 }, ipad002: { t: 6, d: day, n: 6 } })).status === 400);
+  check("a made-up device name or a bad day is refused", (await gput(rv, { "Phone!": { t: 2, d: day, n: 2 } })).status === 400 && (await gput(rv, { phone01: { t: 12, d: "yesterday", n: 2 }, ipad002: { t: 6, d: day, n: 6 } })).status === 400);
+  const c2 = await gput(rv, { phone01: { t: 22, d: day, n: 22 }, ipad002: { t: 6, d: day, n: 6 } });
+  check("growing within the day's cap is fine", c2.status === 200, `${c2.status} ${JSON.stringify(c2.data.error || "")}`);
+  rv = (await get(A1, "play", "char1")).data.rev;
+  const older = await put(A1, rv, { ...base }, "play", "char1");   // an app from before v-110: no coins field
+  const gcKept = (await get(A1, "play", "char1")).data.data.gc || {};
+  check("a save from an older app keeps the coins", older.status === 200 && gcKept.phone01 && gcKept.phone01.t === 22 && gcKept.ipad002 && gcKept.ipad002.t === 6, JSON.stringify(gcKept));
+  check("the partner reads the coins", Object.values((await get(A2, "play", "char1")).data.data.gc || {}).reduce((n, e) => n + e.t, 0) === 28);
+  check("the partner can't write them", (await put(A2, (await get(A2, "play", "char1")).data.rev, { ...base, gc: { phone01: { t: 30, d: day, n: 30 } } }, "play", "char1")).status === 403);
+  }
+
   section("another couple");
   const theirs = await get(B1);
   check("couple B sees nothing of couple A", theirs.status === 200 && theirs.data.rev === 0 && theirs.data.data === null, JSON.stringify(theirs.data));

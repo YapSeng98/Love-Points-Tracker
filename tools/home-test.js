@@ -1335,8 +1335,12 @@ const go = async (p, where) => { await sheet(p, 'garden'); await p.click(`.hm-sh
   const AV16 = ['hm_lv2', 'hm_lv3', 'hm_d_speaker', 'hm_d_computer'];
   const save16 = (pos = { x: 70, y: 90.4, f: 0 }, deco = { hm_d_computer: [70, 81.2, 0], hm_d_speaker: [88, 81, 0] }) => ({ data: { v: 1, pots: [], picked: 0, album: {}, log: [], pos: { char1: pos }, deco }, rev: 1 });
   // a stand-in for YouTube's script that makes a real frame (so a reload, or anything over it, would show)
-  const YT_STUB = `window.YT={Player:function(el,o){var f=document.createElement('iframe');f.src='about:blank';f.setAttribute('allow','autoplay');window.__ytLoads=window.__ytLoads||0;f.addEventListener('load',function(){window.__ytLoads++;});el.replaceWith(f);this.f=f;this.o=o;this.v=o.videoId;this.t=0;this.st=-1;window.__ytMade=(window.__ytMade||0)+1;setTimeout(function(){o.events&&o.events.onReady&&o.events.onReady({});},40);},PlayerState:{}};YT.Player.prototype={getVideoData:function(){return{video_id:this.v,title:'测试视频 · 一起看'};},getPlayerState:function(){return this.st;},getCurrentTime:function(){return this.t;},seekTo:function(t){this.t=t;},playVideo:function(){this.st=1;},pauseVideo:function(){this.st=2;},loadVideoById:function(o){this.v=o.videoId;this.t=o.startSeconds||0;},destroy:function(){this.f.remove();}};setTimeout(function(){window.onYouTubeIframeAPIReady&&window.onYouTubeIframeAPIReady();},10);`;
-  const stubYT = (p) => p.route(/youtube\.com\/iframe_api/, r => r.fulfill({ status: 200, contentType: 'application/javascript', body: YT_STUB }));
+  const YT_STUB = `window.YT={Player:function(el,o){var f=document.createElement('iframe');f.src='about:blank';f.setAttribute('allow','autoplay');window.__ytLoads=window.__ytLoads||0;f.addEventListener('load',function(){window.__ytLoads++;});el.replaceWith(f);this.f=f;this.o=o;this.v=o.videoId;this.t=0;this.st=-1;window.__ytMade=(window.__ytMade||0)+1;setTimeout(function(){o.events&&o.events.onReady&&o.events.onReady({});},40);},PlayerState:{}};YT.Player.prototype={getVideoData:function(){return{video_id:this.v,title:'测试视频 · 一起看'};},getDuration:function(){return 200;},getPlayerState:function(){return this.st;},getCurrentTime:function(){return this.t;},seekTo:function(t){this.t=t;},playVideo:function(){this.st=1;},pauseVideo:function(){this.st=2;},loadVideoById:function(o){this.v=o.videoId;this.t=o.startSeconds||0;},destroy:function(){this.f.remove();}};setTimeout(function(){window.onYouTubeIframeAPIReady&&window.onYouTubeIframeAPIReady();},10);`;
+  const stubYT = async (p) => {
+    await p.route(/youtube\.com\/iframe_api/, r => r.fulfill({ status: 200, contentType: 'application/javascript', body: YT_STUB }));
+    // the video's pictures (its cover and three moments), 320 wide like YouTube's
+    await p.route(/i\.ytimg\.com/, r => r.fulfill({ status: 200, contentType: 'image/svg+xml', body: '<svg xmlns="http://www.w3.org/2000/svg" width="320" height="180"><rect width="320" height="180" fill="#486"/></svg>' }));
+  };
   // the app's own song, playing (headless Chrome may not play it for real): pause / play just flip it
   const bgStub = (p) => p.evaluate(() => { const bg = document.getElementById('bg-audio'); window.__bgPaused = false; Object.defineProperty(bg, 'paused', { get: () => window.__bgPaused, configurable: true }); bg.pause = () => { window.__bgPaused = true; }; bg.play = () => { window.__bgPaused = false; return Promise.resolve(); }; });
   const goVideo = async (p) => {
@@ -1373,7 +1377,18 @@ const go = async (p, where) => { await sheet(p, 'garden'); await p.click(`.hm-sh
     ok(m.w.bw >= 200 && m.w.bh >= 200 && m.pts.every(Boolean), `…at least 200 × 200 (${Math.round(m.w.bw)}×${Math.round(m.w.bh)}) with nothing in front of it, middle or corners (${m.pts.join(',')})`);
     ok(!m.overTop && !m.overCtl && m.w.x >= 0 && m.w.x + m.w.w <= m.vw && m.w.y + m.w.h <= m.vh, `…clear of the buttons at the top and the bottom, on the screen (${JSON.stringify({ top: m.overTop, ctl: m.overCtl, at: [m.w.x, m.w.y, m.w.w, m.w.h].map(Math.round) })})`);
     const r1 = await p.evaluate(() => ({ scr: document.querySelector('.hm-dz-item[data-av="computer"] .hm-av-scr').dataset.k, now: !document.querySelector('.hm-av-now').hidden, q: HomeGame.test.quiet(), bg: window.__bgPaused, title: HomeGame.test.tvWin().title }));
-    ok(r1.scr === 'video' && !r1.now && r1.q.includes('tv') && r1.bg === true && r1.title, `the room's computer shows the video, the bar under the menus steps aside for the window (「${r1.title}」), the app's song still waits`);
+    ok(/^video/.test(r1.scr) && !r1.now && r1.q.includes('tv') && r1.bg === true && r1.title, `the room's computer shows the video, the bar under the menus steps aside for the window (「${r1.title}」), the app's song still waits`);
+    // the room's computer while it plays (asked 2026-11-30: 「for the monitor can move also while the video is playing」): the
+    // video's own frames take turns with a slow zoom, a red dot, how far along it is; paused by YY, it shows ⏸
+    await p.waitForFunction(() => document.querySelectorAll('.hm-dz-item[data-av="computer"] .hm-av-fr').length === 4, null, { timeout: 8000 }).catch(() => {});
+    await sleep(600);
+    const mon = await p.evaluate(() => { const g = document.querySelector('.hm-dz-item[data-av="computer"] .hm-av-scr'), fr = g.querySelectorAll('.hm-av-fr'), bar = g.querySelector('.hm-av-prog'); return { k: g.dataset.k.slice(0, 5), n: fr.length, run: !!g.querySelector('.hm-av-run'), anim: fr[0] ? getComputedStyle(fr[0]).animationName : '', dot: !!g.querySelector('.hm-av-live'), p: bar ? bar.style.getPropertyValue('--p') : null }; });
+    ok(mon.k === 'video' && mon.n === 4 && mon.run && mon.anim === 'hm-av-fr' && mon.dot && mon.p !== null && mon.p !== '', `the room's computer plays it too: the video's four pictures take turns with a slow zoom, a red dot, how far along (${JSON.stringify(mon)})`);
+    const tv0 = await p.evaluate(() => HomeGame.test.av().tv);
+    await p.evaluate((tv) => HomeGame.test.hear({ t: 'tv', tv: { ...tv, on: false, t: 30, at: Date.now(), rev: tv.rev + 5, by: 'char2' } }), tv0); await sleep(400);
+    const monP = await p.evaluate(() => { const g = document.querySelector('.hm-dz-item[data-av="computer"] .hm-av-scr'); return { k: g.dataset.k.slice(0, 6), n: g.querySelectorAll('.hm-av-fr').length, run: !!g.querySelector('.hm-av-run') }; });
+    ok(monP.k === 'vpause' && monP.n === 1 && !monP.run, `YY pauses it: the room's computer holds still on the video with ⏸ (${JSON.stringify(monP)})`);
+    await p.evaluate((tv) => HomeGame.test.hear({ t: 'tv', tv: { ...tv, on: true, t: 30, at: Date.now(), rev: tv.rev + 6, by: 'char2' } }), tv0); await sleep(400);
     await p.click('.hm-mbtn[data-sheet="garden"]'); await sleep(350);
     m = await winCheck(p);
     ok(m.pts.every(Boolean), 'a sheet opened over the house stays under the video window');
@@ -1395,6 +1410,24 @@ const go = async (p, where) => { await sheet(p, 'garden'); await p.click(`.hm-sh
     await p.click('.hm-av-tab[data-avtab="watch"]'); await sleep(400);
     ok((await winCheck(p)).w.mode === 'dock', 'back on 📺 it is over the screen again');
     await p.click('.hm-av-x'); await sleep(300);
+    // ⇲ (asked 2026-11-30: 「can make the video pop adjust the size?」): a tap goes to the next size, a drag sets any size,
+    // never under YouTube's 200, remembered on this phone
+    const sz0 = (await winCheck(p)).w;
+    await p.click('.hm-tv-sz'); await sleep(300);
+    const sz1 = (await winCheck(p)).w;
+    await p.click('.hm-tv-sz'); await sleep(300);
+    const sz2 = await winCheck(p);
+    ok(sz1.bw !== sz0.bw && sz2.w.bw >= 200 && sz2.w.bh >= 200 && sz2.pts.every(Boolean), `⇲ tapped: the window changes size (${Math.round(sz0.bw)} → ${Math.round(sz1.bw)} → ${Math.round(sz2.w.bw)} wide), never under 200 × 200, nothing over it`);
+    const gb = await p.evaluate(() => { const r = document.querySelector('.hm-tv-sz').getBoundingClientRect(); return [r.left + r.width / 2, r.top + r.height / 2]; });
+    const before = (await winCheck(p)).w.bw;
+    // it grows away from the corner it sits in: from the left corners to the right, from the right corners to the left
+    const sx = /l$/.test(await p.evaluate(() => JSON.parse(localStorage.getItem('hm_tvc') || '"tl"'))) ? 1 : -1;
+    await p.mouse.move(gb[0], gb[1]); await p.mouse.down(); await p.mouse.move(gb[0] + sx * 40, gb[1], { steps: 5 }); await p.mouse.move(gb[0] + sx * 600, gb[1], { steps: 5 }); await p.mouse.up(); await sleep(300);
+    const big = await winCheck(p);
+    const gb2 = await p.evaluate(() => { const r = document.querySelector('.hm-tv-sz').getBoundingClientRect(); return [r.left + r.width / 2, r.top + r.height / 2]; });
+    await p.mouse.move(gb2[0], gb2[1]); await p.mouse.down(); await p.mouse.move(gb2[0] - sx * 40, gb2[1], { steps: 5 }); await p.mouse.move(gb2[0] - sx * 600, gb2[1], { steps: 5 }); await p.mouse.up(); await sleep(300);
+    const small = await winCheck(p), kept = await p.evaluate(() => JSON.parse(localStorage.getItem('hm_tvw') || '0'));
+    ok(big.w.bw >= before && big.w.x >= 0 && big.w.x + big.w.w <= big.vw + .5 && small.w.bw >= 200 && small.w.bh >= 200 && small.w.bw < big.w.bw && Math.abs(kept - small.w.bw) < 2 && small.pts.every(Boolean), `⇲ dragged: as big as the free space allows (${Math.round(big.w.bw)}), as small as YouTube allows (${Math.round(small.w.bw)}×${Math.round(small.w.bh)}), and this phone remembers it (${kept})`);
     // your partner's ❤️ floats off the top of the window, not over the video
     await p.evaluate(() => HomeGame.test.hear({ t: 'rx', e: '❤️' })); await sleep(160);
     const rx = await p.evaluate(() => { const s = document.querySelector('.hm-tv-rx span'), b = document.querySelector('.hm-tv-box').getBoundingClientRect(); if (!s) return null; const r = s.getBoundingClientRect(); return { above: r.bottom <= b.top + 1, t: s.textContent }; });
@@ -1410,8 +1443,22 @@ const go = async (p, where) => { await sheet(p, 'garden'); await p.click(`.hm-sh
     await p.click('.hm-tv [data-a="tv-stop"]'); await sleep(250);
     a = await p.evaluate(() => ({ yt: HomeGame.test.yt(), on: HomeGame.test.av().tv && HomeGame.test.av().tv.on }));
     ok(!a.yt && a.on === false, `with nobody home, ✕ leaves the video paused where you stopped (${JSON.stringify(a)})`);
-    // the computer put away: its video goes with it
+    // ✕ on the playing video in 我们的片单 (asked 2026-11-30: 「need to remove the link when dw to see ady」): it stops, for both
+    // phones (the 'tv' message says it is gone), and a 「playing」 from the player can't bring it back into the list
     await p.evaluate(() => HomeGame.test.avOpen('watch')); await p.waitForFunction(() => !!document.querySelector('.hm-tv-box iframe'), null, { timeout: 8000 }); await sleep(300);
+    await p.evaluate(() => HomeGame.test.act({ t: 'tvadd', v: 'dQw4w9WgXcQ', n: '测试视频', at: Date.now() })); await sleep(300);
+    await p.evaluate(() => HomeGame.test.avOpen('watch')); await sleep(300);
+    const delBtn = await p.$('.hm-av-list [data-tvdel="dQw4w9WgXcQ"]');
+    ok(!!delBtn, 'the playing video has its ✕ in 我们的片单');
+    if (delBtn) await delBtn.click();
+    await sleep(500);
+    const gone = await p.evaluate(() => ({ yt: HomeGame.test.yt(), tv: HomeGame.test.av().tv, list: (HomeGame.test.state().view.tv || []).map((q) => q.v), empty: !!document.querySelector('.hm-av-pane .hm-av-empty') }));
+    ok(!gone.yt && gone.tv && gone.tv.gone && !gone.tv.on && !gone.list.includes('dQw4w9WgXcQ') && gone.empty, `✕ on it: the video stops (for both — it goes out as 「gone」), leaves the list, the screen waits for a link (${JSON.stringify({ yt: gone.yt, gone: gone.tv && gone.tv.gone, list: gone.list })})`);
+    await p.evaluate(() => HomeGame.test.hear({ t: 'tv', tv: { v: 'dQw4w9WgXcQ', n: '测试视频', t: 0, at: Date.now(), on: true, rev: 1, by: 'char2' } })); await sleep(300);
+    ok(!(await p.evaluate(() => HomeGame.test.yt())) && (await p.evaluate(() => !!HomeGame.test.av().tv.gone)), 'an older message from the other phone saying it plays does not bring it back');
+    await p.evaluate(() => HomeGame.test.avClose()); await sleep(200);
+    // the computer put away: its video goes with it
+    await goVideo(p);
     await p.click('.hm-av-x'); await sleep(250);
     await p.evaluate(() => HomeGame.test.act({ t: 'stow', k: 'hm_d_computer' })); await sleep(400);
     a = await p.evaluate(() => ({ yt: HomeGame.test.yt(), win: HomeGame.test.tvWin(), q: HomeGame.test.quiet() }));

@@ -72,10 +72,13 @@ async function winRace(fr, place) {   // you cross the line first; the others ar
   await fr.evaluate(() => __kb.close());
 
   console.log('\nA2. Points: the first win on each track pays +1, once, at most +3 a day — and a cup');
+  const gk0 = await p.evaluate(() => App._gcTest().today);
   const t1 = await winRace(fr, 'sakura');
+  ok((await p.evaluate(() => App._gcTest().today)) - gk0 === 2, '…and every race won pays 🪙 +2 小窝币 (v-110)');
   const e1 = await entries(p, /^卡丁车/);
   ok(/\+1/.test(t1) && e1.length === 1 && /^char1:1:卡丁车 · 樱花小镇 第一名$/.test(e1[0]), `winning 樱花小镇 pays +1 to the one holding the phone (“${t1}”, ${e1[0]})`);
   const t2 = await winRace(fr, 'sakura');
+  ok((await p.evaluate(() => App._gcTest().today)) - gk0 === 4, 'winning it again: no point, but 🪙 +2 again');
   ok(/已经拿过/.test(t2) && (await entries(p, /^卡丁车/)).length === 1, `winning it again pays nothing (“${t2}”)`);
   await winRace(fr, 'beach'); const t4 = await winRace(fr, 'snow'); const t5 = await winRace(fr, 'candy');
   const e5 = await entries(p, /^卡丁车/);

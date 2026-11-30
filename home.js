@@ -25,7 +25,7 @@ const dnum = (d) => { const [y, m, dd] = d.split('-').map(Number); return Date.U
 const dayDiff = (a, b) => Math.round(dnum(b) - dnum(a));
 const addDays = (d, n) => { const t = new Date((dnum(d) + n) * 86400000); return t.toISOString().slice(0, 10); };
 
-const HOME_V = 5;            // the live messages' version: a phone on another one is asked to reopen the app (2: depth too; 3: 🎨 布置; 4: 🔊 the music, 📺, 🎹; 5: the house's own furniture moves, 跳舞 until you stop)
+const HOME_V = 6;            // the live messages' version: a phone on another one is asked to reopen the app (2: depth too; 3: 🎨 布置; 4: 🔊 the music, 📺, 🎹; 5: the house's own furniture moves, 跳舞 until you stop; 6: a video taken off — 'gone')
 // 2026-11-26 (「make it can move up and down also and make it more 3D」): each floor is a strip with depth, drawn in
 // perspective — `back` is where the back wall meets it, `front` its front edge (in % of the scene's height) — and you
 // walk anywhere on it, a little smaller the further back. G0 / G1 are the middle of the ground floor and of upstairs:
@@ -2508,11 +2508,14 @@ function avPaint() {
     const k = el.dataset.av, live = on && src && src.id === el.dataset.dz;
     el.classList.toggle('hm-av-on', !!live);
     if (k === 'computer') {
-      const want = G.tv && G.tv.on ? 'video' : G.avShow && G.avShow.on ? 'photo' : on ? 'music' : 'saver', g = el.querySelector('.hm-av-scr');
-      if (g && g.dataset.k !== want + (want === 'photo' ? G.avShow.i : '')) {
-        g.dataset.k = want + (want === 'photo' ? G.avShow.i : '');
+      // a video playing comes first; a paused one waits on the screen behind the slideshow and the music
+      const tvOn = tvLive() && G.tv.on, tvPaused = tvLive() && !G.tv.on;
+      const want = tvOn ? 'video' : G.avShow && G.avShow.on ? 'photo' : on ? 'music' : tvPaused ? 'vpause' : 'saver', g = el.querySelector('.hm-av-scr');
+      const key = want + (want === 'photo' ? G.avShow.i : '') + (want === 'video' || want === 'vpause' ? G.tv.v + (G.yt ? 'y' : '') : '');
+      if (g && g.dataset.k !== key) {
+        g.dataset.k = key;
         if (want === 'photo') { const ph = (G.avPhotos || [])[G.avShow.i]; g.innerHTML = ph ? `<rect x="24" y="15" width="52" height="32" rx="3" fill="#fff"/><image href="${esc(ph.image)}" x="25.5" y="16.5" width="49" height="29" preserveAspectRatio="xMidYMid slice"/>` : SCR.saver; }
-        else if (want === 'video' && G.tv.v) g.innerHTML = `<rect x="24" y="15" width="52" height="32" rx="3" fill="#24324A"/><image href="https://i.ytimg.com/vi/${encodeURIComponent(G.tv.v)}/mqdefault.jpg" x="24" y="15" width="52" height="32" preserveAspectRatio="xMidYMid slice"/><circle cx="50" cy="31" r="5.5" fill="#fff" opacity=".85"/><path d="M48.2 28.2V33.8L52.8 31Z" fill="#E0508F"/>`;
+        else if (want === 'video' || want === 'vpause') g.innerHTML = tvScreen(want === 'video');
         else g.innerHTML = SCR[want];
       }
     }
@@ -2535,6 +2538,35 @@ function avPaint() {
   }
   actsButton();
 }
+// The room's computer while a video is on (asked 2026-11-30 with a picture of it: 「for the monitor can move also while the
+// video is playing」). YouTube's player can't play in something 80 px wide — it asks for 200 × 200 — so the screen shows the
+// video's own frames that YouTube publishes as pictures (its cover and three moments from it), one after another with a slow
+// zoom, a little red dot while it plays, and how far along it is when this phone has the player. Paused: still, with ⏸.
+function tvScreen(playing) {
+  const v = encodeURIComponent(G.tv.v), many = playing && tvFrames(G.tv.v), run = many && !REDUCE ? ' hm-av-run' : '';
+  const frames = (many ? ['mqdefault', 'mq1', 'mq2', 'mq3'] : ['mqdefault']).map((f, i) => `<image class="hm-av-fr" style="--i:${i}" href="https://i.ytimg.com/vi/${v}/${f}.jpg" x="24" y="15" width="52" height="32" preserveAspectRatio="xMidYMid slice"/>`).join('');
+  return `<defs><clipPath id="hmavclip"><rect x="24" y="15" width="52" height="32" rx="3"/></clipPath></defs><rect x="24" y="15" width="52" height="32" rx="3" fill="#24324A"/>`
+    + `<g clip-path="url(#hmavclip)" class="hm-av-reel${run}">${frames}</g>`   // (not hm-av-vid: that is the big screen's video space, §1.1)
+    + (playing ? '<circle class="hm-av-live" cx="28.6" cy="19.4" r="1.7" fill="#FF4D6D"/>' : '<rect x="24" y="15" width="52" height="32" rx="3" fill="rgba(20,16,40,.35)"/><rect x="45.6" y="25" width="3" height="11" rx="1.2" fill="#fff"/><rect x="51.4" y="25" width="3" height="11" rx="1.2" fill="#fff"/>')
+    + (G.yt ? `<rect x="24" y="45" width="52" height="2" fill="rgba(0,0,0,.35)"/><rect class="hm-av-prog" x="24" y="45" width="52" height="2" fill="#FF4D6D"/>` : '');
+}
+// does YouTube have the three moments for this video? A live stream doesn't, and its stand-in is a little grey picture
+// (120 wide, where a moment is 320): asked once a video, and the screen is drawn again when the answer is yes
+function tvFrames(v) {
+  G.tvFr = G.tvFr || {};
+  if (Object.prototype.hasOwnProperty.call(G.tvFr, v)) return G.tvFr[v];
+  G.tvFr[v] = false;
+  const im = new Image();
+  im.onload = () => { if (im.naturalWidth < 300) return; G.tvFr[v] = true; const g = UI.props && UI.props.querySelector('.hm-dz-item[data-av="computer"] .hm-av-scr'); if (g) g.dataset.k = ''; avPaint(); };
+  im.src = `https://i.ytimg.com/vi/${encodeURIComponent(v)}/mq1.jpg`;
+  return false;
+}
+// how far along the video is, on the room's computer (only this phone's player knows how long the video is)
+function tvProg() {
+  const el = UI.props && UI.props.querySelector('.hm-av-prog'); if (!el || !G.yt || !G.ytReady) return;
+  let d = 0; try { d = G.yt.getDuration ? G.yt.getDuration() : 0; } catch (e) {}
+  if (d > 0) el.style.setProperty('--p', Math.max(0, Math.min(1, tvTime() / d)).toFixed(4));
+}
 // notes rising from the speaker while it plays (one every two beats; none under reduced motion)
 function avNotes() {
   if (REDUCE || !G.open || !UI.props) return;
@@ -2554,7 +2586,7 @@ function avTick() {
     if ((G.avBeat = (G.avBeat || 0) + 1) % 5 === 0) avNotes();
   }
   auPlace();
-  if (G.yt) tvSync();
+  if (G.yt) { tvSync(); tvProg(); }
   if (G.dance) danceTick();
   avScreenTick();
 }
@@ -2782,7 +2814,7 @@ function ytId(s) {
 }
 const tvTime = () => (G.tv ? (G.tv.on ? G.tv.t + (Date.now() - G.tv.at) / 1000 : G.tv.t) : 0);
 function watchHtml() {
-  const tv = G.tv, list = (G.view.tv || []).slice().reverse();
+  const tv = tvLive() ? G.tv : null, list = (G.view.tv || []).slice().reverse();
   return `<form class="hm-av-url" data-a="tv-form" onsubmit="return false"><input type="url" inputmode="url" placeholder="贴一个 YouTube 链接…" aria-label="YouTube 链接" data-r2="tvurl"><button type="button" class="hm-av-go" data-a="tv-go">放</button></form>
     <div class="hm-av-vid">${tv && tv.v ? '' : '<p class="hm-av-empty">贴一个链接，两个人一起看。一边暂停两边都停，一边拖进度两边都跳过去。关上电脑，视频在小窗里接着放。</p>'}</div>
     ${tv && tv.v ? `<div class="hm-av-rx">${RX.map(e => `<button type="button" data-rx="${e}" aria-label="发一个 ${e}">${e}</button>`).join('')}<div class="hm-av-rxfly" aria-hidden="true"></div></div>` : ''}
@@ -2806,11 +2838,11 @@ function ytLoad() {
 // small window (tvPlace). It is never moved in the page — an iframe that is moved is reloaded, and a reloaded player on an
 // iPhone may not start again without a tap.
 function ytMount() {
-  if (G.yt || G.ytMounting || !G.tv || !G.tv.v || !UI.tvBox) return;
+  if (G.yt || G.ytMounting || !tvLive() || !UI.tvBox) return;
   G.ytMounting = true;
   ytLoad().then(() => {
     G.ytMounting = false;
-    if (G.yt || !G.open || !G.tv || !G.tv.v || !avPiece('computer')) return;
+    if (G.yt || !G.open || !tvLive() || !avPiece('computer')) return;
     UI.tvBox.innerHTML = '<div></div>';
     G.yt = new window.YT.Player(UI.tvBox.firstChild, {
       host: 'https://www.youtube-nocookie.com', videoId: G.tv.v, width: '100%', height: '100%',
@@ -2869,12 +2901,22 @@ function tvHeard(m) {
   const mine = (G.tv && G.tv.rev) || 0;
   if (x.rev < mine || (x.rev === mine && G.me === 'cs' && x.by !== 'char1')) return;
   const was = G.tv && G.tv.on && G.tv.v === x.v;
-  G.tv = { v: x.v, n: String(x.n || '').slice(0, 60), t: Math.max(0, x.t), at: x.at, on: !!x.on, rev: x.rev, by: x.by === 'char2' ? 'char2' : 'char1' };
+  G.tv = { v: x.v, n: String(x.n || '').slice(0, 60), t: Math.max(0, x.t), at: x.at, on: !!x.on && !x.gone, rev: x.rev, by: x.by === 'char2' ? 'char2' : 'char1', ...(x.gone ? { gone: 1 } : {}) };
   G.tvPeer = true;
+  if (G.tv.gone) { ytDrop(); if (G.avOpen && G.avTab === 'watch') avScreenRender(); avPaint(); return; }   // taken off on their phone
   if (x.on && !was && !G.yt && !(G.avOpen && G.avTab === 'watch')) say(`📺 ${nameOf(peerK())} 在放「${G.tv.n || '一个视频'}」· 点上面一起看`);
   if (G.yt) tvSync(); else if (G.avOpen && G.avTab === 'watch') avScreenRender();
   tvTitle(); avPaint();
 }
+// the video that is on, taken off (✕ on it in 我们的片单, asked 2026-11-30: 「need to remove the link when dw to see ady」): it
+// stops on both phones and isn't on any more — before, it played on and its next 「playing」 put it back in the list
+function tvOff() {
+  if (!G.tv) return;
+  G.tv = { v: G.tv.v, n: G.tv.n || '', t: 0, at: Date.now(), on: false, gone: 1, rev: (G.tv.rev || 0) + 1, by: CHAR[meK()] };
+  send('tv', { tv: G.tv });
+  ytDrop(); avPaint();
+}
+const tvLive = () => !!(G.tv && G.tv.v && !G.tv.gone);
 function tvGo(v) {
   const id = ytId(v);
   if (!id) { say('这不是 YouTube 的链接：复制视频的分享链接再贴进来'); return; }
@@ -2918,8 +2960,11 @@ function tvPlace() {
   w.style.clipPath = '';
   const A = tvArea(), side = A.y1 - A.y0 < TV_BAR + TV_MIN + 4;
   w.classList.add('hm-tv-mini'); w.classList.remove('hm-tv-dock'); w.classList.toggle('hm-tv-side', side);
-  const room = A.x1 - A.x0 - (side ? TV_BAR : 0);
-  const bw = Math.round(Math.max(TV_MIN, Math.min(room, A.short ? 356 : 427))), bh = Math.round(Math.max(TV_MIN, bw * 9 / 16));
+  const room = A.x1 - A.x0 - (side ? TV_BAR : 0), roomH = A.y1 - A.y0 - (side ? 0 : TV_BAR);
+  // its size: the one you chose with ⇲ (each phone its own), else the usual — never under YouTube's 200, never past the free space
+  const wantW = G.tvW || store.get('hm_tvw', 0) || (A.short ? 356 : 427);
+  const fitW = Math.max(TV_MIN, Math.min(room, roomH > TV_MIN ? roomH * 16 / 9 : TV_MIN));
+  const bw = Math.round(Math.max(TV_MIN, Math.min(wantW, fitW))), bh = Math.round(Math.max(TV_MIN, bw * 9 / 16));
   const ww = bw + (side ? TV_BAR : 0), wh = bh + (side ? 0 : TV_BAR);
   UI.tvBox.style.width = bw + 'px'; UI.tvBox.style.height = bh + 'px'; w.style.width = ww + 'px';
   if (G.tvDrag) return;
@@ -2934,6 +2979,34 @@ function tvFollow() { const t0 = performance.now(); const step = () => { tvPlace
 function tvStopHere() {
   if (G.tv && G.tv.on && !G.partner.on) tvSet({ ...G.tv, on: false, t: tvTime(), at: Date.now() });
   ytDrop(); avPaint();
+}
+// ⇲ (asked 2026-11-30: 「can make the video pop adjust the size?」): a tap cycles 小 → 中 → 大, a drag makes it any size,
+// growing away from the corner it sits in. Each phone remembers its own (hm_tvw).
+function tvSizes() { const A = tvArea(), side = A.y1 - A.y0 < TV_BAR + TV_MIN + 4, room = Math.max(TV_MIN, A.x1 - A.x0 - (side ? TV_BAR : 0)); return [TV_MIN, Math.min(room, A.short ? 356 : 427), Math.min(room, Math.max(A.short ? 356 : 427, 640))].map(Math.round); }
+function szDown(e) {
+  if (e.button > 0 || !UI.tvWin.classList.contains('hm-tv-mini')) return;
+  e.preventDefault(); e.stopPropagation();
+  G.tvSz = { id: e.pointerId, x: e.clientX, y: e.clientY, w0: UI.tvBox.getBoundingClientRect().width, moved: false };
+  try { UI.tvSz.setPointerCapture(e.pointerId); } catch (err) {}
+}
+function szMove(e) {
+  const Z = G.tvSz; if (!Z || e.pointerId !== Z.id) return;
+  const dx = e.clientX - Z.x, dy = e.clientY - Z.y; if (!Z.moved && Math.hypot(dx, dy) < 6) return;
+  Z.moved = true;
+  const c = tvCorner(), sx = c[1] === 'l' ? 1 : -1, sy = c[0] === 't' ? 1 : -1, grow = Math.abs(dx) > Math.abs(dy) * 16 / 9 ? dx * sx : dy * sy * 16 / 9;
+  G.tvW = Math.max(TV_MIN, Z.w0 + grow); tvPlace();
+}
+function szUp(e) {
+  const Z = G.tvSz; if (!Z || e.pointerId !== Z.id) return;
+  G.tvSz = null;
+  if (!Z.moved) {   // a tap: the next of the three sizes
+    const S3 = tvSizes(), w = UI.tvBox.getBoundingClientRect().width, i = S3.findIndex(v => v > w + 4);
+    G.tvW = i < 0 ? S3[0] : S3[i];
+  }
+  tvPlace();
+  const r = UI.tvBox.getBoundingClientRect();   // what it really is (the free space may have held it back) is what is kept
+  G.tvW = Math.round(r.width); store.set('hm_tvw', G.tvW);
+  say(`📺 小窗 ${Math.round(r.width)}×${Math.round(r.height)}`);
 }
 // drag the window by its bar; let go and it settles in the nearest corner
 function tvDown(e) {
@@ -2975,7 +3048,7 @@ function avClick(b) {
   if (d.del) { upDel(d.del); return true; }
   if (d.film) { const [k, id] = d.film.split('|'); filmPlay(k, id); return true; }
   if (d.tv) { tvGo(d.tv); return true; }
-  if (d.tvdel) { act({ t: 'tvdel', v: d.tvdel }); later(avScreenRender, 50); return true; }
+  if (d.tvdel) { if (G.tv && G.tv.v === d.tvdel && !G.tv.gone) tvOff(); act({ t: 'tvdel', v: d.tvdel }); later(avScreenRender, 50); return true; }
   if (d.rx) { if (RX.includes(d.rx)) { rxFly(d.rx, 'me'); send('rx', { e: d.rx }); } return true; }
   if (d.pk != null) return true;   // the piano's keys play on pointerdown (data-pk: data-key is the keyboard hints' label)
   switch (d.a) {
@@ -3579,6 +3652,8 @@ html[data-theme="dark"] .hm-root{--hm-ink:#F0EAF8;--hm-sub:#CFC5E6;--hm-line:rgb
   .hm-ch.hm-dance .hm-bd{animation:hm-av-dance calc(var(--hm-beat,.55s)*2) ease-in-out infinite alternate!important}
   .hm-ch.hm-dance .hm-hr,.hm-ch.hm-dance .hm-hl{animation:hm-av-arms calc(var(--hm-beat,.55s)*2) ease-in-out infinite alternate}
   .hm-ch.hm-dance .hm-hl{animation-delay:calc(var(--hm-beat,.55s)*-1)}
+  .hm-av-run .hm-av-fr{transform-box:fill-box;transform-origin:50% 50%;animation:hm-av-fr 12s linear infinite;animation-delay:calc(var(--i) * -3s)}
+  .hm-av-live{animation:hm-av-blink 1.4s ease-in-out infinite}
   .hm-ch.hm-dance .hm-f1{animation:hm-step var(--hm-beat,.55s) ease-in-out infinite}
   .hm-ch.hm-dance .hm-f2{animation:hm-step var(--hm-beat,.55s) ease-in-out calc(var(--hm-beat,.55s)*-.5) infinite}
   .hm-pet.hm-pdance .hm-pin>svg{transform-origin:50% 100%;animation:hm-pdance var(--hm-beat,.55s) ease-in-out infinite alternate!important}
@@ -3588,6 +3663,10 @@ html[data-theme="dark"] .hm-root{--hm-ink:#F0EAF8;--hm-sub:#CFC5E6;--hm-line:rgb
 @keyframes hm-av-rise{0%{opacity:0;transform:translate(0,0) rotate(-8deg)}18%{opacity:1}100%{opacity:0;transform:translate(18%,-160%) rotate(10deg)}}
 @keyframes hm-av-groove{from{transform:rotate(-7deg)}to{transform:rotate(7deg)}}
 @keyframes hm-av-dance{from{transform:translateY(0) rotate(-9deg)}to{transform:translateY(-7%) rotate(9deg)}}
+@keyframes hm-av-fr{0%{opacity:0;transform:scale(1.03)}5%{opacity:1}25%{opacity:1;transform:scale(1.14)}30%{opacity:0;transform:scale(1.16)}100%{opacity:0;transform:scale(1.16)}}
+@keyframes hm-av-blink{50%{opacity:.25}}
+.hm-av-run .hm-av-fr{opacity:0}
+.hm-av-prog{transform-box:fill-box;transform-origin:0 50%;transform:scaleX(var(--p,0))}
 @keyframes hm-pdance{from{transform:translateY(0) rotate(-8deg)}to{transform:translateY(-10%) rotate(8deg)}}
 @keyframes hm-av-arms{from{transform:rotate(-40deg)}to{transform:rotate(-110deg)}}
 @keyframes hm-av-bar{from{transform:scaleY(.35)}to{transform:scaleY(1)}}
@@ -3693,6 +3772,7 @@ html[data-theme="dark"] .hm-root{--hm-ink:#F0EAF8;--hm-sub:#CFC5E6;--hm-line:rgb
 .hm-tv-t{flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .hm-tv-b{flex:none;border:0;width:32px;height:28px;border-radius:9px;background:rgba(255,255,255,.14);color:#fff;font-size:15px;font-weight:900;cursor:pointer;display:grid;place-items:center}
 .hm-tv-b:focus-visible{outline:2px solid #FF9EC0;outline-offset:1px}
+.hm-tv-sz{touch-action:none;cursor:nwse-resize}
 .hm-tv-box{position:relative;flex:none;overflow:hidden;background:#000;border-radius:0 0 13px 13px}
 .hm-tv-box iframe{display:block;width:100%;height:100%;border:0}
 .hm-tv-rx{position:absolute;left:0;right:0;bottom:100%;height:0;pointer-events:none}
@@ -4170,7 +4250,7 @@ function build() {
     <div class="hm-av-now" data-r="avNow" hidden><button type="button" class="hm-av-t" data-a="av-open"></button><button type="button" data-a="av-pp" aria-label="暂停 / 放">⏯</button><button type="button" data-a="av-mute" aria-label="这部手机静音">🔊</button></div>
     <div class="hm-piano" data-r="keys" role="group" aria-label="小钢琴" hidden><div class="hm-piano-top"><b>🎹 小钢琴</b><button type="button" data-a="keys-lo" aria-label="低一个八度">−</button><button type="button" data-a="keys-hi" aria-label="高一个八度">＋</button><button type="button" data-a="keys-x" aria-label="不弹了">✕</button></div><div class="hm-piano-row"></div></div>
     <div class="hm-av-mon" data-r="avMon" role="dialog" aria-label="小电脑" hidden><div class="hm-av-frame"><div class="hm-av-bez"><div class="hm-av-scrn"><div class="hm-av-top"><div class="hm-av-tabs" data-r="avTabs" role="tablist"></div><button type="button" class="hm-av-x" data-a="av-close" aria-label="关上电脑">✕</button></div><div class="hm-av-pane" data-r="avPane"></div><div class="hm-av-say" data-r="avSay" role="status" aria-live="polite" hidden></div></div></div><div class="hm-av-stand"></div><div class="hm-av-base"></div></div></div>
-    <div class="hm-tv" data-r="tvWin" role="region" aria-label="正在一起看的视频" hidden><div class="hm-tv-bar" data-r="tvBar"><span class="hm-tv-ic" aria-hidden="true">📺</span><span class="hm-tv-t" data-r="tvT"></span><button type="button" class="hm-tv-b" data-a="tv-big" aria-label="放大，回到电脑屏幕上看">⤢</button><button type="button" class="hm-tv-b" data-a="tv-stop" aria-label="不看了">✕</button></div><div class="hm-tv-box" data-r="tvBox"></div><div class="hm-tv-rx" data-r="tvRx" aria-hidden="true"></div></div>
+    <div class="hm-tv" data-r="tvWin" role="region" aria-label="正在一起看的视频" hidden><div class="hm-tv-bar" data-r="tvBar"><span class="hm-tv-ic" aria-hidden="true">📺</span><span class="hm-tv-t" data-r="tvT"></span><button type="button" class="hm-tv-b hm-tv-sz" data-r="tvSz" aria-label="调大小：点一下换大小，按住拖动随意调">⇲</button><button type="button" class="hm-tv-b" data-a="tv-big" aria-label="放大，回到电脑屏幕上看">⤢</button><button type="button" class="hm-tv-b" data-a="tv-stop" aria-label="不看了">✕</button></div><div class="hm-tv-box" data-r="tvBox"></div><div class="hm-tv-rx" data-r="tvRx" aria-hidden="true"></div></div>
     <i class="hm-safeb" data-r="safeb" aria-hidden="true"></i>`;
   document.body.appendChild(root);
   UI.root = root;
@@ -4185,6 +4265,8 @@ function build() {
   UI.avPane.addEventListener('scroll', () => { if (G.yt) tvPlace(); }, { passive: true });
   UI.tvBar.addEventListener('pointerdown', tvDown); UI.tvBar.addEventListener('pointermove', tvMove);
   UI.tvBar.addEventListener('pointerup', tvUp); UI.tvBar.addEventListener('pointercancel', tvUp);
+  UI.tvSz.addEventListener('pointerdown', szDown); UI.tvSz.addEventListener('pointermove', szMove);
+  UI.tvSz.addEventListener('pointerup', szUp); UI.tvSz.addEventListener('pointercancel', szUp);
   UI.avMon.addEventListener('keydown', (e) => { if (e.key === 'Enter' && e.target && e.target.dataset && e.target.dataset.r2 === 'tvurl') { e.preventDefault(); tvGo(e.target.value); } });
   UI.scene.addEventListener('click', onScenePointer);
   UI.scene.addEventListener('pointerdown', arrDown); UI.scene.addEventListener('pointermove', arrMove);

@@ -1905,9 +1905,22 @@ move? and the table should block the road」 (CS standing on the 茶几), and �
   its side, `hm-tv-side`), nothing in front of it — the reactions now float up out of the row under the video and off the top
   of the window, never over the picture (they used to fly over it). That is also why it can't play inside the room's little
   computer: at that size the player is far under 200 px, so the room's computer shows the thumbnail.
-- The window: the title, ⤢ (back to the big screen), ✕ (stop watching here — a partner who is home watches on; with nobody
-  home the video waits where you stopped it), dragged by its bar to any corner (`hm_tvc`, per phone), kept clear of the
-  buttons at the top and the bottom (`tvArea`, measured). The computer put away, a 小电影, or the house closing ends it.
+- The window: the title, ⇲ (v-110, asked 「can make the video pop adjust the size?」: a tap goes to the next of 小 / 中 / 大,
+  a drag on it sets any size, growing away from the corner it sits in; never under 200, never past the free space; each
+  phone keeps the size it really ended up, `hm_tvw`), ⤢ (back to the big screen), ✕ (stop watching here — a partner who is
+  home watches on; with nobody home the video waits where you stopped it), dragged by its bar to any corner (`hm_tvc`, per
+  phone), kept clear of the buttons at the top and the bottom (`tvArea`, measured). The computer put away, a 小电影, or the
+  house closing ends it.
+- **The room's computer plays along** (v-110, asked with a picture of it: 「for the monitor can move also while the video is
+  playing」): YouTube's player can't play in something 80 px wide, so `tvScreen` shows the video's own pictures — its cover
+  and the three moments YouTube publishes (`mq1–3.jpg`) — taking turns with a slow zoom (`hm-av-reel`, `hm-av-fr`; a live
+  stream has no moments, only a grey stand-in 120 wide, so `tvFrames` asks once per video and cycles only real ones), a red
+  dot while it plays and how far along it is (`tvProg`, when this phone has the player). A paused video holds still with ⏸
+  (`vpause`), behind the slideshow and the music. Named `hm-av-reel`, not `hm-av-vid`: that is the big screen's video space,
+  and the first name collided with it (§1.1 again).
+- **✕ on the video that is playing, in 我们的片单** (v-110, asked 「need to remove the link when dw to see ady」): it is
+  taken off for both phones (`tvOff`: the `tv` message says `gone`, `tvLive()` is false, `HOME_V` 6). Before, it played on
+  and its next 「playing」 (`ytTitle`) put it straight back in the list.
 - **The app's own song waits while a video is up** (`quiet('tv')`). The house's music and the video now hold it as two
   reasons in one set (`QUIET`); they used to share one flag, so the video stopping the house's music handed the app's song
   back while the video played — the reported bug, exactly.
@@ -2839,6 +2852,33 @@ iPhone, a blank tile in the Dock).
 that Chrome reads the manifest with no errors and calls it installable (in a real profile: Chrome calls nothing
 installable in incognito, which is what Playwright's default context is). Point `APP_URL` at the live site after a push.
 
+## 7.43 🪙 Coins from the games
+
+Asked 2026-11-30: 「help me build if play game also can earn money to buy items」 — the user picked **2 a level, 30 a day**.
+A game used to pay only love points (≤ +3 a day, about 1.5 小窝币).
+
+- **Every level cleared pays its player `GC_PER` (2) 小窝币 — replays too — at most `GC_DAY` (30) a day each**, on top of
+  the love points, which stay exactly as they were (the month's score is the couple's, not the games'). `gameCoins(levels,
+  label, quiet)` in app.js pays and says so (a toast; the mini games' own result card instead). Where it is called: the mini
+  games' `_mgSettle` (levels cleared in the run; 照片拼图's size is its level), coop.js on every 一起回家 clear and every
+  ♾️ 段 and every 默契拍拍 round passed (`API.coins`; never in the bot's 默契拍拍, never on a made level), kartbomb.html on
+  every race won (not 影子赛) and every maze cleared (`HOST.coins`, after the `G.shown` guard, so a redraw can't pay twice).
+  Each phone pays its own player (`_me()`), on two phones too.
+- **A coin from a game is 2 pet EXP**, like a picked flower (`petExpDerived` adds `gameCoinsAll() × 2`), so the one wallet
+  (EXP / 2), the pet's growth, its stored high-water and re-adopting (petBase) all work as they did.
+- **Kept per person, per device**: the 'play' save (Prog) carries `gc: { <device>: { t: ever, d: day, n: that day } }`,
+  the device id a random `gc_dev` in localStorage. A phone and an iPad add up instead of overwriting each other (`mergeGc`:
+  the bigger of each counter); today's cap is summed over all of a person's devices. The partner's come from their save,
+  read with the other EXP sources (`_loadStatsSources` → `S.gcPartner`).
+- **game-save keeps it honest**: a counter only grows, by at most two days' worth in one write, no day over the cap (+2)
+  across devices, a device's counter never disappears — and a save from an older app (no `gc`) gets the previous coins
+  carried over instead of wiping them. Deploy the function before pushing an app that relies on the rule.
+
+`tools/coins-test.js` (the list's line, a run's card, the wallet and EXP, the cap, a new day, the per-device merge);
+`tools/coop-test.js` §3 and `tools/kartbomb-app-test.js` A2 (a clear and a win pay, replays again); `tools/sync-live-test.js`
+§3c (a phone and an iPad on the live backend, the partner reading them, the server refusing 500 at once);
+`supabase/test-games.mjs` 🪙 (every rule above, attacked).
+
 ## 7.27 🔁 The stale-HTML guard must COMPARE, not just check presence
 
 `app.js` is always fetched fresh; `index.html` (which carries every bit of CSS
@@ -3140,7 +3180,7 @@ What made the difference, and what must not come back:
   coop-endless-live-test.js, coop-editor-test.js, coop-editor-live-test.js, coop-story-test.js,
   coop-story-live-test.js, kartbomb-test.js, kartbomb-app-test.js, kartbomb-net-test.js,
   kartbomb-live-test.js, home-test.js,
-  home-live-test.js, sync-live-test.js, nav-test.js, version-test.js, icon-test.js — serve the repo
+  home-live-test.js, sync-live-test.js, nav-test.js, version-test.js, icon-test.js, coins-test.js — serve the repo
   on :8765 first, or any port with APP_URL=http://localhost:PORT/index.html;
   loader-test.js and speed-test.js serve it themselves)
 □ node supabase/cleanup-test-accounts.mjs --yes   (the suites leave couples behind)
@@ -3261,6 +3301,7 @@ whoever was already signed in keeps using a half-updated build).
 | `node tools/kart-ab.js` | Does 卡丁车 still look the same: the committed version (or `AB_REF=`) against the working copy on the same seeded race, frame for frame; old / new / where they differ saved to `SHOTS`. `AB_MAX=1` fails over 1% clearly different |
 | `node tools/kart-cost.js` | Not pass/fail: what a 卡丁车 race frame costs the CPU, the committed version (or `KB_REF=`) against the working copy on the same re-seeded race — the drawing thread's own CPU time, so a busy laptop doesn't move it the way it moves frame rates. `RES=`, `RES2=` (a third column), `CASES=` (§7.39) |
 | `node tools/kart-calls.js` | Not pass/fail: every drawing call a 卡丁车 frame makes, by method and by the line that made it (`CASE=night:2p:844x390`, `KB_REF=`) — the list to cut from, though a call the clip throws away costs almost nothing (§7.39) |
+| `node tools/coins-test.js` | 🪙 coins from the games (§7.43): the 小游戏 list's line, a run's result card, the wallet and the pet's EXP, 30 a day said out loud, a new day, a phone and an iPad merged per device |
 | `node tools/version-test.js` | 设置's version line (APP_VERSION, APP_BUILT, both themes, readable) and the 「已更新到」 note: once after an update, never on a first open, never twice |
 | `node tools/icon-test.js` | The app's icon (§7.42): manifest, touch icon and favicon declared, every file served at the size it claims, opaque to the corners, not gitignored; Chrome reads the manifest with no errors and calls it installable; standalone, a 512 icon. `APP_URL=` the live site after a push |
 | `node tools/kartbomb-app-test.js` | The two games inside the app (§7.37): opening from 小游戏 full screen, never asking who you are, 倾斜 allowed, +1 for a first win / clear, nothing twice, 拿满 after three, YY's phone paying YY, the records in Prog and their merge, 今天's chip, ✕ and Esc, the app's day and night and the bands round the frame, the app's song pausing and coming back, 390 / 844×390 / 1280 / 经典, WebKit |

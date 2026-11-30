@@ -5660,6 +5660,7 @@ function win() {
   confetti(G.L.door.x, G.L.door.y - 2.5, 40);
   // the first clear of each level pays its player once; replays are just for fun
   G.paidLine = '';
+  if (API.coins && !G.test) API.coins(1, `${lvName(i)} 通关`);   // 🪙 every clear pays 小窝币, replays too (the app keeps the day's cap)
   const pay = API.pay && !G.test ? API.pay('coop', id, `${lvName(i)} 通关`) : Promise.resolve({ pts: 0, why: 'test' });
   pay.then((r) => {
     G.paidLine = r.pts ? `<p class="win">💙 第一次通关 +${r.pts} 分，记给 ${esc(nameOf(API.me))}</p>`
@@ -5771,6 +5772,7 @@ function endlessRecord(done, he, t) {
 function endlessWin() {
   const d = G.run.d;
   endlessRecord(d, G.run.he + G.hearts, G.run.t + G.time);   // kept 段 by 段: a run left halfway still counts
+  if (API.coins && !G.test) API.coins(1, `♾️ 走完第 ${d} 段`);   // 🪙 every 段 walked
   if (!E_PAY.includes(d) || !API.pay || G.test) return;
   API.pay('coop', 'E' + d, `♾️ 一直走下去 · 走完第 ${d} 段`).then((r) => {
     G.paidLine = r.pts ? `<p class="win">💙 第一次走完 ${d} 段 +${r.pts} 分，记给 ${esc(nameOf(API.me))}</p>` : r.why === 'cap' ? `<p>今天的 +3 分已经拿满，改天再走完第 ${d} 段就有分</p>` : '';
@@ -7484,6 +7486,7 @@ function beatEnd(R0) {
   BR('msg').textContent = `默契 ${score} 分${pass ? ' 🎉' : ''}`;
   BR('sub').textContent = pass ? (R0.lv < BEAT_LV.length - 1 ? '过关！下一关解锁了' : '最难的一关也过了 💞') : '55 分过关，再来一次';
   const go = BT.root.querySelector('[data-a="go"]'); if (go) go.textContent = '再来一次';
+  if (pass && BT.mode !== 'bot' && API.coins && !G.test) API.coins(1, `默契拍拍 · ${BEAT_LV[R0.lv].name} 过关`);   // 🪙 every round passed
   if (pass && BT.mode !== 'bot' && API.pay && !G.test) API.pay('beat', 'B' + (R0.lv + 1), `${BEAT_LV[R0.lv].name} 过关 · 默契 ${score} 分`).then((r) => {
     if (r.pts && BR('sub')) BR('sub').textContent += ` · 💙 第一次过关 +${r.pts} 分，记给 ${nameOf(API.me)}`;
   }).catch(() => {});

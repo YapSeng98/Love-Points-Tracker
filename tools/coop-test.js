@@ -90,7 +90,7 @@ const openCoop = async (p, kind = 'home') => { await p.evaluate(k => App.openCoo
   ok(!errs.length, `no page errors while playing ${errs.slice(0, 2).join(' | ')}`);
 
   console.log('\n3. Points: the first clear of a level, once, at most +3 a day');
-  await p.evaluate(() => { CoopGames.test.closeStage(); CoopGames.test.set('test', false); for (const k of Object.keys(localStorage)) if (/^cg_paid|^mg_done_/.test(k)) localStorage.removeItem(k); });
+  await p.evaluate(() => { CoopGames.test.closeStage(); CoopGames.test.set('test', false); for (const k of Object.keys(localStorage)) if (/^cg_paid|^mg_done_|^gc_/.test(k)) localStorage.removeItem(k); });
   const winOnce = async () => p.evaluate(async () => {
     const T = CoopGames.test, G = T.G;
     T.start(0, 'duo'); T.set('test', false);
@@ -103,9 +103,11 @@ const openCoop = async (p, kind = 'home') => { await p.evaluate(k => App.openCoo
   const entries = () => p.evaluate(() => { const d = JSON.parse(localStorage.getItem('love_score_data')); return Object.values(d.entries).flat().filter(e => /一起回家|默契拍拍/.test(e.desc || '')).map(e => `${e.charId}:${e.pts}:${e.desc}`); });
   const w1 = await winOnce();
   ok(w1.state === 'result' && /第一次通关 \+1/.test(w1.line || ''), `both at the house → the result says +1 for the first clear: 「${w1.line}」`);
+  ok((await p.evaluate(() => App._gcTest().today)) === 2, '…and 🪙 +2 小窝币 for the clear (v-110)');
   let es = await entries();
   ok(es.length === 1 && /char1:1:一起回家 · 1-1 樱花小路 通关/.test(es[0]), `one ledger row, for the person holding this phone: ${es.join(' | ')}`);
   const w2 = await winOnce();
+  ok((await p.evaluate(() => App._gcTest().today)) === 4, 'the same level again: no point, but 🪙 +2 again — replays pay coins');
   ok(/以前通关过了/.test(w2.line || '') && (await entries()).length === 1, 'clearing the same level again pays nothing');
   const r2 = await p.evaluate(() => App._cgPayTest('coop', 'M2', 'test 2')), r3 = await p.evaluate(() => App._cgPayTest('coop', 'M3', 'test 3')), r4 = await p.evaluate(() => App._cgPayTest('coop', 'M4', 'test 4'));
   ok(r2.pts === 1 && r3.pts === 1 && r4.pts === 0 && r4.why === 'cap', `new levels pay until +3 for the day, then stop: ${[r2, r3, r4].map(r => r.pts || r.why).join(' ')}`);

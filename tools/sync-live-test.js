@@ -119,6 +119,25 @@ const J = (p, k) => p.evaluate((k) => JSON.parse(localStorage.getItem(k) || 'nul
   const kpad = await pad.p.evaluate(() => App._cgPayTest('kart', 'K:sakura', '樱花小镇 第一名'));
   ok(kpad.pts === 0 && kpad.why === 'again', `樱花小镇 doesn't pay a second time on the iPad (${JSON.stringify(kpad)})`);
 
+  console.log('\n3c. 🪙 Coins from the games: a phone and an iPad add up, and the partner reads them (v-110)');
+  const c0 = await phone.p.evaluate(() => App._coinTest().balance);
+  const cp = await phone.p.evaluate(() => App._gcAward(3, '测试 · 手机'));   // 3 levels: 6
+  const ci = await pad.p.evaluate(() => App._gcAward(2, '测试 · iPad'));     // 2 levels: 4
+  ok(cp.got === 6 && ci.got === 4, `6 coins won on the phone, 4 on the iPad (${cp.got} / ${ci.got})`);
+  for (let k = 0; k < 2; k++) { await Promise.all([pad.p.evaluate(() => App._progTest.sync()), phone.p.evaluate(() => App._progTest.sync())]); await sleep(400); }
+  const gs = await call('/game-save?game=play&slot=char1', { token: T }), gcs = (gs.data.data && gs.data.data.gc) || {};
+  const total = Object.values(gcs).reduce((n, e) => n + (e.t || 0), 0);
+  ok(gs.status === 200 && Object.keys(gcs).length === 2 && total === 10, `the server keeps one counter per device, adding up to 10 (${JSON.stringify(gcs)})`);
+  const [gp, gi] = [await phone.p.evaluate(() => App._gcTest()), await pad.p.evaluate(() => App._gcTest())];
+  ok(gp.mine === 10 && gi.mine === 10 && gp.today === 10 && gi.today === 10, `both devices know all 10 — and today's 10 of the 30 (phone ${gp.mine}/${gp.today}, iPad ${gi.mine}/${gi.today})`);
+  const c1 = await phone.p.evaluate(() => App._coinTest().balance);
+  ok(c1 - c0 >= 10, `the wallet on the phone grew by the 10 (🪙 ${c0} → ${c1})`);
+  const pr = await call('/game-save?game=play&slot=char1', { token: r2.data.accessToken });
+  const pt = Object.values((pr.data.data && pr.data.data.gc) || {}).reduce((n, e) => n + (e.t || 0), 0);
+  ok(pr.status === 200 && pt === 10, `the partner reads A1's 10 — they count in the one wallet on B2's phone too (${pt})`);
+  const bad = await call('/game-save', { method: 'PUT', token: T, body: { game: 'play', slot: 'char1', rev: gs.data.rev, data: { ...gs.data.data, gc: { ...gcs, cheat01: { t: 500, d: '2026-11-30', n: 30 } } } } });
+  ok(process.env.GC_RULE === '0' || bad.status === 400, `a phone can't pay itself 500 at once — the server refuses (${bad.status} ${JSON.stringify(bad.data && bad.data.error)})`);
+
   console.log('\n4. 我们的家 on both devices');
   await phone.p.evaluate(() => App.openHome()); await phone.p.waitForFunction(() => !!(window.HomeGame && HomeGame.test.state()), null, { timeout: 20000 });
   await sleep(800);

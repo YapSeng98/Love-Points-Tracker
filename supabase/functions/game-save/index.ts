@@ -24,6 +24,7 @@ import { serve, json, getCaller } from "../_shared/util.ts";
 //     only grows, and by at most one flower per pot per write.
 
 const MAX_BYTES = 16 * 1024;
+const GC_DAY = 30;   // 🪙 the most a person's games pay in a day (app.js GC_DAY)
 const SLOT_RE = /^[a-z0-9_-]{0,40}$/;
 const DATE_RE = /^\d{4}-\d{2}-\d{2}$/;
 const isObj = (v: unknown): v is Record<string, unknown> => !!v && typeof v === "object" && !Array.isArray(v);
@@ -79,6 +80,25 @@ const play: Check = (next) => {
     for (const v of Object.values(next.paid)) if (!Array.isArray(v) || v.length > 400 || !v.every((x) => typeof x === "string" && x.length <= 24)) return "paid";
   }
   if (next.mg !== undefined && !isObj(next.mg)) return "mg";
+  // 🪙 the coins won in the games (2026-11-30): one counter per device, { t: ever, d: day, n: that day }. A counter only
+  // grows, never by more than a day's worth in one write, and no day holds more than the day's cap across devices —
+  // the app pays at most GC_DAY a day (2 a level), this is what stops a phone from paying itself more.
+  if (next.gc !== undefined) {
+    if (!isObj(next.gc) || Object.keys(next.gc).length > 8) return "gc";
+    const pg = prev && isObj(prev.gc) ? prev.gc : {};
+    const days: Record<string, number> = {};
+    for (const [k, e] of Object.entries(next.gc)) {
+      if (!/^[a-z0-9]{1,12}$/.test(k) || !isObj(e)) return "gc";
+      const t = count(e.t), n = count(e.n), d = String(e.d ?? "");
+      if (t < 0 || n < 0 || n > GC_DAY || n > t || !/^\d{4}-\d{2}-\d{2}$/.test(d)) return "gc";
+      const p = isObj(pg[k]) ? Math.max(0, count((pg[k] as Record<string, unknown>).t)) : 0;
+      if (t < p) return "gc can only grow";
+      if (t - p > GC_DAY * 2) return "gc too much at once";
+      days[d] = (days[d] || 0) + n;
+    }
+    for (const n of Object.values(days)) if (n > GC_DAY + 2) return "gc over the day";
+    for (const k of Object.keys(pg)) if (!isObj((next.gc as Record<string, unknown>)[k])) return "gc can only grow";   // a device's counter never goes away
+  }
   return "";
 };
 
@@ -140,7 +160,10 @@ serve(async (req) => {
   };
   if ((row ? row.rev : 0) !== rev) return stale();
 
-  const why = check(data, row && isObj(row.data) ? row.data : null);
+  // 🪙 a phone on an older app saves its progress without the coins: carry them over rather than let it wipe them
+  const before = row && isObj(row.data) ? row.data : null;
+  if (game === "play" && before && isObj(before.gc) && isObj(data) && data.gc === undefined) (data as Record<string, unknown>).gc = before.gc;
+  const why = check(data, before);
   if (why) return json({ error: why }, 400);
 
   if (!row) {

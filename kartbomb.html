@@ -375,6 +375,8 @@ const store = {
 const PKEY = HOST ? `kb_prog_${ME.k}` : 'kb_prog2';   // in the app: one record each, synced by the app (Prog's \`kb\`)
 const PROG = Object.assign({ kart: {}, bomb: {} }, store.get(PKEY, {}));
 const saveProg = () => { store.set(PKEY, PROG); if (HOST && HOST.sync) { try { HOST.sync(); } catch (e) {} } };
+// 🪙 every race won, every maze cleared: 小窝币 for whoever holds the phone (the app keeps the day's cap and says so)
+function coinPay(detail) { if (HOST && HOST.coins) { try { HOST.coins(1, detail); } catch (e) {} } }
 // the first win on a track, the first win of a cup, the first clear of a maze: +1 to whoever holds the phone, at most +3 a day
 function payLine(kind, key, detail) {
   if (!HOST || !HOST.pay) return '';
@@ -2300,6 +2302,7 @@ function makeKart(opts) {
       if (NET.role === 'host') { if (place) { SEL.kart = place; store.set('kb_sel_kart', place); } openGame('kart', Object.assign({}, opts, { place: place || def.id, cup: cupNext !== undefined ? cupNext : opts.cup, skipCard: true, net: { role: 'host', again: true, auto: m === 'auto' } })); return; }
       netRequest(m); const b = UI.msg.querySelector('.btns'); if (b && !UI.msg.querySelector('.netwait')) b.insertAdjacentHTML('beforebegin', `<p class="netnote netwait">等 ${esc(NAME[PEER])} 的手机开始…</p>`);
     };
+    if (!tt && first.k === ME.k && humans.includes(ME.k)) coinPay(`卡丁车 · ${def.name} 第一名`);
     const pay = !tt && !cup && first.k === ME.k && humans.includes(ME.k) ? payLine('kart', 'K:' + def.id, `${def.name} 第一名`) : '';
     if (cup) {   // a cup: points for every race, the cup after the last
       const CU = CUPS[cup.set || 'sakura'];
@@ -3928,6 +3931,7 @@ function makeBomb(opts) {
         const s1 = G.photos >= 3, s2 = G.combo >= 3, stars = 1 + (s1 ? 1 : 0) + (s2 ? 1 : 0);
         const rec = PROG.bomb[PL.id] || {}; if (!rec.stars || stars > rec.stars) rec.stars = stars; if (!rec.time || G.t < rec.time) rec.time = G.t; PROG.bomb[PL.id] = rec; saveProg();
         snd('win');
+        if (humans.includes(ME.k)) coinPay(`烟花炸弹 · ${PL.name} 过关`);
         const pay = humans.includes(ME.k) ? payLine('bomb', 'B:' + PL.id, `${PL.name} 过关`) : '';
         panel(`<div class="big">🏠</div><h2>${PL.id === 'night' ? '闷闷不闷了！' : '一起回到小屋啦！'}</h2>${pay}<div class="stars" aria-label="${stars} 颗星">${'★'.repeat(stars)}${'☆'.repeat(3 - stars)}</div>
           <div class="rows"><div><span>★ 过关</span><span>✓</span></div><div><span>★ 找到三张照片</span><span>📷 ${G.photos}/3</span></div><div><span>★ 默契三次</span><span>💞 ${G.combo}/3</span></div></div>

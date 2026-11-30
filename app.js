@@ -40,8 +40,8 @@ const App = (() => {
     sub: '很快就好，等一下再来看看吧',
   };
 
-  const APP_VERSION = 'v2026.11.30-109';  // bump on each deploy — shown in ⚙️设置 + console
-  const APP_BUILT = '2026-11-30 22:04';   // when this version went live, Singapore time — bump WITH APP_VERSION (设置 shows it)
+  const APP_VERSION = 'v2026.11.30-110';  // bump on each deploy — shown in ⚙️设置 + console
+  const APP_BUILT = '2026-11-30 23:04';   // when this version went live, Singapore time — bump WITH APP_VERSION (设置 shows it)
   // which version this is, as people say it: 'v-100', and when it went live: '11月29日 10:30'
   const appVer = () => { const n = (APP_VERSION.match(/-(\d+)$/) || [])[1], m = /^\d{4}-(\d\d)-(\d\d) (\d\d:\d\d)/.exec(APP_BUILT); return { n: n ? 'v-' + n : APP_VERSION, when: m ? `${+m[1]}月${+m[2]}日 ${m[3]}` : '' }; };
 
@@ -2396,6 +2396,43 @@ const App = (() => {
     return better && lv > 0 && !!b;   // "new record" only when there was one to beat
   }
 
+  /* 🪙 Games pay 小窝币 too (asked 2026-11-30: 「help me build if play game also can earn money to buy items」; the user
+     picked 2 a level and 30 a day): every level cleared — replays as well — pays the person holding the phone GC_PER, at
+     most GC_DAY a day each, on top of the love points (which stay exactly as they were). A coin from a game is pet EXP ×2,
+     like a picked flower (petExpDerived), so the one wallet, the pet's growth and re-adopting all work as they did. Each
+     person's coins are in their own progress save ('play', Prog) as one counter per device, so a phone and an iPad add up
+     instead of overwriting each other; the partner's come from theirs. game-save keeps every counter growing, never more
+     than a day's worth at once and never over a day's cap. */
+  const GC_PER = 2, GC_DAY = 30;
+  const _gcKey = (who = _me()) => `gc_${who === 'char2' ? 'yy' : 'cs'}`;
+  function _gcDev() {
+    try { let d = localStorage.getItem('gc_dev'); if (!/^[a-z0-9]{4,12}$/.test(d || '')) { d = Math.random().toString(36).slice(2, 10).replace(/[^a-z0-9]/g, 'x'); localStorage.setItem('gc_dev', d); } return d; } catch (e) { return 'phone'; }
+  }
+  function _gcMap(who = _me()) {
+    try { const m = JSON.parse(localStorage.getItem(_gcKey(who)) || '{}'); return m && typeof m === 'object' && !Array.isArray(m) ? m : {}; } catch (e) { return {}; }
+  }
+  const _gcOk = (e) => e && typeof e === 'object' && Number.isInteger(e.t) && e.t >= 0;
+  const gcTotal = (m) => Object.values(m || {}).reduce((n, e) => n + (_gcOk(e) ? e.t : 0), 0);
+  const gcToday = (m) => { const t = todayStr(); return Object.values(m || {}).reduce((n, e) => n + (_gcOk(e) && e.d === t && Number.isInteger(e.n) ? e.n : 0), 0); };
+  // every coin the two of you have won in the games: yours (this phone and your others, as Prog last merged them) and your partner's
+  function gameCoinsAll() { return gcTotal(_gcMap()) + Math.max(0, S.gcPartner || 0); }
+  // `levels` cleared → { got, today }. The app's toast says so, unless the game's own result card does (quiet).
+  function gameCoins(levels, label, quiet) {
+    const want = Math.max(0, Math.floor(+levels || 0)) * GC_PER, m = _gcMap(), used = gcToday(m);
+    if (!want) return { got: 0, today: used };
+    const got = Math.max(0, Math.min(want, GC_DAY - used));
+    if (got) {
+      const dev = _gcDev(), today = todayStr(), e = _gcOk(m[dev]) ? m[dev] : { t: 0, d: today, n: 0 };
+      if (e.d !== today) { e.d = today; e.n = 0; }
+      e.t += got; e.n = (Number.isInteger(e.n) ? e.n : 0) + got; m[dev] = e;
+      try { localStorage.setItem(_gcKey(), JSON.stringify(m)); } catch (err) {}
+      try { _syncPetExp(); } catch (err) {}
+      Prog.sync();
+    }
+    if (!quiet) showToast(got ? `🪙 +${got} 小窝币 · ${label}（今天 ${used + got}/${GC_DAY}）` : `🪙 今天玩游戏的 ${GC_DAY} 个小窝币拿满了，明天再来`);
+    return { got, today: used + got };
+  }
+
   function _mgStyle() {
     if (document.getElementById('mg-style')) return;
     const st = document.createElement('style');
@@ -2409,6 +2446,8 @@ html[data-theme="dark"] .mg-root{background:linear-gradient(180deg,#1E1A33,#2A1C
 .mg-title{font-size:20px;font-weight:800;margin:0}
 .mg-x{width:44px;height:44px;border-radius:50%;border:0;background:rgba(120,100,160,.14);color:inherit;font-size:18px;cursor:pointer}
 .mg-how{font-size:14px;opacity:.78;margin:0;line-height:1.5}
+.mg-coins{margin:0;padding:9px 12px;border-radius:12px;background:rgba(255,196,77,.18);color:inherit;font-size:14px;font-weight:700;line-height:1.45}
+.mg-coins.mg-paid{opacity:.7}
 .mg-pick{display:flex;align-items:center;gap:14px;width:100%;text-align:left;padding:16px;border-radius:20px;border:1.5px solid rgba(160,130,200,.28);background:rgba(255,255,255,.82);color:inherit;font-family:inherit;cursor:pointer;box-shadow:0 10px 20px -14px rgba(90,60,150,.5)}
 html[data-theme="dark"] .mg-pick{background:rgba(255,255,255,.07);border-color:rgba(200,180,255,.2)}
 .mg-pick:active{transform:scale(.98)}
@@ -2554,10 +2593,11 @@ html[data-theme="dark"] .pz-size[aria-pressed="true"]{background:linear-gradient
         + `<span class="mg-pay${paid >= max ? ' mg-paid' : ''}">${paid >= max ? `今天的 +${max} 分拿满啦 · 还可以随便玩` : `${TOGETHER[g].payHow} · 今天最多 +${max}${paid ? ` · 已拿 +${paid}` : ''}`}</span>`
         + `<span class="mg-best">${TOGETHER[g].note}</span></span></button>`;
     }).join('');
-    _mgShell('🎮 小游戏', together + Object.keys(GAMES).map(g =>
+    const gcNow = gcToday(_gcMap());
+    _mgShell('🎮 小游戏', `<p class="mg-coins${gcNow >= GC_DAY ? ' mg-paid' : ''}">🪙 每过一关 +${GC_PER} 小窝币，买小窝和我们的家的东西 · 今天 ${gcNow}/${GC_DAY}</p>` + together + Object.keys(GAMES).map(g =>
       `<button type="button" class="mg-pick" data-g="${g}" onclick="App.playGame('${g}')">`
       + `<span class="mg-ic">${GAMES[g].icon}</span><span><b>${GAMES[g].name}</b><span>${GAMES[g].how}</span>${_mgPayLine(g)}</span></button>`
-    ).join('') + `<p class="mg-how">每个游戏每人每天最多 +3 分，会出现在「本月记录」里，两个人都看得到。最高纪录和过了哪些关存在你的账号里，换手机也都在。</p>`);
+    ).join('') + `<p class="mg-how">每个游戏每人每天最多 +3 分，会出现在「本月记录」里，两个人都看得到。每过一关还有 +${GC_PER} 🪙 小窝币（重玩也算，每人每天最多 ${GC_DAY} 个），在小窝和我们的家买东西。最高纪录和过了哪些关存在你的账号里，换手机也都在。</p>`);
     // another phone may have played since: what it saved comes in, and the list redraws if it changed
     if (!_mgListSyncing) {
       _mgListSyncing = true;
@@ -2595,11 +2635,22 @@ html[data-theme="dark"] .pz-size[aria-pressed="true"]{background:linear-gradient
       // 🛠️ 关卡编辑: the levels you made, the ones you deleted (so another phone doesn't bring them back), how you did on your partner's
       lv: () => `cg_lv_${ck()}`, lvdel: () => `cg_lvdel_${ck()}`, pl: () => `cg_pl_${ck()}`,
       // 🏎️ 卡丁车 / 💣 烟花炸弹: the best place and time on each track, the stars and time of each maze, the cups
-      kb: () => `kb_prog_${ck()}` };
+      kb: () => `kb_prog_${ck()}`,
+      // 🪙 the coins won in the games, one counter per device
+      gc: () => `gc_${ck()}` };
     const local = () => ({ v: 1, coop: J(K.coop(), null),
       paid: Object.fromEntries(Object.keys(TOGETHER).map(g => [g, J(K.paid(g), [])])),
       mg: Object.fromEntries(Object.keys(GAMES).map(g => [g, J(K.best(g), null)])),
-      lv: J(K.lv(), []), lvdel: J(K.lvdel(), []), pl: J(K.pl(), {}), kb: J(K.kb(), null) });
+      lv: J(K.lv(), []), lvdel: J(K.lvdel(), []), pl: J(K.pl(), {}), kb: J(K.kb(), null), gc: J(K.gc(), {}) });
+    function mergeGc(a, b) {   // one counter per device, each only grows: the bigger of each (the later day on a tie)
+      const out = {};
+      for (const src of [a, b]) if (src && typeof src === 'object' && !Array.isArray(src)) for (const [k, e] of Object.entries(src)) {
+        if (!/^[a-z0-9]{1,12}$/.test(k) || !e || typeof e !== 'object' || !Number.isInteger(e.t) || e.t < 0) continue;
+        const q = out[k], d = String(e.d || '').slice(0, 10);
+        if (!q || e.t > q.t || (e.t === q.t && d > q.d)) out[k] = { t: e.t, d, n: Number.isInteger(e.n) && e.n >= 0 ? e.n : 0 };
+      }
+      return out;
+    }
     function mergeKb(a, b) {   // the better of each: a lower place, a shorter time, more stars, a cup won anywhere
       const src = [a, b].filter((x) => x && typeof x === 'object');
       if (!src.length) return null;
@@ -2669,6 +2720,7 @@ html[data-theme="dark"] .pz-size[aria-pressed="true"]{background:linear-gradient
       const out = { v: 1 };
       if (coop) out.coop = coop;
       const kb = mergeKb(a.kb, b.kb); if (kb) out.kb = kb;
+      const gc = mergeGc(a.gc, b.gc); if (Object.keys(gc).length) out.gc = gc;
       return Object.assign(out, { paid, mg, lv, lvdel, pl });
     }
     function writeLocal(m) {
@@ -2677,6 +2729,7 @@ html[data-theme="dark"] .pz-size[aria-pressed="true"]{background:linear-gradient
       for (const [g, b] of Object.entries(m.mg)) if (b) W(K.best(g), b);
       W(K.lv(), m.lv); W(K.lvdel(), m.lvdel); W(K.pl(), m.pl);
       if (m.kb) W(K.kb(), m.kb);
+      if (m.gc) W(K.gc(), m.gc);
     }
     // → true when this phone learned something from another one
     async function run() {
@@ -2737,6 +2790,7 @@ html[data-theme="dark"] .pz-size[aria-pressed="true"]{background:linear-gradient
       pet,
       live: { want: (on) => Live.want('coop', on), send: (e, p) => Live.send(e, p), on: (e, f) => Live.on(e, f), state: () => Live.state() },
       pay: _cgPay,
+      coins: (n, label) => gameCoins(n, label),   // 🪙 every level cleared, replays too
       payInfo: (g) => ({ paid: gamePaidToday(g), max: TOGETHER[g].max, done: _cgPaidKeys(g) }),
       toast: showToast,
       onClose: () => { try { Live.want('coop', false); _mgHomeCard(); } catch (e) {} _gameCover(); Prog.sync(); },
@@ -2773,6 +2827,7 @@ html[data-theme="dark"] .pz-size[aria-pressed="true"]{background:linear-gradient
       me: _me() === 'char2' ? 'yy' : 'cs',
       names: { cs: charDisplayName('char1'), yy: charDisplayName('char2') },
       pay: (g, key, detail) => (TOGETHER[g] ? _cgPay(g, key, detail) : Promise.resolve({ pts: 0, why: 'game' })),
+      coins: (n, label) => gameCoins(n, label),   // 🪙 every race won, every maze cleared
       sync: () => { Prog.sync(); },
       close: () => closeKB(),
       // 🤝 各用自己的手机: the couple's live channel (§7.235), kept up only while the game page is open (event 'kb')
@@ -3219,7 +3274,10 @@ html[data-theme="dark"] .pz-size[aria-pressed="true"]{background:linear-gradient
       line = got ? `<p class="mg-line mg-win">💙 +${got} 分，记给 ${_escHtml(charDisplayName(_me()))}</p>`
                  : `<p class="mg-line">这次没记上分，等下再试试</p>`;
     }
-    return (record ? `<p class="mg-line mg-win">🏆 新纪录！</p>` : '') + line;
+    // 🪙 every level cleared pays coins as well, whatever the points say
+    const gc = lv > 0 ? gameCoins(lv, `${GAMES[g].name} 过了 ${lv} 关`, true) : null;
+    const coin = !gc ? '' : gc.got ? `<p class="mg-line mg-win">🪙 +${gc.got} 小窝币（今天 ${gc.today}/${GC_DAY}）</p>` : `<p class="mg-line">🪙 今天玩游戏的 ${GC_DAY} 个小窝币拿满了</p>`;
+    return (record ? `<p class="mg-line mg-win">🏆 新纪录！</p>` : '') + line + coin;
   }
 
   /* 接零食 — levels. Each one wants more treats in the same 15 seconds, falls
@@ -5106,6 +5164,8 @@ html[data-theme="dark"] .pz-size[aria-pressed="true"]{background:linear-gradient
         // the garden's flower count is pet EXP too, so it loads with the other EXP sources
         heavy ? Data.getGameSave('home').catch(() => null) : null,
       ]);
+      // 🪙 the partner's coins from the games (their progress save; yours is on this phone, kept by Prog)
+      if (heavy && S.usingSN) { const ps = await Data.getGameSave('play', _me() === 'char2' ? 'char1' : 'char2').catch(() => null); if (ps && ps.data) S.gcPartner = gcTotal(ps.data.gc); }
       S.historyRecords = history || [];
       _historyFetched = true;
       if (heavy) {
@@ -7132,7 +7192,9 @@ html[data-theme="dark"] .bdf-warn{background:#33240F;color:#F3C27A}
     // 我们的家: every flower the two of you have picked. It only grows (game-save refuses a save that
     // lowers it), and it is part of the number petBase snapshots, so re-adopting rebases it too (§4.5).
     const flowers = Math.max(0, +((S.homeSave && S.homeSave.picked) || 0));
-    return lifetimeCombinedPoints() + letters * 30 + photos * 20 + months * 100 + flowers * 20;
+    // 🪙 the coins the two of you won in the games: 2 EXP each, so the wallet (EXP / 2) gets every one; they only grow too
+    const games = gameCoinsAll();
+    return lifetimeCombinedPoints() + letters * 30 + photos * 20 + months * 100 + flowers * 20 + games * 2;
   }
 
   // The pet always starts at 0 and grows only from what you do AFTER adopting
@@ -10617,6 +10679,8 @@ html[data-theme="dark"] .bdf-warn{background:#33240F;color:#F3C27A}
       } finally { S.startDate = keep; } },
     _forceRoomBanner: () => showRoomUpdateBanner(),
     _coinTest: () => ({ exp: petExp(), earned: nestCoinsEarned(), spent: nestCoinsSpent(), balance: nestCoins() }),
+    _gcTest: () => ({ map: _gcMap(), today: gcToday(_gcMap()), mine: gcTotal(_gcMap()), partner: S.gcPartner || 0, all: gameCoinsAll(), per: GC_PER, day: GC_DAY }),
+    _gcAward: (n, label) => gameCoins(n, label || '测试'),
     _scoreTest: () => ({ c1: S.char1Score, c2: S.char2Score }),
     _decorTest: () => DECOR,
     _lifetimeTest: () => lifetimeCombinedPoints(),
