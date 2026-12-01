@@ -2882,6 +2882,8 @@ A game used to pay only love points (≤ +3 a day, about 1.5 小窝币).
   the device id a random `gc_dev` in localStorage. A phone and an iPad add up instead of overwriting each other (`mergeGc`:
   the bigger of each counter); today's cap is summed over all of a person's devices. The partner's come from their save,
   read with the other EXP sources (`_loadStatsSources` → `S.gcPartner`).
+  **In the same `Promise.all`, not after it** (v-112): v-110 asked for it once the four others had answered, which cost a
+  round trip more on every stats load (§7.41) and, at start-up, sent it after 继续 — `instant-test.js` §8 caught it.
 - **game-save keeps it honest**: a counter only grows, by at most two days' worth in one write, no day over the cap (+2)
   across devices, a device's counter never disappears — and a save from an older app (no `gc`) gets the previous coins
   carried over instead of wiping them. Deploy the function before pushing an app that relies on the rule.
@@ -2894,6 +2896,38 @@ A game used to pay only love points (≤ +3 a day, about 1.5 小窝币).
 `tools/coop-test.js` §3 and `tools/kartbomb-app-test.js` A2 (a clear and a win pay, replays again); `tools/sync-live-test.js`
 §3c (a phone and an iPad on the live backend, the partner reading them, the server refusing 500 at once);
 `supabase/test-games.mjs` 🪙 (every rule above, attacked).
+
+## 7.44 🔄 A new version reaches an open phone by itself
+
+Asked 2026-12-01, right after v-111 had to be told 「close the app and open it again」: 「make sure everything is auto
+update and auto show without anything manual」. The loader (§7.41) runs only when the app OPENS, and a phone keeps it
+open for days — a home-screen app resumes, it does not reopen — so every deploy waited for someone to close it, open it,
+tap the start page and type the password. `Upd` in app.js (v-112):
+
+- **Check** when the app is looked at again (`visibilitychange`, `pageshow`) and every 10 minutes while it is on screen:
+  a HEAD for app.js's ETag against the one this page loaded (the loader's `?e=`), and only when they differ the first
+  8 KB of app.js (`Range`) for its `APP_VERSION`. GitHub Pages gives every edge the same ETag and answers ranges
+  (206) — checked 2026-12-01. Nothing new costs a few hundred bytes.
+- **Only forward**: by the trailing number (`-112`), so an edge still serving the release before can never pull a phone
+  back to it; a version re-saved under a new ETag is remembered (`sameTag`) and not fetched again.
+- **Reload by itself only when it costs nothing** (`busy()`): not hidden (it waits to be looked at), nothing open from
+  the `BUSY` list (games, the house, films, comics, sheets, the full-screen pages), no text box in use, no points still
+  on their way (`_inFlight`), no tap in the last 15 s; otherwise it asks again every 10 s. Coming back to the app is the
+  usual moment: nothing has been touched yet. **A new overlay or page that holds unsaved work belongs in `BUSY`.**
+- **Back where it was**: the reload goes to a new address (`?u=`, so no cached index.html — §7.27) and leaves
+  `upd_resume` in sessionStorage; index.html's head script hides `#start-page` from the first paint (`html.upd-back`),
+  and `Upd.resume()` at the end of boot removes it, closes the sign-in, returns to the tab and the scroll, and says
+  「已更新到 …」 (`noteUpdate(true)`). The saved session is what signs it in — the password is never stored. If the
+  session didn't survive, the start page comes back and it is the usual sign-in. Only for the reload THIS tab asked for,
+  within 90 s; once per version per tab (`upd_tried_<v>`). The song comes back at the first tap (`Music.kick`).
+- **Off except on the live site** (`*.github.io`) or with localStorage `upd_on = 1`: the local suites edit app.js under
+  open pages and would otherwise be reloaded mid-test. `upd_every` shortens the 10 minutes for the test.
+
+`tools/update-test.js` serves the repo the way GitHub Pages does (ETag, max-age, ranges) and swaps app.js under an open
+page, Chrome and WebKit: nothing new / re-saved / older → no reload; 小游戏 open, typing, a tap a moment ago → it waits;
+closed → reloads into the same tab with no start page or sign-in and 「已更新到」; the periodic check; hidden then looked
+at again → at once; signed in on the live backend → back in, signed in, never a glimpse of the start page; a fresh open
+still shows it; off elsewhere.
 
 ## 7.27 🔁 The stale-HTML guard must COMPARE, not just check presence
 
@@ -3196,7 +3230,7 @@ What made the difference, and what must not come back:
   coop-endless-live-test.js, coop-editor-test.js, coop-editor-live-test.js, coop-story-test.js,
   coop-story-live-test.js, kartbomb-test.js, kartbomb-app-test.js, kartbomb-net-test.js,
   kartbomb-live-test.js, home-test.js,
-  home-live-test.js, sync-live-test.js, nav-test.js, version-test.js, icon-test.js, coins-test.js — serve the repo
+  home-live-test.js, sync-live-test.js, nav-test.js, version-test.js, icon-test.js, coins-test.js, update-test.js — serve the repo
   on :8765 first, or any port with APP_URL=http://localhost:PORT/index.html;
   loader-test.js and speed-test.js serve it themselves)
 □ node supabase/cleanup-test-accounts.mjs --yes   (the suites leave couples behind)
@@ -3317,6 +3351,7 @@ whoever was already signed in keeps using a half-updated build).
 | `node tools/kart-ab.js` | Does 卡丁车 still look the same: the committed version (or `AB_REF=`) against the working copy on the same seeded race, frame for frame; old / new / where they differ saved to `SHOTS`. `AB_MAX=1` fails over 1% clearly different |
 | `node tools/kart-cost.js` | Not pass/fail: what a 卡丁车 race frame costs the CPU, the committed version (or `KB_REF=`) against the working copy on the same re-seeded race — the drawing thread's own CPU time, so a busy laptop doesn't move it the way it moves frame rates. `RES=`, `RES2=` (a third column), `CASES=` (§7.39) |
 | `node tools/kart-calls.js` | Not pass/fail: every drawing call a 卡丁车 frame makes, by method and by the line that made it (`CASE=night:2p:844x390`, `KB_REF=`) — the list to cut from, though a call the clip throws away costs almost nothing (§7.39) |
+| `node tools/update-test.js` | 🔄 a new version reaching an open phone by itself (§7.44), Chrome and WebKit, served like GitHub Pages: nothing new / re-saved / older → no reload, a game open / typing / a recent tap → it waits, then reloads into the same tab with no start page or sign-in and 「已更新到」, the periodic check, coming back to the app, signed in on the live backend (`ONLY=demo|live`) |
 | `node tools/coins-test.js` | 🪙 coins from the games (§7.43): the 小游戏 list's line, a run's result card, the wallet and the pet's EXP, 30 a day said out loud, a new day, a phone and an iPad merged per device |
 | `node tools/version-test.js` | 设置's version line (APP_VERSION, APP_BUILT, both themes, readable) and the 「已更新到」 note: once after an update, never on a first open, never twice |
 | `node tools/icon-test.js` | The app's icon (§7.42): manifest, touch icon and favicon declared, every file served at the size it claims, opaque to the corners, not gitignored; Chrome reads the manifest with no errors and calls it installable; standalone, a 512 icon. `APP_URL=` the live site after a push |

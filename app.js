@@ -40,8 +40,8 @@ const App = (() => {
     sub: '很快就好，等一下再来看看吧',
   };
 
-  const APP_VERSION = 'v2026.12.01-111';  // bump on each deploy — shown in ⚙️设置 + console
-  const APP_BUILT = '2026-12-01 10:35';   // when this version went live, Singapore time — bump WITH APP_VERSION (设置 shows it)
+  const APP_VERSION = 'v2026.12.01-112';  // bump on each deploy — shown in ⚙️设置 + console
+  const APP_BUILT = '2026-12-01 16:15';   // when this version went live, Singapore time — bump WITH APP_VERSION (设置 shows it)
   // which version this is, as people say it: 'v-100', and when it went live: '11月29日 10:30'
   const appVer = () => { const n = (APP_VERSION.match(/-(\d+)$/) || [])[1], m = /^\d{4}-(\d\d)-(\d\d) (\d\d:\d\d)/.exec(APP_BUILT); return { n: n ? 'v-' + n : APP_VERSION, when: m ? `${+m[1]}月${+m[2]}日 ${m[3]}` : '' }; };
 
@@ -327,10 +327,112 @@ const App = (() => {
 
   // After an update reaches this phone, say so once: 「已更新到 v-100 · 11月29日 10:30」. A phone opening the app for
   // the first time only remembers the version, quietly. Per phone, like the 小窝's NEW badges.
-  function noteUpdate() {
+  function noteUpdate(force) {   // force: this tab reloaded itself for the update (Upd), so it always says so
     let seen = null; try { seen = localStorage.getItem('app_seen_ver'); localStorage.setItem('app_seen_ver', APP_VERSION); } catch (e) { return; }
-    if (seen && seen !== APP_VERSION) setTimeout(() => { const v = appVer(); showToast(`已更新到 ${v.n}${v.when ? ' · ' + v.when : ''}`); }, 1500);
+    if ((seen || force) && seen !== APP_VERSION) setTimeout(() => { const v = appVer(); showToast(`已更新到 ${v.n}${v.when ? ' · ' + v.when : ''}`); }, 1500);
   }
+
+  /* ── 🔄 A new version reaches a phone that is already open (asked 2026-12-01: 「make sure everything is auto update
+     and auto show without anything manual」, v-112) ──
+     The loader in index.html runs only when the app opens, and a phone keeps it open for days: a home-screen app
+     resumes, it does not reopen. So every deploy waited for someone to close the app, open it, tap the start page and
+     type the password. Now:
+     - CHECK when the app is looked at again and every 10 minutes while it is on screen: a HEAD for app.js's ETag (a few
+       hundred bytes) against the one this page loaded, and only when they differ the first 8 KB of app.js (a Range) for
+       its APP_VERSION. GitHub Pages gives every edge the same ETag and answers ranges (checked 2026-12-01).
+     - RELOAD by itself at a moment that costs nothing: never with a game, the house, a film, a sheet or a page open,
+       never while typing, never with points still on their way (_inFlight), never within 15 s of a tap, never hidden.
+       Coming back to the app is the usual moment — nothing has been touched yet.
+     - RESUME where it was: the same tab, signed in — no start page, no password, no 继续. Only for the reload this tab
+       asked for (sessionStorage), within 90 s. 「已更新到 …」 then says what happened; the song comes back at the first
+       tap (sound needs one).
+     - Once per version per tab, so a server briefly serving two versions can't reload in a loop.
+     Only on the live site, or with localStorage upd_on = 1 (tools/update-test.js): the local suites edit app.js under
+     open pages and must not be reloaded by it. */
+  const Upd = (() => {
+    let on = false, every = 600000;
+    try { on = /\.github\.io$/.test(location.hostname) || localStorage.getItem('upd_on') === '1'; const e = +localStorage.getItem('upd_every'); if (e >= 1000) every = e; } catch (e) {}
+    let newer = '', sameTag = '', checking = false, lastCheck = 0, lastInput = 0, shownAt = Date.now(), waitT = 0;
+    // what is on screen and must not be pulled away: games, the house, films, sheets, pages, a sheet's confirm
+    const BUSY = '.modal-overlay.open, .u3d-sheet, .buy-sheet-overlay.open, .buy-confirm-sheet.open, .letter-reader-overlay.open, '
+      + '.shop-page.open, .letter-page.open, .pet-page.open, .love-page.open, .year-review-page.open, '
+      + '#anv-root, #bdf-root, .mg-root, .cg-home, .cg-stage, .cg-ed, .cg-sc, .hm-root, .kb-root';
+    const loaded = () => { try { const s = [...document.scripts].find(x => /app\.js\?e=/.test(x.src)); return s ? decodeURIComponent(s.src.split('e=')[1]) : ''; } catch (e) { return ''; } };
+    function busy() {
+      if (document.hidden) return 'hidden';
+      if (document.querySelector(BUSY)) return 'open';
+      const a = document.activeElement;
+      if (a && (a.isContentEditable || (/^(INPUT|TEXTAREA|SELECT)$/.test(a.tagName) && !/^(button|submit|checkbox|radio|range|color|file)$/.test(a.type)))) return 'typing';
+      if (_inFlight.size) return 'saving';
+      if (lastInput > shownAt && Date.now() - lastInput < 15000) return 'using';
+      return '';
+    }
+    async function check() {
+      if (!on || newer || checking || document.hidden || Date.now() - lastCheck < Math.min(30000, every / 2)) return;
+      lastCheck = Date.now(); checking = true;
+      try {
+        let t = '';
+        const tag = loaded();
+        if (tag) {
+          const h = await fetch('app.js', { method: 'HEAD', cache: 'no-store' });
+          t = h.ok ? (h.headers.get('ETag') || h.headers.get('Last-Modified') || '') : '';
+          if (!t || t === tag || t === sameTag) return;
+        }
+        const r = await fetch('app.js', { cache: 'no-store', headers: { Range: 'bytes=0-8191' } });
+        if (!r.ok) return;
+        const m = /const APP_VERSION = '([^']+)'/.exec(await r.text());
+        if (!m) return;
+        if (m[1] === APP_VERSION) { sameTag = t; return; }   // the same version under a new tag: don't fetch it again
+        // only forward: an edge still serving the release before must never pull a phone back to it
+        const num = (v) => +((/-(\d+)$/.exec(v) || [])[1]), a = num(m[1]), b = num(APP_VERSION);
+        if (a > 0 && b > 0 && a <= b) { sameTag = t; return; }
+        try { if (sessionStorage.getItem('upd_tried_' + m[1])) return; } catch (e) {}
+        newer = m[1];
+        apply();
+      } catch (e) { /* offline or blocked: try again next time */ } finally { checking = false; }
+    }
+    function apply() {
+      clearTimeout(waitT);
+      if (!newer) return;
+      if (busy()) { waitT = setTimeout(apply, 10000); return; }
+      try {
+        sessionStorage.setItem('upd_tried_' + newer, '1');
+        const entered = !document.getElementById('start-page') && !!document.getElementById('setup-overlay')?.classList.contains('hidden');
+        sessionStorage.setItem('upd_resume', JSON.stringify({ at: Date.now(), to: newer, entered, demo: entered && !S.usingSN, tab: document.documentElement.dataset.tab || 'home', y: Math.round(window.scrollY) }));
+      } catch (e) {}
+      // a new address, so the phone can't hand back a cached index.html (§7.27); any ?look= etc. is kept
+      const u = new URL(location.href); u.searchParams.set('u', Date.now().toString(36)); u.searchParams.delete('fresh');
+      location.replace(u.href);
+    }
+    // the end of boot(): back to where the reload left off, or false for the usual start page and sign-in
+    function resume() {
+      let r = null;
+      try { r = JSON.parse(sessionStorage.getItem('upd_resume') || 'null'); sessionStorage.removeItem('upd_resume'); } catch (e) {}
+      const back = () => document.documentElement.classList.remove('upd-back');   // index.html hid the start page for this
+      if (!r || !r.entered || !(Date.now() - r.at < 90000)) { back(); return false; }
+      if (!S.usingSN && !r.demo) { back(); return false; }   // the saved session didn't come back: the usual sign-in
+      document.getElementById('start-page')?.remove();
+      document.getElementById('setup-overlay')?.classList.add('hidden');
+      back();
+      noteUpdate(true);   // 「已更新到 …」 — before flushWeather's own call, which then finds it said
+      if (r.tab && r.tab !== 'home' && /^[a-z]+$/.test(r.tab)) { try { _setTab(r.tab); } catch (e) {} }
+      if (r.y > 0) requestAnimationFrame(() => requestAnimationFrame(() => window.scrollTo(0, r.y)));
+      // the song, if it was on: at the first tap (a reload can't start sound by itself)
+      const kick = () => { try { Music.kick(); } catch (e) {} };
+      document.addEventListener('pointerdown', kick, { once: true, capture: true });
+      return true;
+    }
+    function start() {
+      if (!on) return;
+      for (const ev of ['pointerdown', 'keydown']) document.addEventListener(ev, () => { lastInput = Date.now(); }, { capture: true, passive: true });
+      const seen = () => { shownAt = Date.now(); lastCheck = 0; if (newer) apply(); else check(); };
+      document.addEventListener('visibilitychange', () => { if (!document.hidden) seen(); });
+      window.addEventListener('pageshow', (e) => { if (e.persisted) seen(); });
+      const tick = () => { setTimeout(tick, every); check(); };
+      setTimeout(tick, every);
+    }
+    return { start, resume, check: () => { lastCheck = 0; return check(); }, state: () => ({ on, every, newer, busy: busy(), loaded: loaded() }) };
+  })();
 
   function partnerWeather() {
     const raw = _me() === 'char2' ? S.wx1 : S.wx2;
@@ -506,7 +608,7 @@ const App = (() => {
   // be served from an old cache (mixed new-JS/old-HTML broke the UI). If the
   // freshness marker is missing, force ONE reload with a cache-busting query.
   // Must match <meta name="app-html-v"> in index.html. Bump BOTH together.
-  const HTML_V = '2026.11.30c';
+  const HTML_V = '2026.12.01';
 
   (function ensureFreshHtml() {
     try {
@@ -5157,15 +5259,18 @@ html[data-theme="dark"] .pz-size[aria-pressed="true"]{background:linear-gradient
   async function _loadStatsSources(force = false) {
     try {
       const heavy = force || !_heavyStatsLoaded;
-      const [history, letters, photos, home] = await Promise.all([
+      const [history, letters, photos, home, ps] = await Promise.all([
         Data.getHistory().catch(() => []),
         heavy ? Data.getLetters().catch(() => []) : null,
         heavy ? Data.getPhotos().catch(() => []) : null,
         // the garden's flower count is pet EXP too, so it loads with the other EXP sources
         heavy ? Data.getGameSave('home').catch(() => null) : null,
+        // 🪙 the partner's coins from the games (their progress save; yours is on this phone, kept by Prog). With the
+        // others, not after them: v-110 asked for it once they had all answered — a round trip more on every stats load
+        // (§7.41), and late enough at start-up to go out after 继续 (instant-test §8)
+        heavy && S.usingSN ? Data.getGameSave('play', _me() === 'char2' ? 'char1' : 'char2').catch(() => null) : null,
       ]);
-      // 🪙 the partner's coins from the games (their progress save; yours is on this phone, kept by Prog)
-      if (heavy && S.usingSN) { const ps = await Data.getGameSave('play', _me() === 'char2' ? 'char1' : 'char2').catch(() => null); if (ps && ps.data) S.gcPartner = gcTotal(ps.data.gc); }
+      if (ps && ps.data) S.gcPartner = gcTotal(ps.data.gc);
       S.historyRecords = history || [];
       _historyFetched = true;
       if (heavy) {
@@ -10214,6 +10319,7 @@ html[data-theme="dark"] .bdf-warn{background:#33240F;color:#F3C27A}
       const logins = _logins;
       try {
         await ready;
+        Upd.resume();   // back from an update this tab reloaded for: straight in, no start page or 继续
         flushWeather();
         maybeShowAnniversary();
       } catch (err) {
@@ -10222,6 +10328,7 @@ html[data-theme="dark"] .bdf-warn{background:#33240F;color:#F3C27A}
         if (_logins === logins) {
           _bootWarm = null;
           S.usingSN = false;
+          Upd.resume();   // a reload for an update can't go back in without the session: the start page returns
           localStorage.removeItem('sn_api_key');
           localStorage.removeItem('sn_refresh');
           localStorage.removeItem('sn_username');
@@ -10236,7 +10343,9 @@ html[data-theme="dark"] .bdf-warn{background:#33240F;color:#F3C27A}
       S.snInstance = SN_INSTANCE;
       await Data.init();
       await refresh();
+      if (Upd.resume()) { S.snInstance = 'localhost (Demo)'; maybeShowAnniversary(); }   // demo, reloaded for an update
     }
+    Upd.start();
 
     /* update start page names (SVGs are embedded directly in HTML) */
     const sn1 = document.getElementById('sp-name-1');
@@ -10756,7 +10865,8 @@ html[data-theme="dark"] .bdf-warn{background:#33240F;color:#F3C27A}
     _coordsTest: () => guessCoords(),
     _wxModeTest: () => wxMode(),
     _flushWeatherTest: () => flushWeather(),
-    _noteUpdateTest: () => noteUpdate(),   // (tools/version-test.js: the 「已更新到」 note without signing in)
+    _noteUpdateTest: () => noteUpdate(),
+    _updTest: () => Upd.state(), _updCheck: () => Upd.check(),   // (tools/update-test.js)   // (tools/version-test.js: the 「已更新到」 note without signing in)
     // host lets a test point snFetch at a mockable origin — demo mode leaves
     // snInstance as 'localhost (Demo)', which makes an unparseable URL, so
     // fetch throws before the request is ever interceptable.
@@ -10950,6 +11060,7 @@ const Music = (() => {
   return {
     startFilm, endFilm, prepareFilm,
     toggle() { playing ? _pause() : _play(); },
+    kick() { if (!playing && localStorage.getItem('music_on') === 'true') _play(); },   // back on after an update's reload
     setVolume(v) { baseVolume = v / 100; if (audio) audio.volume = baseVolume; },
     syncFestivalTrack,
   };
