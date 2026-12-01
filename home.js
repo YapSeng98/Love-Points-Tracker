@@ -2879,7 +2879,7 @@ function ytMount() {
 }
 function ytDrop() {
   if (G.yt) { try { G.yt.destroy(); } catch (e) {} }
-  G.yt = null; G.ytReady = false;
+  G.yt = null; G.ytReady = false; G.ytLast = null;
   if (UI.tvBox) UI.tvBox.innerHTML = '';
   quiet('tv', false);
   tvPlace();
@@ -2888,7 +2888,7 @@ function ytDrop() {
 function ytState(s) {
   if (!G.yt || !G.tv || performance.now() < (G.tvMute || 0)) return;
   let t = 0; try { t = G.yt.getCurrentTime(); } catch (e) {}
-  if (s === 1) { ytTitle(); if (!G.tv.on || Math.abs(t - tvTime()) > 1.5) tvSet({ ...G.tv, on: true, t, at: Date.now() }); }
+  if (s === 1) { ytTitle(); if (!G.tv.on || Math.abs(t - tvTime()) > 1.5) { G.ytLast = { t, at: performance.now() }; tvSet({ ...G.tv, on: true, t, at: Date.now() }); } }
   else if (s === 2 && G.tv.on) tvSet({ ...G.tv, on: false, t, at: Date.now() });
   else if (s === 0 && G.tv.on) tvSet({ ...G.tv, on: false, t, at: Date.now() });
 }
@@ -2903,14 +2903,28 @@ function ytTitle() {
 // follow the shared state: the right video, the right second (within 1.5 s), playing or not
 function tvSync(force) {
   if (!G.yt || !G.ytReady || !G.tv) return;
-  const want = tvTime();
+  const want = tvTime(), now = performance.now();
   try {
     const vd = (G.yt.getVideoData && G.yt.getVideoData()) || {};
-    if (vd.video_id && vd.video_id !== G.tv.v) { G.tvMute = performance.now() + 1500; G.yt.loadVideoById({ videoId: G.tv.v, startSeconds: want }); if (!G.tv.on) G.yt.pauseVideo(); return; }
+    if (vd.video_id && vd.video_id !== G.tv.v) { G.tvMute = now + 1500; G.ytLast = null; G.yt.loadVideoById({ videoId: G.tv.v, startSeconds: want }); if (!G.tv.on) G.yt.pauseVideo(); return; }
     const st = G.yt.getPlayerState(), t = G.yt.getCurrentTime();
-    if (force || Math.abs(t - want) > 1.5) { G.tvMute = performance.now() + 1200; G.yt.seekTo(want, true); }
-    if (G.tv.on && st !== 1 && st !== 3) { G.tvMute = performance.now() + 1200; G.yt.playVideo(); }
-    if (!G.tv.on && st === 1) { G.tvMute = performance.now() + 1200; G.yt.pauseVideo(); }
+    // a skip on this phone's own player — its bar, a double tap, the arrow keys (reported 2026-12-01: 「the video cant
+    // skip」): this ran every quarter second and pulled the video straight back to the shared second, so a skip lasted a
+    // moment. A jump the player can't have made by playing (ahead of where it could be, or back) is the person here, and
+    // both phones go there instead. Not right after a jump of our own (G.tvMute), and nothing to compare with until then.
+    const L = G.ytLast;
+    if (!force && L && now >= (G.tvMute || 0) && Number.isFinite(t)) {
+      let rate = 1; try { rate = (G.yt.getPlaybackRate && G.yt.getPlaybackRate()) || 1; } catch (e) {}
+      if (t > L.t + (now - L.at) / 1000 * rate + 1.5 || t < L.t - 1.5) {
+        G.ytLast = { t, at: now };
+        tvSet({ ...G.tv, t, at: Date.now() });
+        return;
+      }
+    }
+    if (force || Math.abs(t - want) > 1.5) { G.tvMute = now + 1200; G.yt.seekTo(want, true); }
+    if (G.tv.on && st !== 1 && st !== 3) { G.tvMute = now + 1200; G.yt.playVideo(); }
+    if (!G.tv.on && st === 1) { G.tvMute = now + 1200; G.yt.pauseVideo(); }
+    G.ytLast = now < (G.tvMute || 0) ? null : { t, at: now };
   } catch (e) {}
 }
 function tvSet(next, quiet) {
@@ -2953,7 +2967,10 @@ function tvGo(v) {
    with nothing in front of it: the window is never smaller, sits above everything in the house but the big screen, and keeps
    clear of the buttons at the top and the bottom. On 📺 一起看 the same box sits exactly over the screen's video space
    (hm-tv-dock), clipped where the screen's list scrolls it away, as any page clips a video it scrolls. */
-const TV_MIN = 200, TV_BAR = 34;
+const TV_MIN = 200, TV_BAR = 34, TV_PX = 6, TV_PB = 12;   // the bar, and the frame round the player (thicker at the foot, where its grips are)
+// the frame's share of the window's width and height: the sides and the foot, or (bar at the side) the left, the top and the foot
+const tvPad = (side) => (side ? { x: TV_PX, y: TV_PX + TV_PB } : { x: TV_PX * 2, y: TV_PB });
+const tvSideOf = (A) => A.y1 - A.y0 < TV_BAR + TV_MIN + TV_PB + 4;
 function tvTitle() { if (!UI.tvT) return; const t = (G.tv && G.tv.n) || '一起看'; if (UI.tvT.textContent !== t) UI.tvT.textContent = t; }
 // where the window may go: under what is at the top, above the buttons at the bottom (or the 布置 tray), inside the safe area
 function tvArea() {
@@ -2966,36 +2983,66 @@ function tvArea() {
   else for (const el of [UI.ctlL, UI.ctlR, UI.todo]) if (el && !el.hidden) { const r = el.getBoundingClientRect(); if (r.height && r.top - rr.top > rr.height / 2) tops.push(r.top - rr.top); }
   return { x0: 8 + sl, x1, y0: (G.hudB || 60) + 2, y1: (tops.length ? Math.min(...tops) : rr.height) - 8, short: rr.height < 560, rr };
 }
+// the biggest player the free space holds (16:9, the bar and the frame round it)
+function tvFit(A, side) {
+  const P = tvPad(side), room = A.x1 - A.x0 - P.x - (side ? TV_BAR : 0), roomH = A.y1 - A.y0 - P.y - (side ? 0 : TV_BAR);
+  return Math.round(Math.max(TV_MIN, Math.min(room, roomH > TV_MIN ? roomH * 16 / 9 : TV_MIN)));
+}
+// the window for a player `bw` wide: the player's size and the window's (never under YouTube's 200 × 200)
+function tvGeom(bw, side) {
+  const P = tvPad(side), bh = Math.round(Math.max(TV_MIN, bw * 9 / 16));
+  return { bw, bh, ww: bw + P.x + (side ? TV_BAR : 0), wh: bh + P.y + (side ? 0 : TV_BAR) };
+}
 function tvPlace() {
   const w = UI.tvWin; if (!w) return;
-  if (!G.yt || !G.open) { if (!w.hidden) { w.hidden = true; w.classList.remove('hm-tv-dock', 'hm-tv-mini', 'hm-tv-side'); } return; }
+  if (!G.yt || !G.open) { if (!w.hidden) { w.hidden = true; w.classList.remove('hm-tv-dock', 'hm-tv-mini', 'hm-tv-side', 'hm-tv-over'); } return; }
   tvTitle();
   const slot = G.avOpen && G.avTab === 'watch' && UI.avPane ? UI.avPane.querySelector('.hm-av-vid') : null;
   w.hidden = false;
   if (slot) {
     const rr = UI.root.getBoundingClientRect(), r = slot.getBoundingClientRect(), pr = UI.avPane.getBoundingClientRect();
-    w.classList.add('hm-tv-dock'); w.classList.remove('hm-tv-mini', 'hm-tv-side');
+    w.classList.add('hm-tv-dock'); w.classList.remove('hm-tv-mini', 'hm-tv-side', 'hm-tv-over');
     w.style.left = (r.left - rr.left).toFixed(1) + 'px'; w.style.top = (r.top - rr.top).toFixed(1) + 'px'; w.style.width = r.width.toFixed(1) + 'px';
     UI.tvBox.style.width = r.width.toFixed(1) + 'px'; UI.tvBox.style.height = r.height.toFixed(1) + 'px';
     const ct = Math.max(0, pr.top - r.top), cb = Math.max(0, r.bottom - pr.bottom);
     w.style.clipPath = ct || cb ? `inset(${ct.toFixed(1)}px 0 ${cb.toFixed(1)}px 0)` : '';
     return;
   }
+  if (G.tvDrag || G.tvRs) return;   // a finger is moving it or sizing it: it is where the finger says
   w.style.clipPath = '';
-  const A = tvArea(), side = A.y1 - A.y0 < TV_BAR + TV_MIN + 4;
-  w.classList.add('hm-tv-mini'); w.classList.remove('hm-tv-dock'); w.classList.toggle('hm-tv-side', side);
-  const room = A.x1 - A.x0 - (side ? TV_BAR : 0), roomH = A.y1 - A.y0 - (side ? 0 : TV_BAR);
-  // its size: the one you chose with ⇲ (each phone its own), else the usual — never under YouTube's 200, never past the free space
+  const A = tvArea(), side = tvSideOf(A);
+  w.classList.add('hm-tv-mini'); w.classList.remove('hm-tv-dock'); w.classList.toggle('hm-tv-side', side); w.classList.toggle('hm-tv-over', !!A.over);
+  // its size: the one you chose (each phone its own), else the usual — never under YouTube's 200, never past the free space
   const wantW = G.tvW || store.get('hm_tvw', 0) || (A.short ? 356 : 427);
-  const fitW = Math.max(TV_MIN, Math.min(room, roomH > TV_MIN ? roomH * 16 / 9 : TV_MIN));
-  const bw = Math.round(Math.max(TV_MIN, Math.min(wantW, fitW))), bh = Math.round(Math.max(TV_MIN, bw * 9 / 16));
-  const ww = bw + (side ? TV_BAR : 0), wh = bh + (side ? 0 : TV_BAR);
-  UI.tvBox.style.width = bw + 'px'; UI.tvBox.style.height = bh + 'px'; w.style.width = ww + 'px';
-  if (G.tvDrag) return;
-  const c = A.over ? 'br' : tvCorner(), x = c[1] === 'l' ? A.x0 : Math.max(A.x0, A.x1 - ww), y = c[0] === 't' ? A.y0 : Math.max(A.y0, A.y1 - wh);
-  w.style.left = Math.round(x) + 'px'; w.style.top = Math.round(y) + 'px';
+  const g = tvGeom(Math.round(Math.max(TV_MIN, Math.min(wantW, tvFit(A, side)))), side);
+  UI.tvBox.style.width = g.bw + 'px'; UI.tvBox.style.height = g.bh + 'px'; w.style.width = g.ww + 'px';
+  // where: wherever you left it, as a share of the free space, so a turned phone or a smaller window keeps it in the same
+  // part of the screen (over the computer's screen: its bottom corner)
+  const [fx, fy] = A.over ? [1, 1] : tvPos();
+  w.style.left = Math.round(A.x0 + fx * Math.max(0, A.x1 - A.x0 - g.ww)) + 'px';
+  w.style.top = Math.round(A.y0 + fy * Math.max(0, A.y1 - A.y0 - g.wh)) + 'px';
 }
 const tvCorner = () => { const c = store.get('hm_tvc', ''); return /^[tb][lr]$/.test(c) ? c : (G.VW >= 600 ? 'tr' : 'tl'); };
+// where the window sits, 0–1 across and down the free space; a phone that kept a corner (before 2026-12-01) starts there
+function tvPos() {
+  const p = store.get('hm_tvp', null);
+  if (Array.isArray(p) && p.length === 2 && p.every(v => typeof v === 'number' && isFinite(v))) return p.map(v => clamp(v, 0, 1));
+  const c = tvCorner(); return [c[1] === 'l' ? 0 : 1, c[0] === 't' ? 0 : 1];
+}
+// the corner the window is nearest to: what ⇲ grows away from
+const tvNear = () => { const [fx, fy] = UI.tvWin && UI.tvWin.classList.contains('hm-tv-over') ? [1, 1] : tvPos(); return (fy < .5 ? 't' : 'b') + (fx < .5 ? 'l' : 'r'); };
+// keep where the window is now; within 24px of an edge of the free space it sits on that edge
+function tvKeepPos() {
+  const A = tvArea(); if (A.over) return;
+  const r = UI.tvWin.getBoundingClientRect(), L = r.left - A.rr.left, T = r.top - A.rr.top;
+  const one = (a, len, lo, hi) => { const free = hi - lo - len; if (free <= 0 || a - lo < 24) return 0; if (hi - (a + len) < 24) return 1; return Math.round(clamp((a - lo) / free, 0, 1) * 1000) / 1000; };
+  store.set('hm_tvp', [one(L, r.width, A.x0, A.x1), one(T, r.height, A.y0, A.y1)]);
+}
+function tvKeepSize(show) {
+  const r = UI.tvBox.getBoundingClientRect();   // what it really is (the free space may have held it back) is what is kept
+  G.tvW = Math.round(r.width); store.set('hm_tvw', G.tvW);
+  if (show) { const A = tvArea(), top = tvFit(A, tvSideOf(A)); say(`📺 小窗 ${Math.round(r.width)}×${Math.round(r.height)}${G.tvW >= top - 2 ? ' · 最大' : ''}`); }
+}
 // right after the screen opens it is still growing into place: the box follows it for half a second
 function tvFollow() { const t0 = performance.now(); const step = () => { tvPlace(); if (G.avOpen && performance.now() - t0 < 520) requestAnimationFrame(step); }; requestAnimationFrame(step); }
 // ✕ on the small window: you stop watching on this phone. A partner who is home watches on; with nobody home the video
@@ -3004,45 +3051,90 @@ function tvStopHere() {
   if (G.tv && G.tv.on && !G.partner.on) tvSet({ ...G.tv, on: false, t: tvTime(), at: Date.now() });
   ytDrop(); avPaint();
 }
-// ⇲ (asked 2026-11-30: 「can make the video pop adjust the size?」): a tap cycles 小 → 中 → 大, a drag makes it any size,
-// growing away from the corner it sits in. Each phone remembers its own (hm_tvw).
-function tvSizes() { const A = tvArea(), side = A.y1 - A.y0 < TV_BAR + TV_MIN + 4, room = Math.max(TV_MIN, A.x1 - A.x0 - (side ? TV_BAR : 0)); return [TV_MIN, Math.min(room, A.short ? 356 : 427), Math.min(room, Math.max(A.short ? 356 : 427, 640))].map(Math.round); }
+// ⇲ (asked 2026-11-30: 「can make the video pop adjust the size?」): a tap goes to the next of 小 · 中 · 大 · 最大, a drag
+// makes it any size, growing away from the corner it is nearest to. Each phone remembers its own (hm_tvw).
+function tvSizes() {
+  const A = tvArea(), top = tvFit(A, tvSideOf(A)), base = A.short ? 356 : 427, out = [];
+  for (const v of [TV_MIN, Math.min(top, base), Math.min(top, Math.max(base, 640)), top].map(Math.round)) if (!out.length || v > out[out.length - 1] + 8) out.push(v);
+  return out;
+}
 function szDown(e) {
   if (e.button > 0 || !UI.tvWin.classList.contains('hm-tv-mini')) return;
   e.preventDefault(); e.stopPropagation();
-  G.tvSz = { id: e.pointerId, x: e.clientX, y: e.clientY, w0: UI.tvBox.getBoundingClientRect().width, moved: false };
+  G.tvSz = { id: e.pointerId, x: e.clientX, y: e.clientY, w0: UI.tvBox.getBoundingClientRect().width, c: tvNear(), moved: false };
   try { UI.tvSz.setPointerCapture(e.pointerId); } catch (err) {}
 }
 function szMove(e) {
   const Z = G.tvSz; if (!Z || e.pointerId !== Z.id) return;
   const dx = e.clientX - Z.x, dy = e.clientY - Z.y; if (!Z.moved && Math.hypot(dx, dy) < 6) return;
+  if (!Z.moved) UI.tvWin.classList.add('hm-tv-drag');
   Z.moved = true;
-  const c = tvCorner(), sx = c[1] === 'l' ? 1 : -1, sy = c[0] === 't' ? 1 : -1, grow = Math.abs(dx) > Math.abs(dy) * 16 / 9 ? dx * sx : dy * sy * 16 / 9;
+  const sx = Z.c[1] === 'l' ? 1 : -1, sy = Z.c[0] === 't' ? 1 : -1, grow = Math.abs(dx) > Math.abs(dy) * 16 / 9 ? dx * sx : dy * sy * 16 / 9;
   G.tvW = Math.max(TV_MIN, Z.w0 + grow); tvPlace();
 }
 function szUp(e) {
   const Z = G.tvSz; if (!Z || e.pointerId !== Z.id) return;
-  G.tvSz = null;
-  if (!Z.moved) {   // a tap: the next of the three sizes
-    const S3 = tvSizes(), w = UI.tvBox.getBoundingClientRect().width, i = S3.findIndex(v => v > w + 4);
-    G.tvW = i < 0 ? S3[0] : S3[i];
+  G.tvSz = null; UI.tvWin.classList.remove('hm-tv-drag');
+  if (!Z.moved) {   // a tap: the next size
+    const S = tvSizes(), w = UI.tvBox.getBoundingClientRect().width, i = S.findIndex(v => v > w + 4);
+    G.tvW = i < 0 ? S[0] : S[i];
   }
-  tvPlace();
-  const r = UI.tvBox.getBoundingClientRect();   // what it really is (the free space may have held it back) is what is kept
-  G.tvW = Math.round(r.width); store.set('hm_tvw', G.tvW);
-  say(`📺 小窗 ${Math.round(r.width)}×${Math.round(r.height)}`);
+  tvPlace(); tvKeepSize(true);
 }
-// drag the window by its bar; let go and it settles in the nearest corner
+// a double click (or double tap) on the bar: as big as the free space allows, and again back to the size before
+function tvMax() {
+  if (!UI.tvWin.classList.contains('hm-tv-mini')) return;
+  const S = tvSizes(), top = S[S.length - 1], w = UI.tvBox.getBoundingClientRect().width;
+  if (w < top - 4) { G.tvPrev = w; G.tvW = top; } else G.tvW = G.tvPrev && G.tvPrev < top - 4 ? G.tvPrev : S[Math.min(1, S.length - 1)];
+  tvPlace(); tvKeepSize(true);
+}
+/* Any edge or corner sizes it (asked 2026-12-01: 「can make it more flexible to adjust the size?」), like a window on a
+   laptop: the edge or corner across from the one held stays put, the player keeps 16:9 and stays between 200 and the free
+   space. The grips are in the frame round the player and just outside it — never over the player itself. */
+function rsDown(e) {
+  if (e.button > 0 || !UI.tvWin.classList.contains('hm-tv-mini')) return;
+  e.preventDefault(); e.stopPropagation();
+  const el = e.currentTarget, rr = UI.root.getBoundingClientRect(), r = UI.tvWin.getBoundingClientRect();
+  const L = r.left - rr.left, T = r.top - rr.top;
+  G.tvRs = { id: e.pointerId, c: el.dataset.c, el, rr, L, T, R: L + r.width, B: T + r.height, A: tvArea(), side: UI.tvWin.classList.contains('hm-tv-side'), moved: false };
+  UI.tvWin.classList.add('hm-tv-drag');
+  try { el.setPointerCapture(e.pointerId); } catch (err) {}
+}
+function rsMove(e) {
+  const Z = G.tvRs; if (!Z || e.pointerId !== Z.id) return;
+  Z.moved = true;
+  const { c, A, side } = Z, P = tvPad(side), bx = P.x + (side ? TV_BAR : 0), by = P.y + (side ? 0 : TV_BAR);
+  const px = e.clientX - Z.rr.left, py = e.clientY - Z.rr.top;
+  const hl = c.includes('l'), hr = c.includes('r'), ht = c.includes('t'), hb = c.includes('b');
+  const ax = hl ? Z.R : Z.L, ay = ht ? Z.B : Z.T;   // what stays put
+  const fromW = (hl ? ax - px : px - ax) - bx, fromH = ((ht ? ay - py : py - ay) - by) * 16 / 9;
+  let bw = (hl || hr) && (ht || hb) ? Math.max(fromW, fromH) : (hl || hr) ? fromW : fromH;
+  const maxW = (hl ? ax - A.x0 : A.x1 - ax) - bx, maxH = (ht ? ay - A.y0 : A.y1 - ay) - by;
+  bw = Math.round(clamp(bw, TV_MIN, Math.max(TV_MIN, Math.min(maxW, maxH >= TV_MIN ? maxH * 16 / 9 : TV_MIN))));
+  const g = tvGeom(bw, side);
+  G.tvW = bw;
+  UI.tvBox.style.width = g.bw + 'px'; UI.tvBox.style.height = g.bh + 'px'; UI.tvWin.style.width = g.ww + 'px';
+  UI.tvWin.style.left = Math.round(hl ? ax - g.ww : ax) + 'px'; UI.tvWin.style.top = Math.round(ht ? ay - g.wh : ay) + 'px';
+}
+function rsUp(e) {
+  const Z = G.tvRs; if (!Z || e.pointerId !== Z.id) return;
+  G.tvRs = null; UI.tvWin.classList.remove('hm-tv-drag');
+  if (!Z.moved) return;
+  tvKeepPos(); tvKeepSize(true); tvPlace();
+}
+// drag the window by its bar, anywhere in the free space (near an edge it sits on it)
 function tvDown(e) {
   if (e.button > 0 || e.target.closest('button') || !UI.tvWin.classList.contains('hm-tv-mini')) return;
   const r = UI.tvWin.getBoundingClientRect(), rr = UI.root.getBoundingClientRect();
-  G.tvDrag = { id: e.pointerId, dx: e.clientX - r.left, dy: e.clientY - r.top, rr };
+  G.tvDrag = { id: e.pointerId, dx: e.clientX - r.left, dy: e.clientY - r.top, rr, x: e.clientX, y: e.clientY, moved: false };
   UI.tvWin.classList.add('hm-tv-drag');
   try { UI.tvBar.setPointerCapture(e.pointerId); } catch (err) {}
   e.preventDefault();
 }
 function tvMove(e) {
   const D = G.tvDrag; if (!D || e.pointerId !== D.id) return;
+  if (!D.moved && Math.hypot(e.clientX - D.x, e.clientY - D.y) < 4) return;
+  D.moved = true;
   const w = UI.tvWin;
   w.style.left = clamp(e.clientX - D.dx - D.rr.left, 0, D.rr.width - w.offsetWidth) + 'px';
   w.style.top = clamp(e.clientY - D.dy - D.rr.top, 0, D.rr.height - w.offsetHeight) + 'px';
@@ -3050,9 +3142,12 @@ function tvMove(e) {
 function tvUp(e) {
   const D = G.tvDrag; if (!D || e.pointerId !== D.id) return;
   G.tvDrag = null; UI.tvWin.classList.remove('hm-tv-drag');
-  const A = tvArea(), r = UI.tvWin.getBoundingClientRect(), cx = r.left - D.rr.left + r.width / 2, cy = r.top - D.rr.top + r.height / 2;
-  store.set('hm_tvc', (cy < (A.y0 + A.y1) / 2 ? 't' : 'b') + (cx < (A.x0 + A.x1) / 2 ? 'l' : 'r'));
-  tvPlace();
+  if (!D.moved) {   // a tap on the bar moves nothing; two quick ones make it as big as it goes, and back (a mouse or a finger)
+    const now = performance.now();
+    if (now - (G.tvTap || 0) < 360) { G.tvTap = 0; tvMax(); } else G.tvTap = now;
+    return;
+  }
+  tvKeepPos(); tvPlace();
 }
 // a reaction floats up beside the video, never over it (YouTube asks for nothing in front of its player): out of the row of
 // reactions under it on the big screen, off the top of the small window when the screen is closed
@@ -3812,6 +3907,29 @@ html[data-theme="dark"] .hm-root{--hm-ink:#F0EAF8;--hm-sub:#CFC5E6;--hm-line:rgb
 .hm-tv.hm-tv-dock .hm-tv-box{border-radius:10px}
 .hm-tv.hm-tv-drag{opacity:.92}
 .hm-tv.hm-tv-drag .hm-tv-bar{cursor:grabbing}
+.hm-tv.hm-tv-drag .hm-tv-box iframe{pointer-events:none}
+/* the small window's frame — thin at the sides, a foot with grips — and the edges and corners that size it, all in the frame
+   or just outside it, never over the player (YouTube asks for nothing in front of it) */
+.hm-tv.hm-tv-mini{padding:0 6px 12px}
+.hm-tv.hm-tv-mini.hm-tv-side{padding:6px 0 12px 6px}
+.hm-tv.hm-tv-mini .hm-tv-box{border-radius:3px 3px 8px 8px}
+.hm-tv.hm-tv-mini.hm-tv-side .hm-tv-box{border-radius:8px 3px 3px 8px}
+.hm-tv-rs{position:absolute;z-index:3;display:none;touch-action:none}
+.hm-tv.hm-tv-mini .hm-tv-rs{display:block}
+.hm-tv-rs[data-c="tl"]{left:-14px;top:-14px;width:18px;height:18px;cursor:nwse-resize}
+.hm-tv-rs[data-c="tr"]{right:-14px;top:-14px;width:18px;height:18px;cursor:nesw-resize}
+.hm-tv-rs[data-c="t"]{left:4px;right:4px;top:-9px;height:9px;cursor:ns-resize}
+.hm-tv-rs[data-c="l"]{left:-10px;top:4px;bottom:12px;width:16px;cursor:ew-resize}
+.hm-tv-rs[data-c="r"]{right:-10px;top:34px;bottom:12px;width:16px;cursor:ew-resize}
+.hm-tv.hm-tv-side .hm-tv-rs[data-c="r"]{top:4px;width:10px}
+.hm-tv-rs[data-c="b"]{left:24px;right:24px;bottom:-10px;height:22px;cursor:ns-resize}
+.hm-tv-rs[data-c="bl"]{left:-14px;bottom:-14px;width:38px;height:26px;cursor:nesw-resize}
+.hm-tv-rs[data-c="br"]{right:-14px;bottom:-14px;width:38px;height:26px;cursor:nwse-resize}
+.hm-tv-rs[data-c="bl"]::before,.hm-tv-rs[data-c="br"]::before{content:"";position:absolute;bottom:16.5px;width:10px;height:9px;opacity:.85;background:radial-gradient(circle,#FFC8DD 1.15px,transparent 1.55px) 0 0/3px 3px;transition:opacity .15s}
+.hm-tv-rs[data-c="br"]::before{right:24px;clip-path:polygon(100% 0,100% 100%,0 100%)}
+.hm-tv-rs[data-c="bl"]::before{left:24px;clip-path:polygon(0 0,100% 100%,0 100%)}
+.hm-tv-rs:hover::before,.hm-tv.hm-tv-drag .hm-tv-rs::before{opacity:1}
+.hm-tv.hm-tv-over .hm-tv-rs[data-c*="b"],.hm-tv.hm-tv-over .hm-tv-rs[data-c*="r"]{display:none}
 @media (prefers-reduced-motion:reduce){.hm-tv-rx span,.hm-av-rx .hm-av-rxfly span{animation:hm-tv-rxs 1.6s linear forwards}}
 @keyframes hm-tv-rxs{0%,70%{opacity:1}100%{opacity:0}}
 .hm-av-rx button{border:0;width:42px;height:42px;border-radius:50%;background:rgba(255,255,255,.1);font-size:19px}
@@ -4274,7 +4392,7 @@ function build() {
     <div class="hm-av-now" data-r="avNow" hidden><button type="button" class="hm-av-t" data-a="av-open"></button><button type="button" data-a="av-pp" aria-label="暂停 / 放">⏯</button><button type="button" data-a="av-mute" aria-label="这部手机静音">🔊</button></div>
     <div class="hm-piano" data-r="keys" role="group" aria-label="小钢琴" hidden><div class="hm-piano-top"><b>🎹 小钢琴</b><button type="button" data-a="keys-lo" aria-label="低一个八度">−</button><button type="button" data-a="keys-hi" aria-label="高一个八度">＋</button><button type="button" data-a="keys-x" aria-label="不弹了">✕</button></div><div class="hm-piano-row"></div></div>
     <div class="hm-av-mon" data-r="avMon" role="dialog" aria-label="小电脑" hidden><div class="hm-av-frame"><div class="hm-av-bez"><div class="hm-av-scrn"><div class="hm-av-top"><div class="hm-av-tabs" data-r="avTabs" role="tablist"></div><button type="button" class="hm-av-x" data-a="av-close" aria-label="关上电脑">✕</button></div><div class="hm-av-pane" data-r="avPane"></div><div class="hm-av-say" data-r="avSay" role="status" aria-live="polite" hidden></div></div></div><div class="hm-av-stand"></div><div class="hm-av-base"></div></div></div>
-    <div class="hm-tv" data-r="tvWin" role="region" aria-label="正在一起看的视频" hidden><div class="hm-tv-bar" data-r="tvBar"><span class="hm-tv-ic" aria-hidden="true">📺</span><span class="hm-tv-t" data-r="tvT"></span><button type="button" class="hm-tv-b hm-tv-sz" data-r="tvSz" aria-label="调大小：点一下换大小，按住拖动随意调">⇲</button><button type="button" class="hm-tv-b" data-a="tv-big" aria-label="放大，回到电脑屏幕上看">⤢</button><button type="button" class="hm-tv-b" data-a="tv-stop" aria-label="不看了">✕</button></div><div class="hm-tv-box" data-r="tvBox"></div><div class="hm-tv-rx" data-r="tvRx" aria-hidden="true"></div></div>
+    <div class="hm-tv" data-r="tvWin" role="region" aria-label="正在一起看的视频" hidden><div class="hm-tv-bar" data-r="tvBar"><span class="hm-tv-ic" aria-hidden="true">📺</span><span class="hm-tv-t" data-r="tvT"></span><button type="button" class="hm-tv-b hm-tv-sz" data-r="tvSz" aria-label="调大小：点一下换大小（小、中、大、最大），也可以拖窗口的边和角">⇲</button><button type="button" class="hm-tv-b" data-a="tv-big" aria-label="放大，回到电脑屏幕上看">⤢</button><button type="button" class="hm-tv-b" data-a="tv-stop" aria-label="不看了">✕</button></div><div class="hm-tv-box" data-r="tvBox"></div><div class="hm-tv-rx" data-r="tvRx" aria-hidden="true"></div>${['tl', 't', 'tr', 'l', 'r', 'bl', 'b', 'br'].map(c => `<i class="hm-tv-rs" data-c="${c}" aria-hidden="true"></i>`).join('')}</div>
     <i class="hm-safeb" data-r="safeb" aria-hidden="true"></i>`;
   document.body.appendChild(root);
   UI.root = root;
@@ -4291,6 +4409,7 @@ function build() {
   UI.tvBar.addEventListener('pointerup', tvUp); UI.tvBar.addEventListener('pointercancel', tvUp);
   UI.tvSz.addEventListener('pointerdown', szDown); UI.tvSz.addEventListener('pointermove', szMove);
   UI.tvSz.addEventListener('pointerup', szUp); UI.tvSz.addEventListener('pointercancel', szUp);
+  for (const g of UI.tvWin.querySelectorAll('.hm-tv-rs')) { g.addEventListener('pointerdown', rsDown); g.addEventListener('pointermove', rsMove); g.addEventListener('pointerup', rsUp); g.addEventListener('pointercancel', rsUp); }
   UI.avMon.addEventListener('keydown', (e) => { if (e.key === 'Enter' && e.target && e.target.dataset && e.target.dataset.r2 === 'tvurl') { e.preventDefault(); tvGo(e.target.value); } });
   UI.scene.addEventListener('click', onScenePointer);
   UI.scene.addEventListener('pointerdown', arrDown); UI.scene.addEventListener('pointermove', arrMove);

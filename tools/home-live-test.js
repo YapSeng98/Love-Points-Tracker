@@ -34,7 +34,7 @@ async function phone(browser, user, { w = 390, h = 844 } = {}) {
   p.on('console', m => { if (m.type() === 'error' && !/open-meteo|Failed to load resource|fonts\.g|ERR_CONNECTION|409/.test(m.text())) errs.push(m.text()); });
   await p.clock.setFixedTime(new Date(WHEN));
   await p.route(/open-meteo/, r => r.abort());
-  await p.route(/youtube\.com\/iframe_api/, r => r.fulfill({ status: 200, contentType: 'application/javascript', body: `window.YT={Player:function(el,o){this.o=o;this.v=o.videoId;this.t=0;this.st=-1;var s=this;setTimeout(function(){o.events&&o.events.onReady&&o.events.onReady({});},50);},PlayerState:{}};YT.Player.prototype={getVideoData(){return{video_id:this.v,title:'测试视频'}},getPlayerState(){return this.st},getCurrentTime(){return this.t},seekTo(t){this.t=t},playVideo(){this.st=1},pauseVideo(){this.st=2},loadVideoById(o){this.v=o.videoId;this.t=o.startSeconds||0},destroy(){}};setTimeout(function(){window.onYouTubeIframeAPIReady&&window.onYouTubeIframeAPIReady()},10);` }));
+  await p.route(/youtube\.com\/iframe_api/, r => r.fulfill({ status: 200, contentType: 'application/javascript', body: `window.YT={Player:function(el,o){this.o=o;this.v=o.videoId;this.t=0;this.st=-1;var s=this;window.__ytP=this;setTimeout(function(){o.events&&o.events.onReady&&o.events.onReady({});},50);},PlayerState:{}};YT.Player.prototype={getVideoData(){return{video_id:this.v,title:'测试视频'}},getPlayerState(){return this.st},getCurrentTime(){return this.t},seekTo(t){this.t=t},playVideo(){this.st=1},pauseVideo(){this.st=2},loadVideoById(o){this.v=o.videoId;this.t=o.startSeconds||0},destroy(){}};setTimeout(function(){window.onYouTubeIframeAPIReady&&window.onYouTubeIframeAPIReady()},10);` }));
   await p.addInitScript(() => { try { localStorage.setItem('hm_hinted', '1'); } catch (e) {} });
   await p.goto(APP_URL);
   await p.waitForFunction(() => typeof App !== 'undefined' && App.connect);
@@ -378,6 +378,12 @@ const openHouse = async (P) => { await P.p.evaluate(() => App.openHome()); await
     await A.p.evaluate(() => HomeGame.test.avClose()); await sleep(400);
     const win = await A.p.evaluate(() => HomeGame.test.tvWin());
     ok(win && win.mode === 'mini' && win.bw >= 200 && win.bh >= 200, `A1 closes the computer's screen: the video goes on in a small window (${win && Math.round(win.bw) + '×' + Math.round(win.bh)})`);
+    // a skip on A1's player (reported 2026-12-01: 「the video cant skip」) stays there and reaches B2's phone
+    await sleep(1500);   // past the quiet moment after the player started
+    await A.p.evaluate(() => { window.__ytP.t = 95; });
+    const sk = await until(B.p, () => { const a = HomeGame.test.av(); return a.tv && Math.abs(a.tv.t - 95) < 1 && a.tv.by === 'char1'; }, null, 6000);
+    const skA = await A.p.evaluate(() => window.__ytP.t);
+    ok(sk && Math.abs(skA - 95) < .5, `A1 skips to 1:35 on the player: it stays there (${skA}) and B2's phone goes there too`);
     await A.p.click('.hm-tv [data-a="tv-stop"]'); await sleep(300);
     ok(!(await A.p.evaluate(() => HomeGame.test.tvWin())), '✕ on it: A1 stops watching');
 

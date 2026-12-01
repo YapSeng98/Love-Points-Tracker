@@ -1378,7 +1378,7 @@ const go = async (p, where) => { await sheet(p, 'garden'); await p.click(`.hm-sh
   const AV16 = ['hm_lv2', 'hm_lv3', 'hm_d_speaker', 'hm_d_computer'];
   const save16 = (pos = { x: 70, y: 90.4, f: 0 }, deco = { hm_d_computer: [70, 81.2, 0], hm_d_speaker: [88, 81, 0] }) => ({ data: { v: 1, pots: [], picked: 0, album: {}, log: [], pos: { char1: pos }, deco }, rev: 1 });
   // a stand-in for YouTube's script that makes a real frame (so a reload, or anything over it, would show)
-  const YT_STUB = `window.YT={Player:function(el,o){var f=document.createElement('iframe');f.src='about:blank';f.setAttribute('allow','autoplay');window.__ytLoads=window.__ytLoads||0;f.addEventListener('load',function(){window.__ytLoads++;});el.replaceWith(f);this.f=f;this.o=o;this.v=o.videoId;this.t=0;this.st=-1;window.__ytMade=(window.__ytMade||0)+1;setTimeout(function(){o.events&&o.events.onReady&&o.events.onReady({});},40);},PlayerState:{}};YT.Player.prototype={getVideoData:function(){return{video_id:this.v,title:'测试视频 · 一起看'};},getDuration:function(){return 200;},getPlayerState:function(){return this.st;},getCurrentTime:function(){return this.t;},seekTo:function(t){this.t=t;},playVideo:function(){this.st=1;},pauseVideo:function(){this.st=2;},loadVideoById:function(o){this.v=o.videoId;this.t=o.startSeconds||0;},destroy:function(){this.f.remove();}};setTimeout(function(){window.onYouTubeIframeAPIReady&&window.onYouTubeIframeAPIReady();},10);`;
+  const YT_STUB = `window.YT={Player:function(el,o){var f=document.createElement('iframe');f.src='about:blank';f.setAttribute('allow','autoplay');window.__ytLoads=window.__ytLoads||0;f.addEventListener('load',function(){window.__ytLoads++;});el.replaceWith(f);this.f=f;this.o=o;this.v=o.videoId;this.t=0;this.st=-1;window.__ytMade=(window.__ytMade||0)+1;window.__ytP=this;setTimeout(function(){o.events&&o.events.onReady&&o.events.onReady({});},40);},PlayerState:{}};YT.Player.prototype={getVideoData:function(){return{video_id:this.v,title:'测试视频 · 一起看'};},getDuration:function(){return 200;},getPlayerState:function(){return this.st;},getCurrentTime:function(){return this.t;},seekTo:function(t){this.t=t;},playVideo:function(){this.st=1;},pauseVideo:function(){this.st=2;},loadVideoById:function(o){this.v=o.videoId;this.t=o.startSeconds||0;},destroy:function(){this.f.remove();}};setTimeout(function(){window.onYouTubeIframeAPIReady&&window.onYouTubeIframeAPIReady();},10);`;
   const stubYT = async (p) => {
     await p.route(/youtube\.com\/iframe_api/, r => r.fulfill({ status: 200, contentType: 'application/javascript', body: YT_STUB }));
     // the video's pictures (its cover and three moments), 320 wide like YouTube's
@@ -1432,16 +1432,45 @@ const go = async (p, where) => { await sheet(p, 'garden'); await p.click(`.hm-sh
     const monP = await p.evaluate(() => { const g = document.querySelector('.hm-dz-item[data-av="computer"] .hm-av-scr'); return { k: g.dataset.k.slice(0, 6), n: g.querySelectorAll('.hm-av-fr').length, run: !!g.querySelector('.hm-av-run') }; });
     ok(monP.k === 'vpause' && monP.n === 1 && !monP.run, `YY pauses it: the room's computer holds still on the video with ⏸ (${JSON.stringify(monP)})`);
     await p.evaluate((tv) => HomeGame.test.hear({ t: 'tv', tv: { ...tv, on: true, t: 30, at: Date.now(), rev: tv.rev + 6, by: 'char2' } }), tv0); await sleep(400);
+    // a skip on this phone's own player (reported 2026-12-01: 「the video cant skip」): it stays, and goes out for both phones —
+    // the sync used to pull it back to the shared second within a quarter of a second. (The page's clock stands still here, so
+    // the stand-in player's second only moves when something moves it.)
+    const skip = async (to, on) => {
+      const tvA = await p.evaluate(() => HomeGame.test.av().tv);
+      await p.evaluate(([tv, on]) => HomeGame.test.hear({ t: 'tv', tv: { ...tv, on, t: 30, at: Date.now(), rev: tv.rev + 3, by: 'char2' } }), [tvA, on]);
+      await sleep(1500);   // past the quiet moment after following YY
+      const rev0 = await p.evaluate(() => HomeGame.test.av().tv.rev);
+      await p.evaluate((to) => { window.__ytP.t = to; }, to);   // what the player's bar, a double tap or an arrow key does
+      await sleep(700);
+      return p.evaluate((rev0) => { const tv = HomeGame.test.av().tv; return { t: +tv.t.toFixed(1), on: tv.on, by: tv.by, newer: tv.rev > rev0, player: +window.__ytP.t.toFixed(1) }; }, rev0);
+    };
+    const k1 = await skip(150, true), k2 = await skip(12, true), k3 = await skip(170, false);
+    ok(k1.player === 150 && k1.t === 150 && k1.on && k1.by === 'char1' && k1.newer, `a skip ahead on this phone's player stays at 150 s, and goes out to the other phone as its own change (${JSON.stringify(k1)})`);
+    ok(k2.player === 12 && k2.t === 12 && k2.on, `…a skip back stays too (${JSON.stringify(k2)})`);
+    ok(k3.player === 170 && k3.t === 170 && !k3.on, `…and a skip while paused, still paused (${JSON.stringify(k3)})`);
+    await p.evaluate(() => { const tv = HomeGame.test.av().tv; HomeGame.test.hear({ t: 'tv', tv: { ...tv, on: true, t: 64, at: Date.now(), rev: tv.rev + 3, by: 'char2' } }); });
+    await sleep(600);
+    const k4 = await p.evaluate(() => ({ player: +window.__ytP.t.toFixed(1), on: HomeGame.test.av().tv.on, by: HomeGame.test.av().tv.by }));
+    ok(k4.player === 64 && k4.on && k4.by === 'char2', `YY skipping on her phone still moves the player on this one (${JSON.stringify(k4)})`);
     await p.click('.hm-mbtn[data-sheet="garden"]'); await sleep(350);
     m = await winCheck(p);
     ok(m.pts.every(Boolean), 'a sheet opened over the house stays under the video window');
     await p.keyboard.press('Escape'); await sleep(250);
-    // dragged by its bar to the bottom left, it settles in that corner (and stays there next time)
+    // dragged by its bar to the bottom left, it sits on that corner (and stays there next time)
     const bar = await p.evaluate(() => { const r = document.querySelector('.hm-tv-bar').getBoundingClientRect(); return [r.left + 60, r.top + r.height / 2]; });
     await p.mouse.move(bar[0], bar[1]); await p.mouse.down(); await p.mouse.move(bar[0] - 10, bar[1] + 200, { steps: 6 }); await p.mouse.move(40, 700, { steps: 6 }); await p.mouse.up(); await sleep(300);
     m = await winCheck(p);
-    const cn = await p.evaluate(() => JSON.parse(localStorage.getItem('hm_tvc') || 'null'));
-    ok(cn === 'bl' && Math.abs(m.w.x - m.w.area.x0) < 1.5 && Math.abs(m.w.y + m.w.h - m.w.area.y1) < 1.5 && !m.overCtl && m.pts.every(Boolean), `dragged by its bar, it settles in the bottom-left corner above the buttons (${cn}, ${JSON.stringify({ at: [m.w.x, m.w.y + m.w.h, m.w.area.x0, m.w.area.y1].map(Math.round), ctl: m.overCtl, pts: m.pts })})`);
+    const cn = await p.evaluate(() => JSON.stringify(JSON.parse(localStorage.getItem('hm_tvp') || 'null')));
+    ok(cn === '[0,1]' && Math.abs(m.w.x - m.w.area.x0) < 1.5 && Math.abs(m.w.y + m.w.h - m.w.area.y1) < 1.5 && !m.overCtl && m.pts.every(Boolean), `dragged by its bar, it sits in the bottom-left corner above the buttons (${cn}, ${JSON.stringify({ at: [m.w.x, m.w.y + m.w.h, m.w.area.x0, m.w.area.y1].map(Math.round), ctl: m.overCtl, pts: m.pts })})`);
+    // dropped in the middle it stays in the middle (it used to jump to the nearest corner)
+    {
+      const w0 = (await winCheck(p)).w, bar2 = await p.evaluate(() => { const r = document.querySelector('.hm-tv-bar').getBoundingClientRect(); return [r.left + 60, r.top + r.height / 2]; });
+      const goTop = w0.area.y0 + (w0.area.y1 - w0.area.y0 - w0.h) / 2;
+      await p.mouse.move(bar2[0], bar2[1]); await p.mouse.down(); await p.mouse.move(bar2[0], bar2[1] - 30, { steps: 4 }); await p.mouse.move(bar2[0], bar2[1] + (goTop - w0.y), { steps: 6 }); await p.mouse.up(); await sleep(400);
+      const mid = await winCheck(p), fp = await p.evaluate(() => JSON.parse(localStorage.getItem('hm_tvp') || 'null'));
+      ok(Math.abs(mid.w.y - goTop) < 3 && fp && fp[1] > .3 && fp[1] < .7 && mid.pts.every(Boolean) && !mid.overCtl, `dropped half way down, it stays there (${Math.round(mid.w.y)} for ${Math.round(goTop)}, kept as ${JSON.stringify(fp)})`);
+      await p.mouse.move(bar2[0], bar2[1] + (goTop - w0.y)); await p.mouse.down(); await p.mouse.move(bar2[0], bar2[1] + (goTop - w0.y) - 30, { steps: 4 }); await p.mouse.move(40, 700, { steps: 6 }); await p.mouse.up(); await sleep(300);
+    }
     // ⤢ back to the big screen; another tab keeps the video going, above the screen at its bottom, clear of the tabs
     await p.click('.hm-tv [data-a="tv-big"]'); await sleep(450);
     m = await winCheck(p);
@@ -1464,7 +1493,7 @@ const go = async (p, where) => { await sheet(p, 'garden'); await p.click(`.hm-sh
     const gb = await p.evaluate(() => { const r = document.querySelector('.hm-tv-sz').getBoundingClientRect(); return [r.left + r.width / 2, r.top + r.height / 2]; });
     const before = (await winCheck(p)).w.bw;
     // it grows away from the corner it sits in: from the left corners to the right, from the right corners to the left
-    const sx = /l$/.test(await p.evaluate(() => JSON.parse(localStorage.getItem('hm_tvc') || '"tl"'))) ? 1 : -1;
+    const sx = (await p.evaluate(() => (JSON.parse(localStorage.getItem('hm_tvp') || '[0,0]'))[0])) < .5 ? 1 : -1;
     await p.mouse.move(gb[0], gb[1]); await p.mouse.down(); await p.mouse.move(gb[0] + sx * 40, gb[1], { steps: 5 }); await p.mouse.move(gb[0] + sx * 600, gb[1], { steps: 5 }); await p.mouse.up(); await sleep(300);
     const big = await winCheck(p);
     const gb2 = await p.evaluate(() => { const r = document.querySelector('.hm-tv-sz').getBoundingClientRect(); return [r.left + r.width / 2, r.top + r.height / 2]; });
@@ -1509,12 +1538,71 @@ const go = async (p, where) => { await sheet(p, 'garden'); await p.click(`.hm-sh
     ok(!errs.length, 'no page errors ' + errs.join(' | '));
     await ctx.close();
   }
+  // any edge or corner sizes the window (asked 2026-12-01: 「can make it more flexible to adjust the size?」) — on a laptop
+  // and on an iPad held either way: the side across stays put, 16:9, between 200 and the free space; the grips are in the
+  // frame and just outside it, never over the player; a double click on the bar is 最大 and back
+  for (const [w, h, theme] of [[1280, 800, 'light'], [820, 1180, 'dark']]) {
+    const { p, ctx, errs } = await open(browser, { w, h, theme, data: seed({ owned: AV16, save: save16(), entries: POINTS(3000) }) });
+    await stubYT(p); await enter(p); await sleep(400);
+    await goVideo(p); await p.click('.hm-av-x'); await sleep(400);
+    const tag = `${w}×${h}`;
+    const grips = () => p.evaluate(() => { const b = document.querySelector('.hm-tv-box').getBoundingClientRect(); return [...document.querySelectorAll('.hm-tv-rs')].map(g => { const r = g.getBoundingClientRect(); return { c: g.dataset.c, x: r.left + r.width / 2, y: r.top + r.height / 2, w: r.width, h: r.height, shown: getComputedStyle(g).display !== 'none', over: r.width > 0 && !(r.right <= b.left + .5 || r.left >= b.right - .5 || r.bottom <= b.top + .5 || r.top >= b.bottom - .5) }; }); });
+    const pull = async (c, dx, dy) => { const g = (await grips()).find(q => q.c === c); await p.mouse.move(g.x, g.y); await p.mouse.down(); await p.mouse.move(g.x + dx / 3, g.y + dy / 3, { steps: 3 }); await p.mouse.move(g.x + dx, g.y + dy, { steps: 6 }); await p.mouse.up(); await sleep(300); return winCheck(p); };
+    let G0 = await grips(), m = await winCheck(p);
+    ok(G0.length === 8 && G0.every(g => g.shown && !g.over && g.w >= 9 && g.h >= 9) && m.pts.every(Boolean), `${tag}: eight grips round the window, none over the player (${G0.filter(g => g.over || !g.shown).map(g => g.c).join(',') || 'all clear'})`);
+    await p.screenshot({ path: `${SHOTS}/hm_tvwin_${w}x${h}_${theme}.png`, clip: { x: Math.max(0, m.w.x - 30), y: Math.max(0, m.w.y - 30), width: Math.min(w - Math.max(0, m.w.x - 30), m.w.w + 60), height: m.w.h + 60 } });
+    // put it in the middle first, so it can grow every way
+    const bar = await p.evaluate(() => { const r = document.querySelector('.hm-tv-bar').getBoundingClientRect(); return [r.left + 40, r.top + r.height / 2]; });
+    const cx = (m.w.area.x0 + m.w.area.x1) / 2 - m.w.w / 2, cy = (m.w.area.y0 + m.w.area.y1) / 2 - m.w.h / 2;
+    await p.mouse.move(bar[0], bar[1]); await p.mouse.down(); await p.mouse.move(bar[0] + 10, bar[1] + 10, { steps: 2 }); await p.mouse.move(bar[0] + cx - m.w.x, bar[1] + cy - m.w.y, { steps: 6 }); await p.mouse.up(); await sleep(300);
+    const s0 = await winCheck(p);
+    // the bottom-right corner, out: grows right and down, the top-left stays
+    const s1 = await pull('br', 120, 40);
+    ok(s1.w.bw > s0.w.bw + 100 && Math.abs(s1.w.x - s0.w.x) < 1.5 && Math.abs(s1.w.y - s0.w.y) < 1.5 && Math.abs(s1.w.bh - s1.w.bw * 9 / 16) < 1.5 && s1.pts.every(Boolean), `${tag}: the bottom-right corner pulled out: ${Math.round(s0.w.bw)} → ${Math.round(s1.w.bw)} wide, the top-left corner stays, 16:9, nothing over it`);
+    // the top-left corner, out: grows up and left, the bottom-right stays
+    const s2 = await pull('tl', -80, -60);
+    ok(s2.w.bw > s1.w.bw + 60 && Math.abs((s2.w.x + s2.w.w) - (s1.w.x + s1.w.w)) < 1.5 && Math.abs((s2.w.y + s2.w.h) - (s1.w.y + s1.w.h)) < 1.5, `${tag}: the top-left corner pulled out: ${Math.round(s2.w.bw)} wide, the bottom-right corner stays`);
+    // the left edge, in: narrower, the right edge and the top stay
+    const s3 = await pull('l', 150, 0);
+    ok(s3.w.bw < s2.w.bw - 120 && Math.abs((s3.w.x + s3.w.w) - (s2.w.x + s2.w.w)) < 1.5 && Math.abs(s3.w.y - s2.w.y) < 1.5, `${tag}: the left edge pushed in: ${Math.round(s3.w.bw)} wide, the right edge and the top stay`);
+    // the bottom edge, out: bigger, the top and the left stay
+    const s4 = await pull('b', 0, 60);
+    ok(s4.w.bh > s3.w.bh + 20 && (s4.w.bh > s3.w.bh + 40 || Math.abs(s4.w.x + s4.w.w - s4.w.area.x1) < 2) && Math.abs(s4.w.x - s3.w.x) < 1.5 && Math.abs(s4.w.y - s3.w.y) < 1.5, `${tag}: the bottom edge pulled down: ${Math.round(s3.w.bw)}×${Math.round(s3.w.bh)} → ${Math.round(s4.w.bw)}×${Math.round(s4.w.bh)} (as far as the free space to its right allows), the top-left stays`);
+    // as small as YouTube allows, as big as the free space allows
+    const s5 = await pull('tr', -2000, 2000);
+    ok(Math.round(s5.w.bw) === 200 && Math.round(s5.w.bh) === 200 && s5.pts.every(Boolean), `${tag}: never under 200 × 200 (${Math.round(s5.w.bw)}×${Math.round(s5.w.bh)})`);
+    const s6 = await pull('tr', 3000, -3000);
+    const A6 = s6.w.area;
+    ok(s6.w.y >= A6.y0 - .5 && s6.w.x + s6.w.w <= A6.x1 + .5 && (Math.abs(s6.w.y - A6.y0) < 2 || Math.abs(s6.w.x + s6.w.w - A6.x1) < 2) && !s6.overTop && !s6.overCtl && s6.pts.every(Boolean), `${tag}: pulled past the edge it stops at the free space (${Math.round(s6.w.bw)}×${Math.round(s6.w.bh)}), clear of the buttons`);
+    const kept = await p.evaluate(() => [JSON.parse(localStorage.getItem('hm_tvw') || '0'), JSON.parse(localStorage.getItem('hm_tvp') || 'null')]);
+    ok(Math.abs(kept[0] - s6.w.bw) < 2 && Array.isArray(kept[1]), `${tag}: this device keeps the size (${kept[0]}) and where it is (${JSON.stringify(kept[1])})`);
+    // a double click on the bar: 最大, and again: back
+    const b2 = await p.evaluate(() => { const r = document.querySelector('.hm-tv-bar').getBoundingClientRect(); return [r.left + 40, r.top + r.height / 2]; });
+    await pull('tr', -2000, 2000);
+    const before = (await winCheck(p)).w;
+    const b3 = await p.evaluate(() => { const r = document.querySelector('.hm-tv-bar').getBoundingClientRect(); return [r.left + 40, r.top + r.height / 2]; });
+    await p.mouse.dblclick(b3[0], b3[1]); await sleep(350);
+    const mx = await winCheck(p);
+    const b4 = await p.evaluate(() => { const r = document.querySelector('.hm-tv-bar').getBoundingClientRect(); return [r.left + 40, r.top + r.height / 2]; });
+    await p.mouse.dblclick(b4[0], b4[1]); await sleep(350);
+    const back = (await winCheck(p)).w;
+    const fit = mx.w.area, roomW = fit.x1 - fit.x0, roomH = fit.y1 - fit.y0;
+    ok(mx.w.bw > before.bw + 150 && (mx.w.w >= roomW - 2 || mx.w.h >= roomH - 2) && mx.pts.every(Boolean) && !mx.overTop && !mx.overCtl && Math.abs(back.bw - before.bw) < 2, `${tag}: a double click on the bar makes it as big as the free space (${Math.round(mx.w.bw)}×${Math.round(mx.w.bh)}), another puts it back (${Math.round(back.bw)})`);
+    void b2;
+    // the ⇲ button now has a 最大 step too
+    await p.click('.hm-tv-sz'); await sleep(250); await p.click('.hm-tv-sz'); await sleep(250); await p.click('.hm-tv-sz'); await sleep(250);
+    const st = (await winCheck(p)).w;
+    ok(st.w >= roomW - 2 || st.h >= roomH - 2, `${tag}: ⇲ tapped 小 → 中 → 大 → 最大 (${Math.round(st.bw)}×${Math.round(st.bh)})`);
+    ok(!errs.length, 'no page errors ' + errs.join(' | '));
+    await ctx.close();
+  }
   // the window on every screen: in the house's free space, ≥ 200 × 200, nothing over it, clear of the buttons
   for (const [w, h, theme, reduced] of [[360, 740, 'light'], [430, 932, 'dark'], [844, 390, 'light'], [1280, 800, 'dark', true]]) {
     const { p, ctx, errs } = await open(browser, { w, h, theme, reduced, data: seed({ owned: AV16, save: save16(), entries: POINTS(3000) }) });
     await stubYT(p); await enter(p); await sleep(400);
     await goVideo(p); await p.click('.hm-av-x'); await sleep(400);
     const m = await winCheck(p);
+    if (m.w) await p.screenshot({ path: `${SHOTS}/hm_tvwin_${w}x${h}_${theme}.png` });
     ok(m.w && m.w.mode === 'mini' && m.w.bw >= 200 && m.w.bh >= 200 && m.pts.every(Boolean) && !m.overTop && !m.overCtl && m.w.x >= 0 && m.w.x + m.w.w <= m.vw + .5 && m.w.y + m.w.h <= m.vh + .5,
       `${w}×${h} ${theme}${reduced ? ' reduced motion' : ''}: the window ${Math.round(m.w && m.w.bw)}×${Math.round(m.w && m.w.bh)}${m.w && m.w.side ? ' (buttons at its side)' : ''}, in the free space, clear of the buttons, nothing over it (${JSON.stringify({ at: m.w && [m.w.x, m.w.y, m.w.w, m.w.h].map(Math.round), top: m.overTop, ctl: m.overCtl, pts: m.pts })})`);
     ok(!errs.length, 'no page errors ' + errs.join(' | '));
