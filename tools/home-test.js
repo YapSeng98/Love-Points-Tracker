@@ -1328,6 +1328,49 @@ const go = async (p, where) => { await sheet(p, 'garden'); await p.click(`.hm-sh
     ok(!errs.length, 'no page errors ' + errs.join(' | '));
     await ctx.close();
   }
+  // Reported 2026-12-01 from an iPad: choosing a song did nothing. The silent clip that unlocks the sound on the first tap
+  // was an empty WAV, which Safari can't decode; the house then took the sound for locked and ignored every song no tap
+  // of its own had started — the partner's pick, the next song — while the screen said it was on. Run with BROWSER=webkit:
+  // Chrome decodes the empty clip and never showed it.
+  {
+    const { p, ctx, errs } = await open(browser, { w: 820, h: 1180, data: seed({ owned: AV, save: avSave(), entries: POINTS(3000) }) });
+    await enter(p); await sleep(400); await settle(p);
+    const el = () => p.evaluate(() => { const a = HomeGame.test.av(); return { url: a.au.url, paused: a.au.paused, unlocked: a.au.unlocked, id: a.mu && a.mu.id }; });
+    const comp = await p.evaluate(() => { const r = document.querySelector('.hm-dz-item[data-av="computer"]').getBoundingClientRect(); return [r.left + r.width / 2, r.top + r.height * .5]; });
+    await p.mouse.click(comp[0], comp[1]);
+    await p.waitForFunction(() => !!document.querySelector('[data-song="f_aty"]'), null, { timeout: 10000 }).catch(() => {});
+    await sleep(1200);   // long enough for the unlock clip to have played, or failed
+    const u0 = await el();
+    ok(u0.unlocked, `iPad: the first tap unlocks the sound and it stays unlocked (${JSON.stringify(u0)})`);
+    const row = await p.evaluate(() => { const r = document.querySelector('[data-song="f_aty"]').getBoundingClientRect(); return [r.left + r.width / 2, r.top + r.height / 2]; });
+    await p.mouse.click(row[0], row[1]); await sleep(1500);
+    const u1 = await el();
+    ok(u1.id === 'f_aty' && /Thousand/.test(u1.url) && u1.paused === false && u1.unlocked, `iPad: a song tapped in the list plays (${JSON.stringify(u1)})`);
+    await p.evaluate(() => { const a = HomeGame.test.av(); HomeGame.test.hear({ t: 'mu', mu: { id: 'f_hbd', at: Date.now(), on: true, pos: 0, mode: 'list', rev: (a.mu.rev || 0) + 5, by: 'char2' } }); });
+    await p.waitForFunction(() => /birthday/.test(HomeGame.test.av().au.url), null, { timeout: 4000 }).catch(() => {});
+    await sleep(800);
+    const u2 = await el();
+    ok(u2.id === 'f_hbd' && /birthday/.test(u2.url) && u2.paused === false, `iPad: the song YY picks on her phone plays on this one too, with no tap here (${JSON.stringify(u2)})`);
+    // iOS mutes Web Audio in silent mode unless the page asks for media playback: asked only while the music plays
+    const sess = () => p.evaluate(() => (navigator.audioSession ? navigator.audioSession.type : 'n/a'));
+    const s1 = await sess();
+    await p.click('.hm-av-mon [data-a="av-pp"]'); await sleep(400);
+    const s2 = await sess();
+    ok((s1 === 'playback' && s2 === 'auto') || (s1 === 'n/a' && s2 === 'n/a'), `iPad: media playback asked for while the music plays (${s1}), handed back on pause (${s2})`);
+    // ＋ 加一首 on an iPad: the file input is in the page while the picker is open, and a song whose <audio> never loads
+    // its length (an iPad may hold back what no tap started) is measured through Web Audio instead
+    await p.route('**/__hang.m4a', () => {});   // never answers
+    await p.evaluate(() => { const o = URL.createObjectURL.bind(URL); URL.createObjectURL = (b) => (b instanceof File ? location.origin + '/__hang.m4a' : o(b)); });
+    const fcP = p.waitForEvent('filechooser', { timeout: 8000 }).catch(() => null);
+    await p.click('[data-a="av-add"]');
+    const inPage = await p.evaluate(() => !!document.querySelector('.hm-root .hm-av-pick'));
+    const fc = await fcP; if (fc) await fc.setFiles(path.join(__dirname, '..', 'happy-birthday-musicbox.m4a'));
+    await p.waitForFunction(() => !!document.querySelector('.hm-av-upf'), null, { timeout: 9000 }).catch(() => {});
+    const up = await p.evaluate(() => { const f = document.querySelector('.hm-av-upf'); return { form: f ? f.textContent.replace(/\s+/g, ' ').trim() : '', left: document.querySelectorAll('.hm-av-pick').length }; });
+    ok(inPage && /0:56/.test(up.form) && up.left === 0, `iPad: ＋ 加一首's file input waits in the page, and with no metadata the length comes from Web Audio (${JSON.stringify(up)})`);
+    ok(!errs.length, 'no page errors ' + errs.join(' | '));
+    await ctx.close();
+  }
   }
 
   if (want(16)) {

@@ -1818,6 +1818,18 @@ same second, louder near the speaker, the pet sways, 💞 互动 gets 跳舞.
 - **Sound needs a tap**: the first click anywhere in the house (`onClick` → `auUnlock`) starts the AudioContext and plays
   a silent clip through the `<audio>`, which lets it play later without one. A song the partner starts before this phone
   had a tap shows 「· 点一下听」 on the bar.
+- **The unlock clip must be one Safari can decode** (reported 2026-12-01 from an iPad: 「choose song not working」, v-111). It
+  was a WAV with no samples: Chrome plays that, WebKit fails it (MEDIA_ERR_DECODE), the rejected `play()` set `unlocked`
+  back to false, and `muApply` then ignored every change no tap on that device had started — the partner's pick, the next
+  song — while the screen said the new song was on. A tap re-unlocked it, so it looked random. Now `SILENT` is 50 ms of real
+  silence, and only a `NotAllowedError` counts as still locked (our own song replacing the clip rejects it with an
+  AbortError). Every Chrome check passed throughout; `home-test.js` §15's iPad block, run with `BROWSER=webkit`, fails on
+  the old clip. **Any audio or media change: run §15 in WebKit too.**
+- **iOS:** an `AudioContext` comes back *interrupted* (not suspended) after the screen locks or a call, so `auWake()` resumes
+  any state but running, on every tap and on coming back; and Web Audio is ambient sound there, muted by silent mode, so
+  `auSession()` sets `navigator.audioSession.type = 'playback'` while the music plays or the piano is open (`auto` after).
+  ＋ 加一首's file input waits inside `.hm-root` while the picker is open, and a length the `<audio>` never reports is read
+  with `decodeAudioData` after 4 s (`upLength`).
 - **The music box is played by the phone** (`TUNES`: NOTE:BEATS strings, a melody and a bass the same length, `pluck` =
   a sine with a few overtones that rings away, scheduled 0.3 s ahead on the audio clock). Only tunes old enough to be
   nobody's: 小星星, 欢乐颂, 致爱丽丝, 绿袖子, 卡农, 友谊地久天长, 铃儿响叮当 (in 圣诞's days). **A melody goes in only

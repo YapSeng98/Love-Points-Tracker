@@ -2315,7 +2315,16 @@ function muNow(now = Date.now()) {
 
 /* the sound graph: one <audio> for files (through Web Audio), the music box and the piano into the same chain */
 const AU = { ctx: null, el: null, src: null, bus: null, vol: null, lp: null, pan: null, master: null, key: null, unlocked: false, url: '', synth: null, timer: 0, held: false };
-const SILENT = 'data:audio/wav;base64,UklGRiQAAABXQVZFZm10IBAAAAABAAEAQB8AAEAfAAABAAgAZGF0YQAAAAA=';
+// 50 ms of silence that unlocks the <audio> on the first tap. It must hold samples: an empty WAV is fine in Chrome but
+// Safari can't decode it (MEDIA_ERR_DECODE), and the failed unlock left every iPhone and iPad deaf to whatever no tap of
+// its own started — a song the partner picked, the next song — while the screen said it was playing (reported 2026-12-01)
+const SILENT = 'data:audio/wav;base64,UklGRrQBAABXQVZFZm10IBAAAAABAAEAQB8AAEAfAAABAAgAZGF0YZABAACAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICA';
+// iOS plays Web Audio as ambient sound, which its silent mode mutes (the music box and the piano are Web Audio): while
+// the house's music plays or the piano is open, ask for media playback, as the app's own ♫ gets; back to normal after
+function auSession() { try { const s = navigator.audioSession, want = AU.held || G.keysOn ? 'playback' : 'auto'; if (s && s.type !== want) s.type = want; } catch (e) {} }
+// a context that is not running gets a nudge: suspended (no tap yet) or, on an iPhone or iPad, interrupted (the screen
+// locked, a call, Siri) — it used to wake only from suspended, so after the iPad slept the house played to nobody
+function auWake() { try { if (AU.ctx && AU.ctx.state !== 'running' && AU.ctx.state !== 'closed') { const r = AU.ctx.resume(); if (r && r.catch) r.catch(() => {}); } } catch (e) {} }
 function auInit() {
   if (AU.ctx) return true;
   const AC = window.AudioContext || window.webkitAudioContext; if (!AC) return false;
@@ -2338,10 +2347,11 @@ function auInit() {
 // sound on a phone needs a tap: the first one in the house starts the sound and lets the <audio> play from then on
 function auUnlock() {
   if (!auInit()) return;
-  try { if (AU.ctx.state === 'suspended') AU.ctx.resume(); } catch (e) {}
+  auWake();
   if (AU.unlocked) return;
   AU.unlocked = true;
-  try { if (!AU.url) { const el = AU.el; el.src = SILENT; const p = el.play(); if (p && p.then) p.then(() => { if (!AU.url) el.pause(); }, () => { AU.unlocked = false; }); } } catch (e) { AU.unlocked = false; }
+  // only a refusal means "still locked": a song replacing the clip mid-play rejects it too (AbortError), and is not one
+  try { if (!AU.url) { const el = AU.el; el.src = SILENT; const p = el.play(); if (p && p.then) p.then(() => { if (!AU.url) el.pause(); }, (e) => { if (e && e.name === 'NotAllowedError') AU.unlocked = false; }); } } catch (e) { AU.unlocked = false; }
   later(muApply, 30);
 }
 // what the house sounds like from where you stand (the speaker, or the computer, or the piano at x, y on floor f)
@@ -2425,8 +2435,8 @@ function quietAll() { if (!QUIET.size) return; QUIET.clear(); try { if (API.song
 function muApply() {
   if (!G.open) return;
   const now = muNow(), audible = !!(now && G.mu.on && muSource());
-  if (audible && !AU.held) { AU.held = true; quiet('mu', true); }
-  if (!audible && AU.held) { AU.held = false; quiet('mu', false); }
+  if (audible && !AU.held) { AU.held = true; quiet('mu', true); auSession(); }
+  if (!audible && AU.held) { AU.held = false; quiet('mu', false); auSession(); }
   if (G.dance && !audible) stopDance(false);   // the song stopped: so does the dancing
   if (!AU.ctx || !AU.unlocked) { avPaint(); return; }
   if (!audible) { if (!AU.el.paused) AU.el.pause(); synthStop(); avPaint(); return; }
@@ -2484,7 +2494,7 @@ function muSkip(dir) {
   muPlay(s.id);
 }
 function muMode() { const order = ['list', 'shuf', 'one'], m = order[(order.indexOf(G.mu.mode || 'list') + 1) % 3], n = muNow(); muSet({ ...G.mu, mode: m, ...(n ? { id: n.s.id, at: n.at } : {}) }); say(m === 'shuf' ? '🔀 随机播放' : m === 'one' ? '🔂 单曲循环' : '🔁 按顺序放'); }
-function muStopLocal() { synthStop(); if (AU.el) { try { AU.el.pause(); } catch (e) {} } if (AU.held) { AU.held = false; quiet('mu', false); } }
+function muStopLocal() { synthStop(); if (AU.el) { try { AU.el.pause(); } catch (e) {} } if (AU.held) { AU.held = false; quiet('mu', false); } auSession(); }
 function muMute() {
   const m = store.get('hm_mute', 0) ? 0 : 1; store.set('hm_mute', m);
   if (AU.ctx) AU.master.gain.setTargetAtTime(m ? 0 : 1, AU.ctx.currentTime, .05);
@@ -2714,16 +2724,30 @@ function upHtml() {
 function upPick() {
   if (!(API.songs && API.songs.ok && API.songs.ok())) return;
   if ((G.songs || []).length >= UP_N) { say(`歌单里最多放 ${UP_N} 首自己的歌，先删掉一首`); return; }
-  const inp = document.createElement('input'); inp.type = 'file'; inp.accept = 'audio/*,.mp3,.m4a,.aac,.wav';
+  // the input stays in the page (inside the house: game-cover hides the body's) while the picker is open — an iPhone or
+  // iPad can let a file input that is in no page go before its change arrives
+  UI.root.querySelectorAll('.hm-av-pick').forEach(e => e.remove());
+  const inp = document.createElement('input'); inp.type = 'file'; inp.accept = 'audio/*,.mp3,.m4a,.aac,.wav'; inp.className = 'hm-av-pick'; inp.hidden = true;
+  UI.root.appendChild(inp);
   inp.onchange = () => {
-    const f = inp.files && inp.files[0]; if (!f) return;
+    const f = inp.files && inp.files[0]; inp.remove(); if (!f) return;
     if (f.size > UP_MAX) { say('这首太大了：一首歌要在 10 MB 以内'); return; }
-    const a = new Audio(), url = URL.createObjectURL(f);
-    a.preload = 'metadata'; a.src = url;
-    a.onloadedmetadata = () => { const d = a.duration; URL.revokeObjectURL(url); if (!Number.isFinite(d) || d < 1) { say('这个文件放不了，换一个 mp3 / m4a 试试'); return; } G.avUp = { file: f, d: Math.round(d * 100) / 100, title: f.name.replace(/\.[^.]+$/, '').slice(0, 40) || '我们的歌' }; avScreenRender(); };
-    a.onerror = () => { URL.revokeObjectURL(url); say('这个文件放不了，换一个 mp3 / m4a 试试'); };
+    upLength(f).then((d) => { G.avUp = { file: f, d: Math.round(d * 100) / 100, title: f.name.replace(/\.[^.]+$/, '').slice(0, 40) || '我们的歌' }; avScreenRender(); },
+      () => say('这个文件放不了，换一个 mp3 / m4a 试试'));
   };
   inp.click();
+}
+// how long a picked song is: from an <audio>'s metadata, or — if that never comes (an iPad may hold back loading what no
+// tap started) — by decoding it through Web Audio
+function upLength(f) {
+  return new Promise((res, rej) => {
+    const a = new Audio(), url = URL.createObjectURL(f); let done = false, t = 0;
+    const end = (d) => { if (done) return; done = true; clearTimeout(t); URL.revokeObjectURL(url); a.removeAttribute('src'); if (Number.isFinite(d) && d >= 1) res(d); else rej(); };
+    a.preload = 'metadata';
+    a.onloadedmetadata = () => end(a.duration); a.onerror = () => end(NaN);
+    t = setTimeout(() => { if (!auInit() || !f.arrayBuffer) return end(NaN); f.arrayBuffer().then(b => AU.ctx.decodeAudioData(b)).then(buf => end(buf.duration), () => end(NaN)); }, 4000);
+    a.src = url; try { a.load(); } catch (e) {}
+  });
 }
 async function upGo() {
   const u = G.avUp; if (!u || u.busy) return;
@@ -3087,11 +3111,11 @@ const KEY_W = ['a', 's', 'd', 'f', 'g', 'h', 'j', 'k', 'l', ';'], KEY_B = { w: 1
 function keysOpen() {
   if (!UI.keys) return;
   auUnlock(); closeSheet(); closeActs(); avScreenClose();
-  G.keysOn = true; G.keysBase = G.keysBase || 60;
+  G.keysOn = true; G.keysBase = G.keysBase || 60; auSession();
   UI.keys.hidden = false; UI.root.classList.add('hm-piano-up');
   keysRender(); bubble(P[meK()], '🎹');
 }
-function keysClose() { if (!G.keysOn) return; G.keysOn = false; if (UI.keys) UI.keys.hidden = true; UI.root.classList.remove('hm-piano-up'); }
+function keysClose() { if (!G.keysOn) return; G.keysOn = false; if (UI.keys) UI.keys.hidden = true; UI.root.classList.remove('hm-piano-up'); auSession(); }
 function keysOct(d) { G.keysBase = clamp((G.keysBase || 60) + 12 * d, 36, 84); keysRender(); }
 function keysRender() {
   const b = G.keysBase, n = (m) => ['C', 'C♯', 'D', 'D♯', 'E', 'F', 'F♯', 'G', 'G♯', 'A', 'A♯', 'B'][m % 12];
@@ -4452,7 +4476,7 @@ function onClick(e) {
 function onVis() {
   if (!G.open) return;
   if (document.hidden) { if (G.keys) G.keys.clear(); stopHold(); meteorArm(); const a = P[meK()]; send('away', { x: r1(a.x), y: r1(a.y), f: a.fi }); return; }
-  tickDay(); loadSave(true);
+  tickDay(); loadSave(true); auWake();
   hello();   // the channel reopens on its own a moment after the phone wakes
 }
 // say hello once the channel is up (it takes a moment to join), then the heartbeat keeps it fresh
