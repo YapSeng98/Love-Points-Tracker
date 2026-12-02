@@ -40,8 +40,8 @@ const App = (() => {
     sub: '很快就好，等一下再来看看吧',
   };
 
-  const APP_VERSION = 'v2026.12.01-113';  // bump on each deploy — shown in ⚙️设置 + console
-  const APP_BUILT = '2026-12-01 21:05';   // when this version went live, Singapore time — bump WITH APP_VERSION (设置 shows it)
+  const APP_VERSION = 'v2026.12.02-114';  // bump on each deploy — shown in ⚙️设置 + console
+  const APP_BUILT = '2026-12-02 10:30';   // when this version went live, Singapore time — bump WITH APP_VERSION (设置 shows it)
   // which version this is, as people say it: 'v-100', and when it went live: '11月29日 10:30'
   const appVer = () => { const n = (APP_VERSION.match(/-(\d+)$/) || [])[1], m = /^\d{4}-(\d\d)-(\d\d) (\d\d:\d\d)/.exec(APP_BUILT); return { n: n ? 'v-' + n : APP_VERSION, when: m ? `${+m[1]}月${+m[2]}日 ${m[3]}` : '' }; };
 
@@ -352,7 +352,7 @@ const App = (() => {
   const Upd = (() => {
     let on = false, every = 600000;
     try { on = /\.github\.io$/.test(location.hostname) || localStorage.getItem('upd_on') === '1'; const e = +localStorage.getItem('upd_every'); if (e >= 1000) every = e; } catch (e) {}
-    let newer = '', sameTag = '', checking = false, lastCheck = 0, lastInput = 0, shownAt = Date.now(), waitT = 0;
+    let newer = '', sameTag = '', checking = false, lastCheck = 0, lastInput = 0, shownAt = Date.now(), waitT = 0, noted = '';
     // what is on screen and must not be pulled away: games, the house, films, sheets, pages, a sheet's confirm
     const BUSY = '.modal-overlay.open, .u3d-sheet, .buy-sheet-overlay.open, .buy-confirm-sheet.open, .letter-reader-overlay.open, '
       + '.shop-page.open, .letter-page.open, .pet-page.open, .love-page.open, .year-review-page.open, '
@@ -394,7 +394,13 @@ const App = (() => {
     function apply() {
       clearTimeout(waitT);
       if (!newer) return;
-      if (busy()) { waitT = setTimeout(apply, 10000); return; }
+      const b = busy();
+      if (b) {
+        // the house, a game, a film… is open, so it waits — and says so once (again on coming back to the app), or a phone
+        // left in 我们的家 sits on the old version with nothing to tell why (reported 2026-12-01: 「still cant skip」, on v-112)
+        if (b === 'open' && noted !== newer) { noted = newer; const n = (/-(\d+)$/.exec(newer) || [])[1]; showToast(`🔄 有新版本${n ? ' v-' + n : ''} · 退出这里就会自己更新`, 5000); }
+        waitT = setTimeout(apply, 10000); return;
+      }
       try {
         sessionStorage.setItem('upd_tried_' + newer, '1');
         const entered = !document.getElementById('start-page') && !!document.getElementById('setup-overlay')?.classList.contains('hidden');
@@ -425,7 +431,7 @@ const App = (() => {
     function start() {
       if (!on) return;
       for (const ev of ['pointerdown', 'keydown']) document.addEventListener(ev, () => { lastInput = Date.now(); }, { capture: true, passive: true });
-      const seen = () => { shownAt = Date.now(); lastCheck = 0; if (newer) apply(); else check(); };
+      const seen = () => { shownAt = Date.now(); lastCheck = 0; noted = ''; if (newer) apply(); else check(); };
       document.addEventListener('visibilitychange', () => { if (!document.hidden) seen(); });
       window.addEventListener('pageshow', (e) => { if (e.persisted) seen(); });
       const tick = () => { setTimeout(tick, every); check(); };
@@ -9772,14 +9778,15 @@ html[data-theme="dark"] .bdf-warn{background:#33240F;color:#F3C27A}
     }
   }
 
-  function showToast(msg) {
+  function showToast(msg, ms) {
     const existing = document.querySelector('.toast');
     if (existing) existing.remove();
     const el = document.createElement('div');
     el.className = 'toast';
     el.textContent = msg;
+    if (ms) el.style.animationDuration = (ms / 1000) + 's';   // a note to be read, not glanced at
     document.body.appendChild(el);
-    setTimeout(() => el.remove(), 2600);
+    setTimeout(() => el.remove(), (ms || 2500) + 100);
   }
 
   /* ── Manage: edit context ── */

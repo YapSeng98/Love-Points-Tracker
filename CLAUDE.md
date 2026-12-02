@@ -2928,6 +2928,11 @@ tap the start page and type the password. `Upd` in app.js (v-112):
   the `BUSY` list (games, the house, films, comics, sheets, the full-screen pages), no text box in use, no points still
   on their way (`_inFlight`), no tap in the last 15 s; otherwise it asks again every 10 s. Coming back to the app is the
   usual moment: nothing has been touched yet. **A new overlay or page that holds unsaved work belongs in `BUSY`.**
+- **Waiting behind something open, it says so** — once per version, and again on coming back to the app (`noted`):
+  「🔄 有新版本 v-N · 退出这里就会自己更新」, a 5 s toast (`showToast(msg, ms)`; `.toast` is outside game-cover, so it shows
+  over the house and every game). Reported 2026-12-01 as 「still cant skip」 an hour after v-113 went live: the phone had
+  sat in 我们的家 watching the video the whole time, on v-112, and nothing said an update was waiting. Not for typing or
+  a recent tap — those clear within seconds.
 - **Back where it was**: the reload goes to a new address (`?u=`, so no cached index.html — §7.27) and leaves
   `upd_resume` in sessionStorage; index.html's head script hides `#start-page` from the first paint (`html.upd-back`),
   and `Upd.resume()` at the end of boot removes it, closes the sign-in, returns to the tab and the scroll, and says
@@ -2939,7 +2944,7 @@ tap the start page and type the password. `Upd` in app.js (v-112):
 
 `tools/update-test.js` serves the repo the way GitHub Pages does (ETag, max-age, ranges) and swaps app.js under an open
 page, Chrome and WebKit: nothing new / re-saved / older → no reload; 小游戏 open, typing, a tap a moment ago → it waits;
-closed → reloads into the same tab with no start page or sign-in and 「已更新到」; the periodic check; hidden then looked
+a game open → it says 「有新版本」 once over the game; closed → reloads into the same tab with no start page or sign-in and 「已更新到」; the periodic check; hidden then looked
 at again → at once; signed in on the live backend → back in, signed in, never a glimpse of the start page; a fresh open
 still shows it; off elsewhere.
 
@@ -3365,7 +3370,7 @@ whoever was already signed in keeps using a half-updated build).
 | `node tools/kart-ab.js` | Does 卡丁车 still look the same: the committed version (or `AB_REF=`) against the working copy on the same seeded race, frame for frame; old / new / where they differ saved to `SHOTS`. `AB_MAX=1` fails over 1% clearly different |
 | `node tools/kart-cost.js` | Not pass/fail: what a 卡丁车 race frame costs the CPU, the committed version (or `KB_REF=`) against the working copy on the same re-seeded race — the drawing thread's own CPU time, so a busy laptop doesn't move it the way it moves frame rates. `RES=`, `RES2=` (a third column), `CASES=` (§7.39) |
 | `node tools/kart-calls.js` | Not pass/fail: every drawing call a 卡丁车 frame makes, by method and by the line that made it (`CASE=night:2p:844x390`, `KB_REF=`) — the list to cut from, though a call the clip throws away costs almost nothing (§7.39) |
-| `node tools/update-test.js` | 🔄 a new version reaching an open phone by itself (§7.44), Chrome and WebKit, served like GitHub Pages: nothing new / re-saved / older → no reload, a game open / typing / a recent tap → it waits, then reloads into the same tab with no start page or sign-in and 「已更新到」, the periodic check, coming back to the app, signed in on the live backend (`ONLY=demo|live`) |
+| `node tools/update-test.js` | 🔄 a new version reaching an open phone by itself (§7.44), Chrome and WebKit, served like GitHub Pages: nothing new / re-saved / older → no reload, a game open / typing / a recent tap → it waits (behind the game it says 「有新版本」 once), then reloads into the same tab with no start page or sign-in and 「已更新到」, the periodic check, coming back to the app, signed in on the live backend (`ONLY=demo|live`) |
 | `node tools/coins-test.js` | 🪙 coins from the games (§7.43): the 小游戏 list's line, a run's result card, the wallet and the pet's EXP, 30 a day said out loud, a new day, a phone and an iPad merged per device |
 | `node tools/version-test.js` | 设置's version line (APP_VERSION, APP_BUILT, both themes, readable) and the 「已更新到」 note: once after an update, never on a first open, never twice |
 | `node tools/icon-test.js` | The app's icon (§7.42): manifest, touch icon and favicon declared, every file served at the size it claims, opaque to the corners, not gitignored; Chrome reads the manifest with no errors and calls it installable; standalone, a 512 icon. `APP_URL=` the live site after a push |

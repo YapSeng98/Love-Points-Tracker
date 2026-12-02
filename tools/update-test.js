@@ -138,6 +138,11 @@ const toastSoon = async (p) => { for (let i = 0; i < 16; i++) { const t = await 
       await p.evaluate(() => App._updCheck()); await sleep(3000);
       const w = await p.evaluate(() => App._updTest());
       ok(w.newer === V(902) && w.busy === 'open' && (await verTag(p)).includes('v-900'), `with 小游戏 open it waits (${JSON.stringify({ newer: w.newer, busy: w.busy })})`);
+      // …and says so, over the game (reported 2026-12-01: a phone left in 我们的家 sat on the old version with nothing to say why)
+      const note = await p.evaluate(() => { const t = document.querySelector('.toast'); if (!t) return null; const r = t.getBoundingClientRect(), c = document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2); return { text: t.textContent, seen: getComputedStyle(t).visibility !== 'hidden' && r.width > 0 && r.right <= innerWidth && r.left >= 0, taps: getComputedStyle(t).pointerEvents }; });
+      ok(note && /有新版本 v-902 · 退出这里就会自己更新/.test(note.text) && note.seen && note.taps === 'none', `…and says so over the game, on the screen, taking no taps (「${note && note.text}」)`);
+      await sleep(10500);   // the next wait: said once, not every 10 s
+      ok(!(await p.evaluate(() => !!document.querySelector('.toast') && /有新版本/.test(document.querySelector('.toast').textContent))), 'said once, not again every 10 s while it waits');
       await p.evaluate(() => App.closeGames());
       const t1 = await reloadsTo(p, 902, 16000);
       ok(t1 !== null, `…and once it is closed the app reloads by itself (${t1} ms)`);
