@@ -20,7 +20,8 @@ serve(async (req) => {
   if (!itemId) return json({ error: "itemId required" }, 400);
   if (price < 0) return json({ error: "bad price" }, 400);
 
-  const charId = (body.charId === "char1" || body.charId === "char2") ? body.charId : caller.charId!;
+  // the buyer is the login (CLAUDE.md §6), never the whose-points switch the app sends
+  const charId = caller.charId!;
   const { today, month } = clientDate(body);
 
   // Decor is a one-off purchase — never charge twice
@@ -30,8 +31,9 @@ serve(async (req) => {
     .eq("match_id", matchId)
     .eq("source_type", "decor")
     .eq("decor_item_id", itemId)
-    .maybeSingle();
-  if (owned) return json({ error: "already_owned", itemId }, 400);
+    .limit(1);
+  // limit(1), not maybeSingle: with two rows already there maybeSingle errored, read as "not owned" and charged a third time
+  if (owned && owned.length) return json({ error: "already_owned", itemId }, 400);
 
   const { data: bagRow, error } = await admin
     .from("bag")
@@ -49,6 +51,8 @@ serve(async (req) => {
     })
     .select("id")
     .single();
+  // two phones buying the same piece at once: bag_decor_once lets one in
+  if (error && (error as { code?: string }).code === "23505") return json({ error: "already_owned", itemId }, 400);
   if (error || !bagRow) return json({ error: error?.message || "buy failed" }, 500);
 
   return json({ success: true, bagItemId: bagRow.id, itemId }, 201);

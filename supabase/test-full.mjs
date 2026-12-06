@@ -145,6 +145,11 @@ async function run() {
 
   const dup = await call("/decor-buy", { method: "POST", token: A2, body: { itemId: "mooncake_box_27", price: 60 } });
   check("buying the same decor twice → already_owned", dup.status === 400 && dup.data.error === "already_owned");
+  // 2026-12-06: two phones buying the same piece at the same moment were both charged (check, then insert)
+  const race = await Promise.all([1, 2, 3].map((n) => call("/decor-buy", { method: "POST", token: n === 2 ? A2 : A1, body: { itemId: "race_lamp_t", itemName: "灯", price: 40, charId: "char2" } })));
+  const raceRows = ((await call("/bag?type=decor", { token: A1 })).data || []).filter((r) => (r.decorItemId || r.decor_item_id || r.itemId) === "race_lamp_t");
+  check("3 simultaneous buys of one piece → charged once", race.filter((r) => r.status === 201).length === 1 && race.filter((r) => r.data.error === "already_owned").length === 2, race.map((r) => r.status).join(","));
+  check("…and one bag row", raceRows.length === 1, JSON.stringify(raceRows.map((r) => r.id)));
 
   const decorA = await call("/bag?type=decor", { token: A1 });
   const decorB = await call("/bag?type=decor", { token: A2 });
@@ -180,8 +185,11 @@ async function run() {
   const yearAll = await call("/entries?year=2026", { token: A1 });
   check("?year=2026 still returns SETTLED entries (年度回顾)", yearAll.data.some((e) => e.month === "2026-07"));
 
-  const rwReset = (await call("/rewards", { token: A1 })).data.find((x) => x.id === rewardId);
-  check("settle re-opens milestone claims for both", rwReset.claimed1 === false && rwReset.claimed2 === false);
+  // A reward is once per person per CALENDAR month (owner, 2026-12-05): the
+  // claim above is dated 09-11, so settling JULY must leave it claimed. The
+  // section "12-05" below settles September and sees it freed.
+  const rwKept = (await call("/rewards", { token: A1 })).data.find((x) => x.id === rewardId);
+  check("settling July keeps a claim made in September (once per calendar month)", rwKept.claimed1 === true && rwKept.claimed2 === false, JSON.stringify(rwKept));
 
   const histList = await call("/history", { token: A2 });
   check("history shows the settled month", histList.data.some((h) => h.month === "2026-07" && h.char1Pts === 100 && h.result1 === "达成"));
@@ -264,6 +272,120 @@ async function run() {
   }
   const longHist = (await call("/history", { token: A1 })).data;
   check("history returns more than 24 rows (the goal and pet sum all of them)", longHist.length >= 30 && longHist.some((h) => h.month === "2010-01"), `got ${longHist.length} rows`);
+
+  // ------------------------------------------------ 2026-12-05 fixes
+  section("12-05 — one row per tap, one 签到 a day, claims and buys that can't double, settle from the server's rows");
+  // a resend of the same tap (its answer was lost) → the same row
+  const tapBody = { id: `eT${stamp}_1`, charId: "char1", catName: "陪伴", icon: "💑", pts: 4, desc: "", date: "2026-11-02" };
+  const tap1 = await call("/entries", { method: "POST", token: A1, body: tapBody });
+  const tap2 = await call("/entries", { method: "POST", token: A1, body: tapBody });
+  check("POST resent with the same client id → the same row back", tap1.status === 201 && tap2.status === 200 && tap2.data.id === tap1.data.id && tap2.data.existing === true, `${tap1.status} ${JSON.stringify(tap1.data)} / ${tap2.status} ${JSON.stringify(tap2.data)}`);
+  const tapRows = (await call("/entries", { token: A2 })).data.filter((e) => e.date === "2026-11-02" && e.catName === "陪伴");
+  check("…and the partner sees ONE row", tapRows.length === 1, `got ${tapRows.length}`);
+  const clash = await call("/entries", { method: "POST", token: A2, body: { ...tapBody, charId: "char2", pts: 6 } });
+  check("the same client id for a DIFFERENT row (two phones, one millisecond) → saved as its own row", clash.status === 201 && clash.data.id !== tap1.data.id, JSON.stringify(clash.data));
+  // three resends at once (the retry fired while the first was still landing)
+  const burst = await Promise.all([1, 2, 3].map(() => call("/entries", { method: "POST", token: A1, body: { ...tapBody, id: `eT${stamp}_2`, date: "2026-11-03" } })));
+  const burstIds = new Set(burst.map((b) => b.data.id));
+  check("three copies of one tap at the same moment → one row", burstIds.size === 1 && (await call("/entries", { token: A1 })).data.filter((e) => e.date === "2026-11-03").length === 1, JSON.stringify(burst.map((b) => b.status)));
+
+  // 签到: one per person per day, whichever phone makes it
+  const ck = (tok, who, id) => call("/entries", { method: "POST", token: tok, body: { id, charId: who, catName: "📅 每日签到", icon: "📅", pts: 2, desc: "每日签到", date: "2026-11-04" } });
+  const ckA = await ck(A1, "char2", `eC${stamp}_1`);
+  const ckB = await ck(A2, "char2", `eC${stamp}_2`);
+  check("YY checked in by CS's phone, then by her own → her own gets the same row", ckA.status === 201 && ckB.data.id === ckA.data.id && ckB.data.existing === true, `${ckA.status} ${JSON.stringify(ckA.data)} / ${ckB.status} ${JSON.stringify(ckB.data)}`);
+  const ckC = await ck(A1, "char1", `eC${stamp}_3`);
+  check("…while CS's own 签到 the same day is its own row", ckC.status === 201 && ckC.data.id !== ckA.data.id);
+  check("…and the ledger holds exactly two 签到 that day", (await call("/entries", { token: A1 })).data.filter((e) => e.date === "2026-11-04" && e.catName === "📅 每日签到").length === 2);
+
+  // what the server keeps of an entry
+  const cat = await call("/categories", { method: "POST", token: A1, body: { icon: "🍳", name: "做饭", pts: 3 } });
+  const own = await call("/entries", { method: "POST", token: A1, body: { charId: "char1", catId: cat.data.id, catName: "做饭", icon: "🍳", pts: 3, desc: "", date: "2026-11-05" } });
+  const fake = await call("/entries", { method: "POST", token: A1, body: { charId: "char1", catId: "00000000-0000-4000-8000-000000000000", catName: "做饭", icon: "🍳", pts: 3, desc: "", date: "2026-11-05" } });
+  const nov5 = (await call("/entries", { token: A1 })).data.filter((e) => e.date === "2026-11-05");
+  check("an entry keeps its own couple's category id", nov5.find((e) => e.id === own.data.id)?.catId === cat.data.id);
+  check("a made-up category id is dropped, the entry kept", fake.status === 201 && nov5.find((e) => e.id === fake.data.id)?.catId === null, JSON.stringify(nov5));
+  const badChar = await call("/entries", { method: "POST", token: A1, body: { charId: "char3", catName: "x", pts: 1, date: "2026-11-05" } });
+  check("an entry for char3 → 400", badChar.status === 400, `got ${badChar.status}`);
+  const badEdit = await call(`/entries-id?id=${own.data.id}`, { method: "PUT", token: A1, body: { charId: "nobody" } });
+  check("editing an entry to char 'nobody' → 400", badEdit.status === 400, `got ${badEdit.status}`);
+
+  // two claims of one reward at once pay once
+  await call("/entries", { method: "POST", token: A2, body: { charId: "char2", catName: "陪伴", icon: "💑", pts: 20, desc: "", date: "2026-11-06" } });
+  const rw2 = await call("/rewards", { method: "POST", token: A1, body: { icon: "🎬", name: "看电影券", minPts: 5, desc: "" } });
+  const claims = await Promise.all([1, 2, 3].map(() => call("/bag-claim", { method: "POST", token: A2, body: { rewardId: rw2.data.id, charId: "char2", date: "2026-11-06", month: "2026-11" } })));
+  check("three claims of one reward at the same moment → exactly one pays", claims.filter((c) => c.status === 201).length === 1 && claims.filter((c) => c.data.error === "already_claimed").length === 2, JSON.stringify(claims.map((c) => [c.status, c.data.error])));
+  check("…and one item in the bag", (await call("/bag", { token: A2 })).data.filter((b) => b.itemName === "看电影券").length === 1);
+
+  // two buys at once can't spend the same points twice
+  const sh2 = await call("/shop", { method: "POST", token: A1, body: { icon: "🍦", name: "冰淇淋", desc: "", ptsCost: 15 } });
+  const yyScore = async () => (await call("/entries", { token: A2 })).data.filter((e) => e.charId === "char2").reduce((t, e) => t + e.pts, 0);
+  const before2 = await yyScore();
+  const buys = await Promise.all([1, 2].map(() => call(`/shop-buy?id=${sh2.data.id}`, { method: "POST", token: A2, body: { date: "2026-11-07" } })));
+  const after2 = await yyScore();
+  const bought = (await call("/bag", { token: A2 })).data.filter((b) => b.itemName === "冰淇淋").length;
+  const charged = (await call("/entries", { token: A2 })).data.filter((e) => e.charId === "char2" && e.pts === -15).length;
+  check(`two buys at once with ${before2} points for a 15-point item → at most one goes through`, buys.filter((b) => b.status === 201).length <= 1 && bought <= 1, JSON.stringify(buys.map((b) => [b.status, b.data.error])));
+  check("…every charge has its item, and the score never goes below zero", charged === bought && after2 >= 0 && after2 === before2 - 15 * bought, `charged ${charged}, bought ${bought}, ${before2} → ${after2}`);
+  await call(`/shop-id?id=${sh2.data.id}`, { method: "PUT", token: A1, body: { active: false } });
+  const offShelf = await call(`/shop-buy?id=${sh2.data.id}`, { method: "POST", token: A1, body: { date: "2026-11-07" } });
+  check("an item taken off the shelf can't be bought", offShelf.status === 400 && offShelf.data.error === "inactive", JSON.stringify(offShelf.data));
+
+  // settle frees only the claims of the month settled (or before)
+  await call("/entries", { method: "POST", token: A1, body: { charId: "char1", catName: "陪伴", icon: "💑", pts: 50, desc: "", date: "2026-10-19" } });
+  const rw3 = await call("/rewards", { method: "POST", token: A1, body: { icon: "🍰", name: "蛋糕", minPts: 1, desc: "" } });
+  const octClaim = await call("/bag-claim", { method: "POST", token: A1, body: { rewardId: rw3.data.id, charId: "char1", date: "2026-10-20", month: "2026-10" } });
+  check("CS claims 蛋糕 on 10-20", octClaim.status === 201, JSON.stringify(octClaim.data));
+  const sepRows = (await call("/entries", { token: A1 })).data.filter((e) => e.month === "2026-09");
+  const sepSeen = sepRows.map((e) => [e.id, e.pts, e.charId]);
+  const sepShop = (c) => sepRows.filter((e) => e.charId === c && e.catName === "🛒 商店兑换").reduce((a, e) => a - e.pts, 0);
+  const sepSettle = await call("/monthly-settle", { method: "POST", token: A1, body: { month: "2026-09", char1Pts: 0, char2Pts: 0, mode: "reward", result1: "无结果", result2: "无结果", seen: sepSeen } });
+  check("settle September", sepSettle.status === 200 && sepSettle.data.monthId, JSON.stringify(sepSettle.data));
+  // 2026-12-06 (owner): spending never lowers 共同目标 or the pet — history says what each month spent in the shop,
+  // so a phone can add it back to what was earned
+  const sepHist = (await call("/history", { token: A2 })).data.find((h) => h.month === "2026-09");
+  check("history carries each person's shop spending for the month", sepHist && sepShop("char1") > 0 && sepHist.char1Spent === sepShop("char1") && sepHist.char2Spent === sepShop("char2"),
+    JSON.stringify({ c1: sepHist?.char1Spent, c2: sepHist?.char2Spent, want: [sepShop("char1"), sepShop("char2")] }));
+  const afterSep = (await call("/rewards", { token: A1 })).data;
+  check("…frees the reward claimed on 09-11", afterSep.find((x) => x.id === rewardId).claimed1 === false);
+  check("…but NOT the one claimed on 10-20 — that is October's", afterSep.find((x) => x.id === rw3.data.id).claimed1 === true, JSON.stringify(afterSep.find((x) => x.id === rw3.data.id)));
+  const octSeen = (await call("/entries", { token: A1 })).data.filter((e) => e.month === "2026-10").map((e) => [e.id, e.pts, e.charId]);
+  await call("/monthly-settle", { method: "POST", token: A1, body: { month: "2026-10", char1Pts: 50, char2Pts: 0, mode: "reward", seen: octSeen } });
+  check("settling October frees it", (await call("/rewards", { token: A1 })).data.find((x) => x.id === rw3.data.id).claimed1 === false);
+
+  // the history row is the archived rows' own sum, in the couple's mode
+  await call("/entries", { method: "POST", token: A1, body: { charId: "char1", catName: "陪伴", icon: "💑", pts: 7, desc: "", date: "2026-03-08" } });
+  await call("/entries", { method: "POST", token: A2, body: { charId: "char2", catName: "陪伴", icon: "💑", pts: 3, desc: "", date: "2026-03-09" } });
+  await call("/config", { method: "PUT", token: A1, body: { mode: "punishment" } });
+  await call("/monthly-settle", { method: "POST", token: A1, body: { month: "2026-03", char1Pts: 999, char2Pts: -5, mode: "reward", result1: "x", result2: "y" } });
+  const mar = (await call("/history", { token: A2 })).data.find((h) => h.month === "2026-03");
+  check("an old app's wrong totals are not stored: history = what was archived (7 / 3)", mar && mar.char1Pts === 7 && mar.char2Pts === 3, JSON.stringify(mar));
+  check("…in the couple's mode from config, not the stale phone's", mar && mar.mode === "punishment", JSON.stringify(mar));
+  await call("/config", { method: "PUT", token: A1, body: { mode: "reward" } });
+
+  // the 小窝's poll gets just the room
+  await call("/config", { method: "PUT", token: A1, body: { petName: "呆呆", petSpecies: "dog", petEquipped: "[]" } });
+  const room = await call("/config?room=1", { token: A2 });
+  check("/config?room=1 → just the room", room.status === 200 && room.data.petName === "呆呆" && room.data.petSpecies === "dog" && room.data.petEquipped === "[]" && !("charImg1" in room.data) && !("mode" in room.data), JSON.stringify(room.data).slice(0, 200));
+  const fullCfg = await call("/config", { token: A2 });
+  check("…while /config still has everything", fullCfg.data.petName === "呆呆" && "charImg1" in fullCfg.data && fullCfg.data.mode === "reward");
+  // 2026-12-06: re-adopting while the partner's phone still holds the old pet — that phone counts EXP from the OLD
+  // base and would hand the new egg the old pet's growth
+  await call("/config", { method: "PUT", token: A1, body: { petExp: 5000 } });
+  await call("/config", { method: "PUT", token: A1, body: { petBase: 9000, petExp: 0 } });   // A re-adopts
+  await call("/config", { method: "PUT", token: A2, body: { petExp: 5100, expBase: 0 } });   // B, counted from the old base
+  check("EXP counted from a stale base is ignored", (await call("/config", { token: A1 })).data.petExp === 0);
+  await call("/config", { method: "PUT", token: A2, body: { petExp: 40, expBase: 9000 } });
+  check("…and from the current base it grows", (await call("/config", { token: A1 })).data.petExp === 40);
+  // 共同目标 counts from when it was set; the pet's spending offset is written once (the first phone) and never moved
+  await call("/config", { method: "PUT", token: A1, body: { goalBase: 321 } });
+  check("goalBase is kept and shared", (await call("/config", { token: A2 })).data.goalBase === 321);
+  await call("/config", { method: "PUT", token: A1, body: { goalBase: -5 } });
+  check("…never below 0", (await call("/config", { token: A2 })).data.goalBase === 0);
+  check("petSpendBase starts unset", (await call("/config", { token: A1 })).data.petSpendBase === null);
+  await call("/config", { method: "PUT", token: A1, body: { petSpendBase: 70 } });
+  await call("/config", { method: "PUT", token: A2, body: { petSpendBase: 999 } });
+  check("petSpendBase: the first phone's value stays", (await call("/config", { token: A2 })).data.petSpendBase === 70);
 
   // --------------------------------------------------------- letters
   section("letters");

@@ -87,7 +87,7 @@ async function addEntry(p, date, pts, desc) {
     await p.evaluate(() => App._setChar('char1'));
 
     await p.evaluate(() => App.openSettleModal()); await sleep(300);
-    const titles = await p.$$eval('#settle-preview .sp-title', a => a.map(x => x.textContent));
+    const titles = await p.$$eval('#settle-preview .settle-month-block', a => a.map(b => b.querySelector('.settle-title').textContent + (b.querySelector('.settle-tag') ? ' · ' + b.querySelector('.settle-tag').textContent : '')));
     ok(titles.length === 2 && /9 月/.test(titles[0]) && /10 月.*本月/.test(titles[1]), '预览：9 月一块、10 月（本月）一块 ' + JSON.stringify(titles));
     const scores = await p.$$eval('#settle-preview .settle-month-block', b => [...b[0].querySelectorAll('.sc-score')].map(x => x.textContent.trim()));
     ok(scores[0] === '+15' && scores[1] === '+11', `9 月预览含补记：CS ${scores[0]}（10+5）YY ${scores[1]}（10+1）`);
@@ -104,7 +104,7 @@ async function addEntry(p, date, pts, desc) {
     const hint2 = await addEntry(p, '2026-09-30', -10, '1.00睡觉');
     ok(/9 月已经结算过了.*补记/.test(hint2), '提示「9 月已经结算过了…补记」: ' + hint2);
     await p.evaluate(() => App.openSettleModal()); await sleep(300);
-    const t2 = await p.$$eval('#settle-preview .sp-title', a => a.map(x => x.textContent));
+    const t2 = await p.$$eval('#settle-preview .settle-month-block', a => a.map(b => b.querySelector('.settle-title').textContent + (b.querySelector('.settle-tag') ? ' · ' + b.querySelector('.settle-tag').textContent : '')));
     ok(/9 月.*补记 1 条/.test(t2[0]), '结算预览把它标成「补记 1 条」: ' + t2[0]);
     await p.screenshot({ path: `${SHOTS}/settle_02_bujì.png` });
     await p.evaluate(() => App.closeModal('modal-settle'));

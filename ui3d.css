@@ -287,6 +287,23 @@ html[data-theme="dark"] .u3d-seg button i { box-shadow: 0 0 0 2px #28243E; }
   font: 700 13.5px/1 inherit; font-family: inherit; color: #2E6DA6; }
 html[data-theme="dark"] .u3d-more { color: #85B3E6; }
 .u3d-sheet .u3d-empty { grid-column: 1 / -1; text-align: center; padding: 18px 0; font-size: 13.5px; opacity: .7; }
+/* Never taller than the screen (12-05: held sideways the sheet was 646px in a 390px screen, its top 256px above the
+   edge — the title, 给 CS/给 YY and 加分/扣分 out of reach). The sheet is a column; the tiles scroll, the rest stays. */
+.u3d-sheet { display: flex; flex-direction: column; max-height: calc(100dvh - 12px - env(safe-area-inset-top, 0px)); }
+.u3d-sheet > * { flex: none; }
+.u3d-sheet .u3d-cats { flex: 0 1 auto; min-height: 0; overflow-y: auto; overscroll-behavior: contain; padding: 4px 2px 6px; margin-left: -2px; margin-right: -2px; }
+@media (max-height: 500px) {   /* a phone on its side: two rows of controls side by side, flat tiles in more columns */
+  .u3d-sheet { max-width: 760px; padding-top: 6px; }
+  .u3d-sheet .u3d-grab { margin-bottom: 6px; }
+  .u3d-sheet h3 { margin-bottom: 6px; font-size: 16px; }
+  .u3d-sheet .u3d-seg { margin-bottom: 6px; }
+  .u3d-sheet .u3d-seg button { min-height: 38px; }
+  .u3d-sheet .u3d-cats { grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 7px; margin-bottom: 8px; }
+  .u3d-sheet .u3d-cat { flex-direction: row; justify-content: flex-start; text-align: left; padding: 7px 10px; min-height: 52px; gap: 8px; }
+  .u3d-sheet .u3d-cat .ic { width: 34px; height: 34px; font-size: 18px; flex: none; }
+  .u3d-sheet .u3d-go { min-height: 46px; font-size: 16px; }
+  .u3d-sheet .u3d-more { margin-top: 4px; min-height: 34px; }
+}
 .u3d-fly { position: fixed; z-index: 420; pointer-events: none; font: 900 26px/1 system-ui, sans-serif; color: #E0508F; text-shadow: 0 2px 0 #fff, 0 6px 12px rgba(220,70,140,.45); }
 .u3d-confetti { position: fixed; z-index: 410; pointer-events: none; width: 8px; height: 12px; border-radius: 2px; }
 

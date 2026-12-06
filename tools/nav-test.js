@@ -274,9 +274,9 @@ const closeAll = (p) => p.evaluate(() => { document.querySelectorAll('.modal-ove
     await tap(p, '#pt-tab-rules'); await sleep(600);
     const r = await p.evaluate(() => ({ title: document.getElementById('modal-tables-title').textContent, rows: document.querySelectorAll('#modal-tables-content .tier-row').length, note: document.getElementById('rules-note').textContent }));
     ok(/奖励表/.test(r.title) && r.rows === 2 && /CS/.test(r.note), `奖惩表: ${r.title}, ${r.rows} rewards, 「${r.note}」`);
-    await p.evaluate(() => App.toggleMode()); await sleep(500);
+    await p.evaluate(() => { App.toggleMode(); }); await sleep(250); await p.evaluate(() => App.resolveConfirm(true)); await sleep(500);   // it asks first now
     ok(/惩罚表/.test(await p.textContent('#modal-tables-title')), 'switching to 惩罚模式 redraws it as 惩罚表');
-    await p.evaluate(() => App.toggleMode()); await sleep(400);
+    await p.evaluate(() => { App.toggleMode(); }); await sleep(250); await p.evaluate(() => App.resolveConfirm(true)); await sleep(400);
     await tap(p, '#tables-manage-btn'); await sleep(500);
     ok(await p.evaluate(() => document.getElementById('modal-manage').classList.contains('open')), '⚙️ 管理 opens the editor');
     await closeAll(p); await sleep(300);

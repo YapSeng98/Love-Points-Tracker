@@ -203,7 +203,7 @@ const toastSoon = async (p) => { for (let i = 0; i < 16; i++) { const t = await 
       await p.evaluate(() => App._updCheck());
       const seen = [];
       const t0 = Date.now();
-      while (Date.now() - t0 < 15000) {
+      while (Date.now() - t0 < 24000) {   // the sign-in tap was ~3 s ago and a tap holds the reload 15 s (busy), so 15 s was a coin toss
         const s = await p.evaluate(() => {
           const sp = document.getElementById('start-page');
           return { v: (document.getElementById('app-version-tag')?.textContent || ''), sp: !!sp && getComputedStyle(sp).display !== 'none', login: !document.getElementById('setup-overlay')?.classList.contains('hidden') };

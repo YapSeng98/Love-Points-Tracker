@@ -78,7 +78,7 @@ function report(name, m, { fps = 50, worst = 120 } = {}) {
   }
 
   console.log(`\nCPU slowed ${RATE}×, 390×844 at 3× pixels, a year of data (220 entries, 60 letters, 12 photos)\n`);
-  {
+  if (!process.env.ONLY || process.env.ONLY.split(',').includes('app')) {
     const { p, ctx, errs, loadMs } = await open('2026-12-10T21:00:00');
     console.log(`  load → home with data: ${loadMs} ms (unthrottled) · ${await p.evaluate(() => document.querySelectorAll('*').length)} nodes\n`);
     report('home, idle (night)', await watch(p, 3000));
@@ -159,7 +159,7 @@ function report(name, m, { fps = 50, worst = 120 } = {}) {
   }
   // 我们的家: the two-storey house on a 圣诞 night — snow falling, lights on the eaves, the tree, the view
   // following CS through the house (the stick, into the room and along) and up the stairs
-  {
+  if (!process.env.ONLY || process.env.ONLY.split(',').includes('house')) {   // ONLY=app|house runs one block
     const { p, ctx, errs } = await open('2026-12-20T21:00:00');
     await p.evaluate(() => {
       const d = JSON.parse(localStorage.getItem('love_score_data'));

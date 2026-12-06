@@ -48,14 +48,25 @@ serve(async (req) => {
     if (!same) return json({ error: "stale", pending: pending.length, seen: seen.size }, 409);
   }
 
+  // The stored totals are the archived rows' own sum, so a history row can
+  // never disagree with the entries it holds (an older app that sends no
+  // `seen` used to store whatever its phone had added up). The mode is the
+  // couple's, from config, not whichever one a stale phone still shows.
+  let c1 = 0, c2 = 0;
+  for (const e of pending) {
+    if ((e.char || "char1") === "char2") c2 += e.points || 0; else c1 += e.points || 0;
+  }
+  const { data: cfg } = await admin.from("config").select("mode").eq("match_id", matchId).maybeSingle();
+  const mode = cfg?.mode === "punishment" || cfg?.mode === "reward" ? cfg.mode : (body.mode || "reward");
+
   const { data: settled, error: settleErr } = await admin
     .from("monthly")
     .insert({
       match_id: matchId,
       month,
-      char1_pts: parseInt(body.char1Pts) || 0,
-      char2_pts: parseInt(body.char2Pts) || 0,
-      mode: body.mode || "reward",
+      char1_pts: c1,
+      char2_pts: c2,
+      mode,
       result_1: body.result1 || "",
       result_2: body.result2 || "",
     })
@@ -87,11 +98,21 @@ serve(async (req) => {
       : json({ error: "stale", pending: ids.length, archived: got }, 409);
   }
 
-  // New round: milestone rewards become claimable again for both characters
-  await admin
-    .from("rewards")
-    .update({ claimed_1: false, claimed_2: false, claimed_date_1: null, claimed_date_2: null })
-    .eq("match_id", matchId);
+  // A reward is once per person per CALENDAR month (the owner, 2026-12-05).
+  // Settling a month frees the claims made in it or before it; a claim made
+  // in a later month stays — settling November on 12-03 must not hand back
+  // the reward YY claimed on 12-02 for December. A claim with no date is
+  // from before dates were kept, and is freed as it always was.
+  const [yy, mm] = month.split("-").map(Number);
+  const monthEnd = `${month}-${String(new Date(Date.UTC(yy, mm, 0)).getUTCDate()).padStart(2, "0")}`;
+  for (const n of [1, 2]) {
+    await admin
+      .from("rewards")
+      .update({ [`claimed_${n}`]: false, [`claimed_date_${n}`]: null })
+      .eq("match_id", matchId)
+      .eq(`claimed_${n}`, true)
+      .or(`claimed_date_${n}.is.null,claimed_date_${n}.lte.${monthEnd}`);
+  }
 
   return json({ success: true, monthId: settled.id });
 });

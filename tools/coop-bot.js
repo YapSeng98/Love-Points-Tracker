@@ -1062,6 +1062,7 @@ window.__botRun = (i, tx) => { go(i, tx); return IN[i]; };
 window.__bot = {
   // ♾️ one 段 of the endless road (run seed rs, 段 d): the made stretches go to the plain-platforming runner below
   playE(rs, d, god, mode = 'duo', ws) { C.startE(rs, d, mode, ws); return this.run(god, `E${d}`); },
+  playR(d, god, mode = 'duo') { C.startR(d, mode, true); return this.run(god, `R${d}`); },   // 💞 两年的路's d-th stretch
   play(i, god, mode = 'duo') { C.start(i, mode); return this.run(god, i >= C.SI ? 'S' + (i - C.SI + 1) : i + 1); },
   run(god, label) {
     const i = label;

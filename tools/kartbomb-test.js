@@ -37,9 +37,10 @@ const DRIVER = `(() => { const G = __kb.game, T = G.T; return (k) => { const IN 
       for (let i = 0; i < T.N; i += 2) for (let j = i + 70; j < T.N && j < i + T.N - 70; j += 2) { const a = T.S[i], c = T.S[j]; m = Math.min(m, Math.hypot(a.x - c.x, a.y - c.y)); }
       const ramp = T.ramps[0], rampBend = Math.abs(T.bend(ramp.i)), rampOnPad = T.pad[ramp.i] || T.ice[ramp.i];
       const heartsOn = T.hearts.every((h) => T.near(h.x, h.y) < def.hw - 0.8), boxesOn = T.boxes.every((b) => T.near(b.x, b.y) < def.hw);
-      const treesOff = T.trees.every((t) => T.near(t.x, t.y) > def.hw + 1.4 && !(def.water && def.water(t.x, t.y)));
+      const offRoad = (t) => t.k === 'blamp' ? T.near(t.x, t.y) > def.hw + 0.5 : T.near(t.x, t.y) > def.hw + 1.4 && !(def.water && def.water(t.x, t.y));   // (两周年夜城's bridge lamps stand on the railing, over the river, on purpose)
+      const treesOff = T.trees.every(offRoad);
       const signsOff = T.signs.every((sg) => T.near(sg.x, sg.y) > def.hw + 0.8);
-      const badSigns = T.signs.filter((sg) => T.near(sg.x, sg.y) <= def.hw + 0.8).length, badTrees = T.trees.filter((tr) => !(T.near(tr.x, tr.y) > def.hw + 1.4 && !(def.water && def.water(tr.x, tr.y)))).length;
+      const badSigns = T.signs.filter((sg) => T.near(sg.x, sg.y) <= def.hw + 0.8).length, badTrees = T.trees.filter((tr) => !offRoad(tr)).length;
       return { badSigns, badTrees, id: def.id, gap: +m.toFixed(1), road: 2 * def.hw, rampBend: +rampBend.toFixed(2), rampOnPad: !!rampOnPad, heartsOn, boxesOn, treesOff, signs: T.signs.length, signsOff, trees: T.trees.length };
     }));
     for (const t of r) {
@@ -780,18 +781,20 @@ const DRIVER = `(() => { const G = __kb.game, T = G.T; return (k) => { const IN 
     const r = await p.evaluate(() => __kb.PLACES.map((PL) => {
       __kb.close(); __kb.open('bomb', { mode: 'coop', place: PL.id, two: true }); const G = __kb.game; const GW = 13, GH = 11, at = (c, r) => G.grid[r * GW + c];
       const edge = [...Array(GW).keys()].every((c) => at(c, 0) === 1 && at(c, GH - 1) === 1) && [...Array(GH).keys()].every((r) => at(0, r) === 1 && at(GW - 1, r) === 1);
-      const startsFree = [[1, 1], [2, 1], [1, 2], [11, 9], [10, 9], [11, 8]].every(([c, r]) => at(c, r) === 0);
+      const st0 = PL.starts ? Object.values(PL.starts) : [[1, 1], [11, 9]];   // (two-year island: its own starts — its corners are pond)
+      const startsFree = (PL.starts ? st0 : [[1, 1], [2, 1], [1, 2], [11, 9], [10, 9], [11, 8]]).every(([c, r]) => at(c, r) === 0);
+      const S0 = st0[0];
       const [dc, dr] = G.test.doorCell;
       // what a burst can open is passable; walls, posts, lanterns and water are not
-      const seen = new Set(['1,1']), q = [[1, 1]];
+      const seen = new Set([S0.join(',')]), q = [S0.slice()];
       while (q.length) { const [c, r] = q.shift(); for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) { const x = c + dx, y = r + dy, v = at(x, y); if (v === 1 || v === 5 || v === 6 || seen.has(x + ',' + y)) continue; seen.add(x + ',' + y); q.push([x, y]); } }
       const reach = (c, r) => seen.has(c + ',' + r);
       const lanternsReachable = [...G.lanterns].every((k) => { const [c, r] = k.split(',').map(Number); return [[1, 0], [-1, 0], [0, 1], [0, -1]].some(([dx, dy]) => reach(c + dx, r + dy)); });
       const turtles = [...G.turtles].every((k) => seen.has(k)), jelly = [...G.grid].filter((v) => v === 3).length;
       const enemiesReach = G.enemies.every((e) => reach(Math.floor(e.x), Math.floor(e.y)));
-      const photos = [...G.loot.values()].filter((v) => v === 'photo').length, candies = [...G.loot.values()].filter((v) => v === 'candy').length;
+      const photos = [...G.loot.values()].filter((v) => v === 'photo').length, candies = [...G.loot.values()].filter((v) => v === 'candy').length, hearts = [...G.loot.values()].filter((v) => v === 'lheart').length;
       const apples = [...G.loot.entries()].filter(([k, v]) => v === 'apple' && G.grid[k.split(',')[1] * GW + +k.split(',')[0]] === 7).length;
-      return { apples, need: PL.goal.n, item: PL.goal.item, id: PL.id, edge, startsFree, door: reach(dc, dr), lanterns: G.lanterns.size, lanternsReachable, turtles: G.turtles.size, turtlesReach: turtles, jelly, candies, enemies: G.enemies.length, enemiesReach, photos, ai: G.players.filter((x) => x.ai).length, goal: PL.goal.type };
+      return { hearts, apples, need: PL.goal.n, item: PL.goal.item, id: PL.id, edge, startsFree, door: reach(dc, dr), lanterns: G.lanterns.size, lanternsReachable, turtles: G.turtles.size, turtlesReach: turtles, jelly, candies, enemies: G.enemies.length, enemiesReach, photos, ai: G.players.filter((x) => x.ai).length, goal: PL.goal.type };
     }));
     for (const m of r) {
       ok(m.edge && m.startsFree, `${m.id}: walled all round, both starts clear`);
@@ -801,6 +804,7 @@ const DRIVER = `(() => { const G = __kb.game, T = G.T; return (k) => { const IN 
       if (m.goal === 'free') ok(m.turtles === 3 && m.turtlesReach, `${m.id}: three 🐢 boxes, all reachable`);
       if (m.goal === 'light') ok(m.lanterns === 4 && m.lanternsReachable, `${m.id}: four lanterns, each with a free side to burst next to`);
       if (m.goal === 'collect' && m.item === 'apple') ok(m.apples >= m.need, `${m.id}: ${m.apples} apples hidden in leaf piles, ${m.need} needed`);
+      else if (m.goal === 'collect' && m.item === 'lheart') ok(m.hearts >= m.need + 2 && m.jelly >= 10, `${m.id}: ${m.hearts} hearts hidden (${m.jelly} in heart boxes), ${m.need} needed`);
       else if (m.goal === 'collect') ok(m.candies >= 10 && m.jelly === m.candies, `${m.id}: ${m.candies} candies in ${m.jelly} jellies, 10 needed`);
     }
     ok(!p.errs.length, 'no page errors ' + p.errs.join(' | '));

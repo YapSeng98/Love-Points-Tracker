@@ -923,7 +923,13 @@ at 4× slowdown, main thread busy, before → after: 接零食 44% → 15%, 翻�
   `[hidden]` made Chrome restyle all ~3000 elements behind the game on every
   one of those frames — the first version made 一起回家 *slower* (style 66%).
   Anything that can open *over* a game (the toast, the 00:00 films, the 🎂 tab)
-  is listed in the rule's `:not(…)`, or it would open invisible — add new ones there.
+  is listed in `_GC_KEEP`, or it would open invisible — add new ones there.
+  **Since 2026-12-06 the page behind is marked child by child** (`.game-under` on
+  each of the body's children not in `_GC_KEEP`, and on any added while a game is
+  up, by a MutationObserver); `html.game-cover` stays as the flag and for the
+  body's own ::before/::after. A class on `<html>` restyled the whole document —
+  the game's own elements too: opening 我们的家 restyled its ~1300 with the app's,
+  a 70 ms frame at 4× CPU, gone from the long frames since.
 - **No layout in the frame.** 接零食 read `clientWidth` and two
   `getBoundingClientRect`s every frame right after moving the pet by `left`, so
   the page was laid out 60 times a second (12% on its own). The field and the
@@ -1225,7 +1231,7 @@ the record (段 walked, then 💗) syncs per person through `Prog` (`coop.endles
 ### 🛠️ 关卡编辑 — levels you make for each other (2026-11-26)
 
 Picked from the try-out on 11-24. A card on 一起回家's screen (`levelsCard`): 新关卡, your levels (改 / 送出 or 玩) and
-「…做给你的关」 (玩). The editor (`.cg-ed`, z 155 — and listed in app.js's game-cover `:not(…)`, or it opens
+「…做给你的关」 (玩). The editor (`.cg-ed`, z 155 — and listed in app.js's game-cover `_GC_KEEP`, or it opens
 invisible) edits the MIDDLE of a level on a 13-row grid, 16–80 squares (`ED_W0` 40); the start and the house stay at
 the two ends (`seq: ['start', 'u~<hash>', 'goal']`, `stars: [1]`, built as level −2 from `G.uspec`).
 
@@ -1295,7 +1301,7 @@ level」. A plan page with the story options was approved (story **A 找回我�
   them in that world, never a broken image. The prologue (`pro`) plays once before chapter 1. Comics use the game's
   own CS/YY drawings (`fullSvg`), the couple's own pet (`api.pet.svg`, sized by its own viewBox: squeezing its tall
   120×176 box into a square made it doll-sized) and their names (`named()`, `{PET}`); 继续 / a tap goes on, 跳过 and
-  Esc skip. A comic's overlay is `.cg-sc`, z 170 — **listed in app.js's game-cover `:not(…)`**, or it opens invisible
+  Esc skip. A comic's overlay is `.cg-sc`, z 170 — **listed in app.js's game-cover `_GC_KEEP`**, or it opens invisible
   (the first one did).
 - **Story levels have their own indices, `SI + k` (SI = 1000)**, so the 50, their unlocking (`save.unlocked`), their
   order and `NEW_IN` are untouched; `specOf`/`isStory`/`storyNext` handle them, records and payouts key on their ids
@@ -1993,6 +1999,60 @@ tray's 房子自带, a moved 茶几 put back, a moved sofa's seats; dancing with
 停下来, the partner's ask and walk, the music, your walk, a hug from the sofa, reduced motion); `tools/home-live-test.js` §9e
 (the same on two phones, and a moved 茶几 followed and kept by the server).
 
+### 😴 The real look, and a bed you sleep in — T1 (2026-12-06, v-115)
+
+Asked: 「for the 我们的家 really need design more real」. A preview built on the real house (today vs new, day / dusk /
+night, phone and laptop) came back 「yes, build it」, with T1 from the 家 plan (the bed, lights, seats).
+
+- **The look** (`home.js` art and `renderHouse`): one light from the upper right; wallpaper, dado and skirting, boards
+  each a shade of their own, curtains on a rod, ceiling lamps; lit clouds, far hills (`.hm-hills`), a lawn with light and
+  shade, the pond ringed with stones, a stone foundation; a front-view double bed at 1.3× with two bedside tables; the
+  stairs a solid flight (the climb still runs bx→tx; it stays on the treads). **Upright phones draw the house bigger**
+  (`want` 44 units across, and only from the highest room down — the sky may run behind the menus), so home-test's layout
+  check asks that the ROOMS clear the 「下一步」 chip, not the sky, and the garden walk that you are in view, not that the
+  view reached x 0. Furniture is found by its id (`data-dz="hm_b_sofa2"`), never by a colour: the new look recoloured it.
+- **The bed's two spots are seats** (after the sofa's, `G.beds`, `seatsUpdate`), so walking there, the partner's phone
+  (`sit`/`up`) and standing up on a walk or 互动 were already there. Lying down (`hm-inbed`, `hm-sleep`): a little smaller
+  (`ZS` .8), lifted until the eyes are on the pillow (56% up the bed's drawing), eyes closed, zzz; **one duvet per bed is
+  drawn over the sleepers** (`duvets()`, the bed's own shapes again, z just above them, no taps) — the two of you are in
+  front of all furniture (`ACTOR_Z`), so the bed alone could never cover you.
+- **Who sits or lies where rides `hi` and the heartbeat** (`s`, `w`, `seatFrom`): a phone that comes home late sees its
+  partner in bed. `HOME_V` 7 — seat numbers moved.
+- **Night:** in bed alone, the room dims after 8 s; both in one bed, after 6 s the light goes out (`.hm-bdim`, a hole at
+  the window so the moon still shows), 「晚安 🌙」, 呆呆 curls up at the foot (`G.petBed`). Worked out on each phone from
+  shared state; nothing sent. By day nothing dims.
+- **Asleep after you leave:** leaving from bed asleep writes `pos.z` and `pos.zt` (when you lay down). The partner's phone
+  draws you asleep there at full strength for 12 h (`Z_KEEP`, `bedRestore`), 「🌙 YY 在睡觉 · 21:52 睡下的」; older, 「上次在
+  床上 · 2 天前」. Opened yourself within 12 h, you wake up in bed: a stretch, 「早安」, ☀️ 起床.
+- **Tap your sleeping partner:** 🌙 盖被子 / 😘 晚安吻 / 😴 一起睡 (`zMenu`). 盖被子 walks you over, the duvet settles, and a note
+  goes in the save (`notes`, ops `note` / `noteseen`, four at most, only the one it is for can clear it); they find
+  「CS 22:31 来看过你，给你盖了被子」 next time (`noteCheck`). The function needed no deploy (`norm()` keeps fields).
+- **💡 A lamp is its room's switch at night** (`lampAt`, `lightFlip`, `lt` live and in `hi`): the room goes dark but the
+  window. Live only; morning clears it. **The upstairs bench is two seats.** Not done: a TV (the 电视柜 has no screen
+  drawn), seats on the 秋千 / 摇椅.
+- The 坐下 button says what it will do (`sitLabel`): 坐下, 😴 睡觉 at night / 🛌 躺会儿 by day near the bed, ☀️ 起床 in it.
+
+`tools/bed-test.js` (`ONLY=bed,night,away,tuck,note,wake,rules,fit,light`): a real tap lying you down, the head on the
+pillow and the duvet over the body, 起床 stepping out, the dimming and lights out with 呆呆, by day nothing, asleep after
+leaving (12 h, the time, full strength), the menu and Esc, 盖被子's note, the note found and cleared, waking up, leaving
+asleep or awake, the save's rules, 360 / 390 / 844×390, upstairs, reduced motion, the lamp switch.
+
+**Kept fast with the new look** (smooth-test, 4× CPU; the drawing grew from ~230 to ~400 elements and the furniture
+from 6–16 shapes a piece to 25–54):
+- **The first tap in the house started the sound — 200 ms** (creating the AudioContext; measured on a Mac, unthrottled):
+  smooth-test's 「walking + upstairs」 failed on it in the old code too. A tap now starts it only once the house has a
+  speaker, computer or piano (`avPiece`); after that it only wakes it.
+- **Opening is one stage longer:** app.js opens the house a frame after home.js has run (not in the same task); the
+  house's layers come out of `hm-unsized` a frame after the buttons; and **a save that is already on the phone waits
+  for the opening's frames** (`loadSave`: while `houseRaf`/`propsRaf`, then two frames) — in demo mode, and with a
+  cached save, it was laid out in the first frame with the buttons. Worst opening frame 121 → ~60 ms (LoAF).
+- `walls(fi)` is kept per level and `blocked` reads the obstacles of one floor (`obstOf`): a walk asks both tens of
+  thousands of times.
+- The stairs' 36 rectangles are 4 shapes (the steps never overlap).
+- Worst frame-to-frame gap opening Lv3 on a 圣诞 night, new vs the code before T1 taking turns (four runs each):
+  new 92 / 96 / 96 / 101 ms, old 81 / 136 / 92 / 108. Both have a rare ~120–135 ms gap with no long task in it (GPU
+  painting), so read three runs, never one.
+
 ### Progress that follows you to every device (game-save 'play')
 
 Asked for the same day: 「make sure the changes got store the data, mean device
@@ -2407,8 +2467,8 @@ when asked 「can both user play at the same time?」 → 「need to split it tw
   own title is visually hidden (`.kb-sr`; it still labels the card) so the title is
   not said twice. ✕ (`.pgx`) and Esc on the menu go back; inside a race or a maze
   Esc still pauses — the game's own ⏸ and 回到菜单 lead out.
-- `game-cover` (§7.32) lists `.kb-root` in `_gameCover` and in the rule's
-  `:not(…)`, so the app behind holds still while a game is up.
+- `game-cover` (§7.32) lists `.kb-root` in `_gameCover` and in `_GC_KEEP`,
+  so the app behind holds still while a game is up.
 - The result card's +1 line is a fixed dark green on the game's fixed cream card
   (§7.3: a theme token on a fixed-colour surface is wrong); `#2F9E6B` was 3.4:1.
 - **The app's song waits while a game is open** (both have their own music): `openKB`
@@ -2948,6 +3008,85 @@ a game open → it says 「有新版本」 once over the game; closed → reload
 at again → at once; signed in on the live backend → back in, signed in, never a glimpse of the start page; a fresh open
 still shows it; off elsewhere.
 
+## 7.45 💞 两周年 in the three games — open on the day, and they stay
+
+Planned 2026-11-29 (the 游戏大计划: 两周年 in all three games, opening only on 12-24 and pushed hidden before; the user's
+own idea of a night-city drive for 卡丁车, and A: it stays after the week); a design preview built in the real games came
+back with the picks on 2026-12-01: **比赛 only the two of you (no 闷闷)**, 兜风 only on the city, their photos by date, 24
+hearts, the island and 两年的路 stay after the week, a gold 「2」 keepsake.
+
+- **When:** `_annivTwoOpen()` in app.js — the couple's second anniversary from `start_date` (the 2/29 rule of
+  `annivOccasion`), and from then on for ever; no start date, closed. The games ask the app (`__kbHost.annivOpen`,
+  coop's `API.annivOpen`); kartbomb.html alone (no app) goes by the date, and `?anniv` shows it ahead of time for a look.
+  Hidden means hidden: kart's menu (`tracksOn()`), the maze's places (`placesOn()`), 一起回家's home card, and the 季节门
+  never picks the city (`!t.anniv`).
+- **🏎️ 两周年夜城** (`TRACKS` id `city`, `anniv: true`): the 11-29 heart route (the road draws a heart on the map). It is
+  the first track with **districts** — `zones` by the route's own fraction (`ZONES`: down, river, park, hill, party), each
+  with its own pieces and its own ground (painted one cell a unit and stretched, `T.zcell`) — and a **river**
+  (`def.river` makes `def.water`): off the road it is water you splash into, the road crosses it on two bridges painted
+  as decks (`T.def.river` in `buildTex`) with **railings** (walls at `hw + 0.9` wherever the road or its edges are over
+  water, ±5 indices, so nobody slips in at a bank). New pieces: `tower0–2` (stand back `BACK` 4.2), `shop0–4` (signs
+  奶茶 花店 电影院 甜品 礼物), `lamp`/`blamp`, `ntree` (the hill's — the snowy `pine` read as a mountain), `bush`,
+  `fountain` (its pool painted on the ground), `balloon2` (the gold 「2」), `bill0–3`. `CLEAR` keeps lights and photos out
+  of the night air's fog (the 「2」 went dull brown like a far tree). `far: 'citynight'` is the skyline all round;
+  `skyFireworks` bursts in the world (fixed by angle, seeded by time slot, one path per colour — one call per spark had a
+  two-player frame at 434 calls against 星空夜路's 327); 「两周年快乐」 banners (`T.banners`, drawn like bunting with text).
+  **Where the balloon stands was measured:** inside the heart it was in view 6% of a lap (you look along the road, which
+  circles it); a search over the map put it past the tip at (50, 99), 19%.
+  **比赛** is `['cs','yy']` (two phones / two on a phone) or `[ME.k, other]` alone — no `'mm'`. **兜风** (`opts.cruise`, only
+  on an `anniv` track, checked by `netOpts` on the other phone): only the humans, the lap held at 1 so nothing finishes,
+  no clock, 🌃 where the place goes; ✕ or ⏸ end it. The start card's 「玩法」 row switches; the cup button and the 季节门
+  tip are off on the city.
+  **Billboards** show the couple's first four photos, oldest first (`HOST.photos`, async, sorted; `loadBills` at page
+  open and race start): each one that arrives replaces its drawing in `SPRITES`, `FOGSP` and the race's own size cache
+  (`G.dropTree`). Loaded with `crossOrigin` and drawn anyway without it — nothing reads those pixels back.
+- **💣 两周年 island** (`PLACES` id `anniv`): a heart of land in a night pond (`MAPS.anniv`), 24 hearts — one a month — 11
+  in heart boxes (`H`: type 3, two bursts, drawn as pink heart boxes for this place) and the rest (+2 spare, 26 in all) in gift boxes
+  that hold no photo; the item is `lheart` (`heart` was already the extra-life pickup). Gift boxes lavender so the heart
+  boxes stand out; the shore glows pink and lanterns float (`PL.id === 'anniv'` in the floor). **`PL.starts` is honoured
+  now** — the engine had ignored it and put you both in the corners, which on this map are pond. Two computers clear it
+  7 times in 8 (69–116 s); the bar is 2 in 8.
+- **🤝 两年的路** (coop.js): six fixed stretches (`ROAD2`: 冬 · 12-24 → 春 → 夏 → 中秋 → 一周年 → 第二年, months counted from
+  `start_date`), riding ♾️'s machinery — `run.anv`, `road2Spec` (a made stretch, one puzzle from the first two levels of
+  that world, a flag, a made stretch; hearts rain on the last), `road2Named`. Not a level that changes world as you walk:
+  `G.L.world` is read in dozens of drawing paths and caches, so the world changes between stretches, where ♾️ already does
+  it, and two phones already stay in step (`endlessWire` carries `anv`; `NET_V` 10; a 7th stretch is refused). Between
+  stretches a card (`road2Card`) with the date and the photo from that stretch's months (`road2Photo`; else a drawing of the
+  two of them), on by itself after 7 s; out of hearts → the usual 再来一次 with every heart (`endlessAdvance` refills), never
+  the end; 先走到这里 has its own card and writes no ♾️ record. The finale (`road2Finale`): 「两周年快乐」, 在一起 N 天
+  (`road2Days`, inclusive), +1 the first time (key `A2`), the keepsake, `save.road2`. Coins per stretch like ♾️. Test hooks
+  `startR`, `winNow`, `road2`; the bot's `playR` walks all six two ways, with and without damage.
+- **The gold 「2」** (`_anvKeep`, `_anvHas`): finishing the city's 比赛 (either place), clearing the island, or walking
+  两年的路 in the first eight days (the anniversary and the 7 after) records the day in `anv_keep_<who>`, carried by Prog
+  (`play.anv`, `mergeAnv`: every game, the earlier day — no server change: game-save checks only the fields it knows) and
+  read for the partner with their coins (`S.anvPartner`); a game's card in 小游戏 wears the 「2」 if either of you has it.
+
+What its first run found (2026-12-02), each fixed:
+- **The island could hold fewer than 24 hearts.** Its 11 heart boxes are fixed; the rest went into gift boxes chance puts on
+  the open ground (crates 0.42 of ~37 squares, less three photos: about 12, against 13 needed), so some layouts could never
+  be cleared — the computers' 7 in 8 on 12-01 was luck (3 in 8 on the next run). When a layout comes up short, more gift
+  boxes go on the open ground, never beside a start or a monster's door (`keep`): 26 hearts on all of 200 layouts.
+- **The 「2」 week was seven days** (12-24 → 12-30): `_anvWeek` looked back 7 days; it looks back 8, so 12-31 counts.
+- **On a phone on its side the road's cards fell off the screen** (the photo stacked over the words pushed 回家 / 再走一次
+  below 390 px). Under 560 px tall and over 560 wide they are two columns: the photo left, the words and buttons right
+  (`.cg-road-card`, `.cg-road-end`).
+- **A photo on a stretch's last day showed in the next stretch** (found 12-05). `road2Photo` cut the months with
+  `toISOString()`, so in Singapore every border was a day early (§2): 03-23, the last day of 冬 · 12-24, went to 春. The
+  borders are local days now; anniv2-test §4 puts a photo on each side of one.
+- **A tower and two street lamps stood in the river** (kartbomb-test's scenery check, the same day). `okTree` asked `wet()`,
+  one point below a piece, and the river's band slipped past it at its edges; in the city every spot round a piece must be
+  dry now (`wetT`; other tracks' scenery is unchanged). The bridge lamps stand on the railing over the water on purpose,
+  and the check knows it.
+
+`tools/anniv2-test.js` (`ONLY=gate,city,island,road,keep,fit`, demo + a faked clock): the gate on 12-23 / 12-24 / years
+later, no start date, a 2/29 start, the keepsake week; the city's two bridges railed all the way over (full lock into each
+railing splashes nobody), 比赛 just CS and YY driven to the end, 兜风 never finishing, the 季节门 never the city, 兜风 on the
+wire only for the city, the billboards = the four oldest photos in date order; the island's goal, 11 heart boxes + 26
+hearts, starts on land, two computers clearing it; the road's six stretches and their places, 731 days, the wire (a 7th
+refused), a card with that stretch's photo going on by itself, a stretch again with every heart, the finale +1 once and
+the 「2」, the bot four ways; the 「2」 kept once in the week and never after, on yours and YY's cards, merged per device;
+every card at 360 → 1280 both themes. Two phones: `tools/coop-endless-live-test.js` §7. `App._anvTest` and `__kb.netOpts / bills / MAPS / tracksOn / placesOn` are its hooks.
+
 ## 7.27 🔁 The stale-HTML guard must COMPARE, not just check presence
 
 `app.js` is always fetched fresh; `index.html` (which carries every bit of CSS
@@ -3248,8 +3387,9 @@ What made the difference, and what must not come back:
   coop-live-test.js, coop-net-test.js, coop-stars-test.js, coop-endless-test.js,
   coop-endless-live-test.js, coop-editor-test.js, coop-editor-live-test.js, coop-story-test.js,
   coop-story-live-test.js, kartbomb-test.js, kartbomb-app-test.js, kartbomb-net-test.js,
-  kartbomb-live-test.js, home-test.js,
-  home-live-test.js, sync-live-test.js, nav-test.js, version-test.js, icon-test.js, coins-test.js, update-test.js — serve the repo
+  kartbomb-live-test.js, anniv2-test.js, home-test.js,
+  home-live-test.js, sync-live-test.js, nav-test.js, version-test.js, icon-test.js, coins-test.js, update-test.js,
+  part1-test.js, part2-test.js, bed-test.js — serve the repo
   on :8765 first, or any port with APP_URL=http://localhost:PORT/index.html;
   loader-test.js and speed-test.js serve it themselves)
 □ node supabase/cleanup-test-accounts.mjs --yes   (the suites leave couples behind)
@@ -3360,7 +3500,7 @@ whoever was already signed in keeps using a half-updated build).
 | `node tools/coop-editor-test.js` | 🛠️ 关卡编辑 on one phone: levels stored as runs decode exactly and junk is refused (the wire too), the editor (ground fill and shave, eraser, planks, ≤ 3 stars, the box and the raft needing room, undo, longer/shorter, name and look kept, 6 at most, delete twice), 试玩 building exactly the grid, clearing → sendable, a change → draft, undo → cleared again, the bot on a made level, partner levels listed only as sent and cleared, results kept (best time, every star), the merge (incl. no `coop: null`), 360–820 both themes |
 | `node tools/coop-editor-live-test.js` | The same on two logged-in phones, live backend: A1 makes, clears and sends a level (it reaches A1's save), B2 lists it, both play it together, B2's result comes back to A1's card, a made level with bad rows on the wire is ignored |
 | `node tools/coop-endless-test.js` | ♾️ 一直走下去 on one phone: 4000 made stretches checked for fairness (gaps, runways, steps, spikes, no springs), 200 段 of specs (a new world each 段, storms, the dark, 1→2→3 puzzles, each from its own world), the wire refusing junk, the bot walking 144 段 in both modes and most with real hits, the run (card, next 段 by itself, hearts that carry over, 这一段重来, stopping, running out, the record), points at 3 / 6 / 10 段, the sync merge, 360–820 both themes. `RUNS`/`DMAX`/`ONLY` |
-| `node tools/coop-endless-live-test.js` | The same on two logged-in phones, live backend: 一起出发 starts the same 段 on both, a 段 walked and the next one on both, the hearts the same on both, the guest hurrying it on, stopping from either phone, another run from the guest, running out, both records, an unknown piece on the wire ignored |
+| `node tools/coop-endless-live-test.js` | The same on two logged-in phones, live backend: 一起出发 starts the same 段 on both, a 段 walked and the next one on both, the hearts the same on both, the guest hurrying it on, stopping from either phone, another run from the guest, running out, both records, an unknown piece on the wire ignored (sent with this version — it was sent as v 6, which the other phone drops for its version, so it tested nothing); 💞 两年的路 with the couple's start date two years ago today: the same stretch on both, its card on both, the next on both by itself, 先走到这里 from the guest ending it on both |
 | `node tools/coop-stars-test.js` | Every ⭐ and 💗 in 一起回家 — the 50 and the story's 24 — can be taken, with the real physics: jumps, stacks, springs, updrafts, rides, lifts, balloons (rise, then drift to meet it), at high tide where there is one, with and without the partner holding the buttons (and using the keys) — and no star only by a perfect jump (a 10% weaker jump must still do it) |
 | `node tools/coop-story-test.js` | 📖 故事模式 · 自由选关 · 一直走下去 2.0 on one phone (`ONLY=…`, `BROWSER=webkit`): the start screen, the story screen, the prologue and a chapter's opening before its first level (once), each new thing on its own (keys only for their owner, locks, a key home after a fall, a checkpoint keeping locks open, balloons, the tide and swimming from the seabed, clock buttons, the frame — not lifted by walking past it; §9: the stove and its ice, the flag keeping it, the mirrors and the booth, syrup — alone and together), all 24 levels by the bot (two on a phone and one person, real hits), a chapter through to its ending and your photo (no photos / a dead link → a drawing), the next chapter, points once, 自由选关 (worlds, random, short of stars, story levels), blessings, camps, the road of the day, events, the save merge, 360–820 both themes |
 | `node tools/coop-story-live-test.js` | The story on two logged-in phones, live backend: the comic on both and either turns the page, then the level starts on both; keys carried and locks opened across the phones; a balloon held and let go on both; a clock button holding the gate open on both and shutting it on both; the frame up on both heads, carried between the phones and opening the gate on both; the stove carried and the ice melted on both; the booth's photo opening the gate on both; stuck in syrup on both and one press popping you both; junk comics on the wire ignored |
@@ -3370,6 +3510,7 @@ whoever was already signed in keeps using a half-updated build).
 | `node tools/kart-ab.js` | Does 卡丁车 still look the same: the committed version (or `AB_REF=`) against the working copy on the same seeded race, frame for frame; old / new / where they differ saved to `SHOTS`. `AB_MAX=1` fails over 1% clearly different |
 | `node tools/kart-cost.js` | Not pass/fail: what a 卡丁车 race frame costs the CPU, the committed version (or `KB_REF=`) against the working copy on the same re-seeded race — the drawing thread's own CPU time, so a busy laptop doesn't move it the way it moves frame rates. `RES=`, `RES2=` (a third column), `CASES=` (§7.39) |
 | `node tools/kart-calls.js` | Not pass/fail: every drawing call a 卡丁车 frame makes, by method and by the line that made it (`CASE=night:2p:844x390`, `KB_REF=`) — the list to cut from, though a call the clip throws away costs almost nothing (§7.39) |
+| `node tools/anniv2-test.js` | 💞 两周年 in the three games (§7.45): hidden until 12-24 and open for good after, the night city (bridges railed, 比赛 just the two of you, 兜风, the billboards' photos), the heart island, 两年的路 (stretches, cards, a stretch again, the finale, the bot), the gold 「2」, 360–1280 both themes |
 | `node tools/update-test.js` | 🔄 a new version reaching an open phone by itself (§7.44), Chrome and WebKit, served like GitHub Pages: nothing new / re-saved / older → no reload, a game open / typing / a recent tap → it waits (behind the game it says 「有新版本」 once), then reloads into the same tab with no start page or sign-in and 「已更新到」, the periodic check, coming back to the app, signed in on the live backend (`ONLY=demo|live`) |
 | `node tools/coins-test.js` | 🪙 coins from the games (§7.43): the 小游戏 list's line, a run's result card, the wallet and the pet's EXP, 30 a day said out loud, a new day, a phone and an iPad merged per device |
 | `node tools/version-test.js` | 设置's version line (APP_VERSION, APP_BUILT, both themes, readable) and the 「已更新到」 note: once after an update, never on a first open, never twice |
@@ -3380,6 +3521,8 @@ whoever was already signed in keeps using a half-updated build).
 | `node tools/coop-net-test.js` | The same two phones over a simulated phone network: how evenly the partner moves (good / 4G / poor), stacking and the box on 4G, nothing lost when a socket drops (heart, star, flag, hit, win), a locked phone pausing both through a 27 s call, a partner gone for good, simultaneous picks, 下一关/重来 with a lost request, falls, gift blocks, crumbling clouds, stomps, the same login on an iPad, token renewal and refusal, 默契拍拍 verdicts through jitter and a drop, a 90 s soak, two slow phones. `PHONE_B=webkit` for an iPhone partner |
 | `node tools/nav-test.js` | 首页 · 积分 · ＋ · 一起 · 商店 (§7.36, `ONLY=…`, `LOOK=classic`; §10: the night sky above the card, 流星 head first and never behind it): the bar in order in both looks, every page and pane and the old names landing in them, 今天's rows and each button (and YY's side), 本月 = the score card, the four tiles staying put, every 一起 tile opening its place, the shop under the bar, ＋ on top from every page, 320–1280 by day and night with nothing under the bar or off the side, keyboard, reduced motion, HTML_V = the meta |
 | `node tools/home-test.js` | 我们的家 on demo data and a faked clock (`ONLY=…` sections, `BROWSER=webkit`; §16 is v-109 and v-113: the video in a small window — a skip on its player kept and sent to both, sized from any edge or corner (laptop, iPad), put down anywhere, 最大 by a double tap —, the app's song waiting, the house's own furniture moved and walked round, 跳舞 together; §15 is 🔊 音箱 · 💻 电脑 · 🎹 小钢琴: the songs, where you stand, the music box, the screens, the keys; §14 is the night sky: thirty stars twinkling, the real moon, 流星 the same on every phone, the meteor-shower calendar, a wish by a tap on the sky; §13 is 🎨 布置: the 35 pieces, the 小店's tabs, putting them anywhere the house's logic allows, front and back, two layouts of the tray; §12 is the two of you: 💞 互动's four actions, walking up and facing each other, hand in hand with either leading and letting go on the stairs, walking round the sofa and never through it, the clock keeping time, birds / fireflies / butterflies, reduced motion): the garden rules on their own (five waterings, two a day together, three dry days droop, the saving watering doesn't count, one flower picked once), a week of tapping through it, seeds opening with flowers and festivals, every way to move (a tap anywhere on a floor, the stick, the keys incl. diagonals, walls with doorways, smaller further back, behind and in front of the sofa) incl. stairs and the view following, upgrades and festival pieces from the one wallet, festivals by date (12-24 is both 周年 and 圣诞), a save whose answer is lost, offline actions kept across closing, the 客厅 = the 小窝, the full-screen layout at 360×740 / 390×844 / 430×932 / 844×390 / 820×1180 / 1280×800 both themes (the house under the top buttons, the bottom buttons off the floor), reduced motion, and the screen used only by its buttons: the welcome, every menu closed four ways, a whole week of gardening by the 「下一步」 chip alone, and a laptop playing it all from the keyboard (§11: held walking, blur, stairs, Space, E, H/J/K, 1–4, Esc, ⌘ left alone, the key labels — and none on a phone) |
+| `node tools/bed-test.js` | 我们的家 T1 (2026-12-06): the bed's two spots, lying down (head on the pillow, the duvet over you), lights out at night with 呆呆 at the foot, asleep after leaving (12 h), 盖被子 / 晚安吻 / 一起睡 and the note found next time, waking up in bed, the save's note rules, the lamp switch, phones, upstairs, reduced motion |
+| `node tools/part2-test.js` | 我们的时光's ‹ 返回, years + months, no start date → 设置, the photo viewer (‹ › keys swipe Esc, delete only there); 小窝 on its side (two columns, the room there) |
 | `node tools/home-live-test.js` | 我们的家 on two logged-in phones, live backend (§9e: 跳舞 on both phones with a partner standing up from the sofa, a moved 茶几 followed; §9d: the same song at the same second, coming home mid-song, a piano note across, a video on both, a skip on one player reaching the other; §9c: the same 流星 on both, a wish seen on the other, both on one → hearts; §9b: 🎨 布置 — a piece bought, put out, dragged, turned and put away on one phone and followed on the other): arriving and leaving, tap and hold walking mirrored, wave, 💞 互动 on both phones (a hug in the same place on both, a kiss with the right one blushing, hand in hand following on both, 放手 from either), one garden across phones, both watering at the same instant (both count), both picking one flower (picked once, the loser told who), two seeds for one pot, an upgrade built on both, watering a pot the partner planted a moment ago before their save arrives (§8a — it waits, it is not lost), sitting together, the off-screen tag walking you to your partner, where you left |
 | `node supabase/test-songs.mjs` | 我们的家 🔊 your own songs, attacked (run after deploying `songs` and its SQL): a signed upload for one path in your own folder, counted only once the file is there, a resent `done`, the partner listing and downloading it, another couple seeing and touching nothing, only the one who added it deleting it, 10 MB, audio only, 20 at most, the table and the bucket shut to a session |
 | `node tools/songs-live-test.js` | ＋ 加一首 through the app on two logged-in phones, live backend (`BROWSER=webkit` for the iPhone's engine): ＋ shows once the function answers, a 4.4 MB file picked the way a person does, its progress, the row on both phones, the partner downloading it once and playing it from the phone, both on the same song, 🗑 only for the one who added it, deleted on both and on the server; 我们的歌单 — a tick, a rename and a whole group on one phone reach the other (with a message on its screen), the same next song on both, saved on the server and seen by a device that opens later. The PUT to the signed upload URL and the download are cross-origin — only a browser checks them (§9.06) |

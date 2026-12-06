@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, viewport-fit=cover">
   <!-- HTML freshness marker: app.js checks this and force-reloads once if the
        cached index.html is older than the running app.js expects -->
-  <meta name="app-html-v" content="2026.12.01">
+  <meta name="app-html-v" content="2026.12.06">
   <title>🐾 恋爱积分簿</title>
   <!-- the app icon (2026-11-30: added to the Mac's Dock it was a blank square — no icon was declared at all).
        Declared all three ways: Safari's Dock has been seen to read the manifest, iOS the touch icon, a tab the favicon.
@@ -144,6 +144,13 @@
       display: flex; flex-direction: column; align-items: center; justify-content: center;
       gap: 24px; padding: 32px;
     }
+    /* Taller than the screen (a phone on its side, the keyboard up) it scrolls from the top instead of being cut off
+       at both ends (12-05). Auto margins centre it while it fits; justify-content:center can't scroll back to the top. */
+    #setup-overlay { justify-content: flex-start; overflow-y: auto; overscroll-behavior: contain; -webkit-overflow-scrolling: touch;
+      padding: max(16px, env(safe-area-inset-top, 0px)) 16px max(24px, env(safe-area-inset-bottom, 0px)); }
+    #setup-overlay > :first-child { margin-top: auto; }
+    #setup-overlay > :last-child { margin-bottom: auto; }
+    @media (max-height: 500px) { #setup-overlay { gap: 12px; } #setup-overlay .setup-logo { display: none; } }
     #setup-overlay.hidden { display: none; }
     .hidden { display: none !important; }
     .setup-card {
@@ -1082,6 +1089,13 @@
     }
     .love-page-back:active { transform: scale(0.95); }
 
+    /* the way back, top-left like 情书 and 小窝 (the only exit was 「前往积分追踪」, two screens down) */
+    .lp-back {
+      position: absolute; top: calc(env(safe-area-inset-top, 0px) + 10px); left: 12px; z-index: 3;
+      border: none; background: rgba(255,255,255,0.2); color: #fff; font-size: 15px; font-weight: 800;
+      padding: 7px 12px; border-radius: 99px; cursor: pointer;
+    }
+    .love-since-card.lp-set { cursor: pointer; }
     .love-page-title {
       font-size: 12px; font-weight: 700; letter-spacing: 0.20em;
       text-transform: uppercase; color: rgba(255,255,255,0.50);
@@ -1266,7 +1280,7 @@
     /* Pet as a tile: portrait beside the name so the two tiles share the same
        head-row → bar → footnote rhythm rather than one being visibly airier. */
     .home-duo .pet-banner-box { display: grid; grid-template-columns: 34px 1fr;
-                                grid-template-areas: 'a i' 'x i'; column-gap: 9px; align-content: start; }
+                                grid-template-areas: 'a i' 'x x'; column-gap: 9px; align-content: start; }   /* 'x i' put the EXP line in the 34px column, over the bar */
     .home-duo .pet-banner-avatar { grid-area: a; width: 34px; height: 40px; margin: 0; }
     .home-duo .pet-banner-info   { grid-area: i; flex: none; }
     .home-duo .tb-right          { grid-area: x; }
@@ -1547,8 +1561,16 @@
     .settle-preview {
       text-align: center; padding: 24px 0;
     }
-    .settle-preview .sp-icon { font-size: 60px; margin-bottom: 12px; }
-    .settle-preview .sp-title { font-size: 20px; font-weight: 700; color: var(--dark); }
+    .settle-preview .settle-icon { font-size: 60px; margin-bottom: 12px; }
+    .settle-preview .settle-title { font-size: clamp(18px, 5.4vw, 22px); font-weight: 800; color: var(--dark); line-height: 1.3; }
+    .settle-preview .settle-title b { white-space: nowrap; font-weight: 800; }
+    .settle-preview .settle-tag { display: inline-block; margin-top: 6px; padding: 3px 10px; border-radius: 999px; font-size: 12px; font-weight: 700;
+      color: var(--sub-ink, var(--sub)); background: rgba(120, 110, 170, .12); }
+    .settle-cur .settle-cur-full { display: none; }
+    .settle-cur.on .settle-cur-full { display: block; }
+    .settle-cur .settle-cur-off { padding: 12px 14px; border-radius: 14px; font-size: 13.5px; font-weight: 700; text-align: center;
+      color: var(--sub-ink, var(--sub)); background: rgba(120, 110, 170, .08); border: 1.5px dashed rgba(120, 110, 170, .25); }
+    .settle-cur.on .settle-cur-off { display: none; }
     .settle-preview .sp-score { font-size: 15px; color: var(--sub); margin-top: 6px; }
     .settle-preview .sp-result {
       margin-top: 20px; padding: 16px;
@@ -1988,6 +2010,12 @@
       .sp-hearts-col { width: 34px; height: 84px; }
       .sp-couple-scene { gap: 6px; margin: 14px 0 22px; }
       .sp-btn { font-size: 14px; padding: 14px 16px; }
+    }
+    @media (max-height: 500px) {   /* on its side the button was half off the screen (12-05): a smaller couple, less air */
+      .sp-couple-char.c1 .char-svg,
+      .sp-couple-char.c2 .char-svg { width: 64px !important; height: 74px !important; }
+      .sp-hearts-col { height: 74px; }
+      .sp-couple-scene, html.ui3d .sp-couple-scene { gap: 8px; margin: 8px 0 14px; }
     }
 
     /* ── Shop page ── */
@@ -2967,6 +2995,7 @@
       position: relative; flex-shrink: 0;
       width: 56px; height: 56px; border-radius: 12px; overflow: hidden;
       border: 1.5px solid rgba(255,255,255,0.35);
+      padding: 0; background: none; cursor: pointer;   /* a button now: a tap opens the photo */
     }
     .lp-mem-thumb img { width: 100%; height: 100%; object-fit: cover; display: block; }
     .lp-mem-del {
@@ -2980,6 +3009,10 @@
       border: 1.5px dashed rgba(255,255,255,0.45);
       color: rgba(255,255,255,0.8); font-size: 22px;
       display: flex; align-items: center; justify-content: center; cursor: pointer;
+    }
+    .lp-mem-err {
+      flex-shrink: 0; height: 56px; padding: 0 14px; border-radius: 12px; border: none; cursor: pointer;
+      background: rgba(255,255,255,0.22); color: #fff; font-size: 13px; font-weight: 800; white-space: nowrap;
     }
     .lp-mem-play {
       width: 100%; margin-top: 10px; padding: 11px;
@@ -3391,6 +3424,20 @@
     .dh-done .dh-i { width: 14px; height: 14px; }
     /* Narrow phones: shrink furniture a touch so it can't crowd the pet */
     @media (max-width: 380px) { .pet-room { --pet-h: 132px; } }
+    /* On its side (844×390) the top bar and the panel took the whole height and the room
+       was 0px tall — 小窝 showed no room at all. A phone on its side gets two columns: the
+       room on the left, the panel beside it (it scrolls); the pet sized off the height. */
+    @media (max-height: 560px) and (min-width: 600px) {
+      .pet-page { display: grid; grid-template-columns: minmax(0, 1.3fr) minmax(250px, 1fr);
+        grid-template-rows: auto minmax(0, 1fr);
+        padding: 0 env(safe-area-inset-right) 0 env(safe-area-inset-left); }
+      .pet-page .pet-topbar { grid-column: 1 / -1; width: calc(100% - 28px); max-width: none;
+        padding-top: calc(8px + env(safe-area-inset-top)); padding-bottom: 6px; }
+      .pet-page .pet-room { grid-column: 1; grid-row: 2; width: auto; max-width: none; max-height: none;
+        margin: 0 0 calc(10px + env(safe-area-inset-bottom)) 14px; --pet-h: min(150px, 33vh); }
+      .pet-page .pet-panel { grid-column: 2; grid-row: 2; width: auto; max-width: none; margin: 0 14px 0 0;
+        min-height: 0; overflow-y: auto; padding-top: 2px; }
+    }
     .pet-rug {
       position: absolute; bottom: 7%; left: 50%; transform: translateX(-50%); z-index: 1;
       width: 62%; height: 12%; border-radius: 50%;
@@ -4205,7 +4252,7 @@
       <div class="field-group">
         <label>密码</label>
         <div class="pw-wrap">
-          <input id="sn-password" type="password" placeholder="••••••••" autocomplete="current-password"
+          <input id="sn-password" type="password" placeholder="输入密码" autocomplete="current-password"
                  onkeydown="if(event.key==='Enter') App.connect()">
           <button type="button" class="pw-eye" onclick="togglePw('sn-password',this)" tabindex="-1">👁</button>
         </div>
@@ -4510,6 +4557,7 @@
     <span class="lp-p" style="--x:72%;--d:6.4s">🌸</span>
   </div>
 
+  <button class="lp-back" onclick="App.closeLovePage()" aria-label="返回">‹ 返回</button>
   <div class="love-page-title">我们的时光</div>
 
   <!-- Hero -->
@@ -4534,10 +4582,10 @@
       <div class="lp-stat-n" id="lp-months">--</div>
       <div class="lp-stat-l">个月</div>
     </div>
-    <div class="lp-stat-sep">·</div>
+    <div class="lp-stat-sep" aria-hidden="true"></div>
     <div class="lp-stat">
       <div class="lp-stat-n" id="lp-weeks">--</div>
-      <div class="lp-stat-l">周</div>
+      <div class="lp-stat-l">总共 · 周</div>
     </div>
   </div>
 
@@ -4778,14 +4826,14 @@
     <button class="shop-manage-btn" onclick="App.openShopManage()" id="shop-manage-btn">⚙️ 管理</button>
   </div>
   <div class="shop-score-banner">
-    <span class="shop-score-label">本月积分</span>
+    <span class="shop-score-label" id="shop-score-label">本月积分</span>
     <span class="shop-score-num" id="shop-score-num">--</span>
     <span class="shop-score-unit">分</span>
   </div>
   <div class="shop-tabs">
     <button class="shop-tab active" id="shop-tab-shop"       onclick="App.shopTabSwitch('shop')">🛒 商店</button>
     <button class="shop-tab"        id="shop-tab-bag"        onclick="App.shopTabSwitch('bag')">🎒 背包</button>
-    <button class="shop-tab"        id="shop-tab-bag-history" onclick="App.shopTabSwitch('bag-history')">📜 历史</button>
+    <button class="shop-tab"        id="shop-tab-bag-history" onclick="App.shopTabSwitch('bag-history')">📜 兑换记录</button>
   </div>
   <div class="shop-content" id="shop-content-shop">
     <div class="loading"><div class="spinner"></div> 加载商品…</div>
@@ -4854,7 +4902,7 @@
   <div class="buy-sheet-cost">
     <span class="buy-sheet-cost-label">花费</span>
     <span class="buy-sheet-cost-num" id="buy-sheet-cost"></span>
-    <span class="buy-sheet-cost-label">积分</span>
+    <span class="buy-sheet-cost-label">分</span>
   </div>
   <div class="buy-sheet-btns">
     <button class="buy-sheet-cancel" onclick="App.closeBuySheet()">取消</button>
@@ -5200,7 +5248,7 @@
 
     <!-- Active toggle (categories only) -->
     <div class="ef-row" id="ef-active-row">
-      <div><div class="ef-label">显示在快速记分</div><div class="ef-sublabel">关闭后隐藏但不删除</div></div>
+      <div><div class="ef-label">显示在记分里</div><div class="ef-sublabel">关闭后隐藏但不删除</div></div>
       <label class="ef-toggle-wrap">
         <input type="checkbox" class="ef-toggle" id="ef-active" checked/>
       </label>

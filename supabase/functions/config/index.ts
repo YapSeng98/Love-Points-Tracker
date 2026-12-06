@@ -21,21 +21,38 @@ serve(async (req) => {
   const { matchId, admin } = caller;
 
   if (req.method === "GET") {
+    // ?room=1 — the 小窝's poll (every 4–30 s while it is open, §7.24) needs
+    // only the room; the full answer carries both avatars, which can be most
+    // of a hundred KB, every time.
+    if (new URL(req.url).searchParams.get("room") === "1") {
+      if (!matchId) return json({ configured: false });
+      const { data: room, error: roomErr } = await admin.from("config")
+        .select("pet_name, pet_species, pet_equipped").eq("match_id", matchId).maybeSingle();
+      if (roomErr) return json({ error: "read failed" }, 500);
+      return json(room
+        ? { configured: true, petName: room.pet_name || "", petSpecies: room.pet_species || "", petEquipped: room.pet_equipped || "" }
+        : { configured: false });
+    }
+
     let char1Name = "", char2Name = "", charImg1 = "", charImg2 = "";
     if (matchId) {
-      const { data: names } = await admin
+      const { data: names, error: namesErr } = await admin
         .from("profiles")
         .select("char_id, username, profile_picture")
         .eq("match_id", matchId);
+      // A failed read must not look like "no names, no config": the app
+      // would take that for a couple that has never set anything up.
+      if (namesErr) return json({ error: "read failed" }, 500);
       for (const n of names || []) {
         if (n.char_id === "char1") { char1Name = n.username || ""; charImg1 = n.profile_picture || ""; }
         else { char2Name = n.username || ""; charImg2 = n.profile_picture || ""; }
       }
     }
 
-    const { data: cfg } = matchId
+    const { data: cfg, error: cfgErr } = matchId
       ? await admin.from("config").select("*").eq("match_id", matchId).maybeSingle()
-      : { data: null };
+      : { data: null, error: null };
+    if (cfgErr) return json({ error: "read failed" }, 500);
 
     if (cfg) {
       return json({
@@ -56,6 +73,8 @@ serve(async (req) => {
         petEquipped: cfg.pet_equipped || "",
         petExp: cfg.pet_exp ?? 0,
         petBase: cfg.pet_base ?? 0,
+        petSpendBase: cfg.pet_spend_base ?? null,
+        goalBase: cfg.goal_base ?? 0,
         wx1: cfg.wx_1 || "",
         wx2: cfg.wx_2 || "",
         birthday1: cfg.birthday_1 || "",
@@ -69,7 +88,10 @@ serve(async (req) => {
     if (!matchId) return json({ error: "not paired" }, 400);
     const body = await req.json().catch(() => ({}));
 
-    const { data: existingCfg } = await admin.from("config").select("*").eq("match_id", matchId).maybeSingle();
+    const { data: existingCfg, error: readErr } = await admin.from("config").select("*").eq("match_id", matchId).maybeSingle();
+    // Without this a failed read looked like "no config yet" and the insert
+    // below either failed silently or wrote a second, partial row.
+    if (readErr) return json({ error: "read failed" }, 500);
 
     const patch: Record<string, unknown> = {};
     if (body.mode !== undefined) patch.mode = body.mode;
@@ -93,20 +115,30 @@ serve(async (req) => {
     if (body.wx1 !== undefined) patch.wx_1 = String(body.wx1).slice(0, 190);
     if (body.wx2 !== undefined) patch.wx_2 = String(body.wx2).slice(0, 190);
     if (body.petBase !== undefined) patch.pet_base = parseInt(body.petBase) || 0;
+    // a new goal starts from the points the two of you have now, or it is done the moment it is set
+    if (body.goalBase !== undefined) patch.goal_base = Math.max(0, parseInt(body.goalBase) || 0);
+    // set ONCE, the first time a phone counts points earned rather than net (2026-12-06): the difference between the
+    // two at that moment, so the pet's EXP doesn't jump by everything ever spent. The first phone's number stands.
+    if (body.petSpendBase !== undefined && (existingCfg?.pet_spend_base ?? null) === null) patch.pet_spend_base = Math.max(0, parseInt(body.petSpendBase) || 0);
     // High-water mark — refuse any write that would lower pet_exp, except
     // the one legitimate reset: adoption, signalled by petBase being set.
     if (body.petExp !== undefined) {
       const newExp = parseInt(body.petExp) || 0;
       const isAdoption = body.petBase !== undefined;
       const currentExp = existingCfg?.pet_exp ?? 0;
-      if (isAdoption || newExp > currentExp) patch.pet_exp = newExp;
+      // A phone that still holds the pet from before a re-adoption works its EXP
+      // out from the OLD base and would hand the new egg the old pet's growth:
+      // the app sends the base it counted from, and a stale one is ignored.
+      const staleBase = !isAdoption && body.expBase !== undefined && (parseInt(body.expBase) || 0) !== (existingCfg?.pet_base ?? 0);
+      if (isAdoption || (!staleBase && newExp > currentExp)) patch.pet_exp = newExp;
     }
 
-    if (existingCfg) {
-      await admin.from("config").update(patch).eq("match_id", matchId);
-    } else {
-      await admin.from("config").insert({ match_id: matchId, ...patch });
-    }
+    const { error: writeErr } = Object.keys(patch).length === 0
+      ? { error: null }                      // nothing it knows: nothing to write
+      : existingCfg
+      ? await admin.from("config").update(patch).eq("match_id", matchId)
+      : await admin.from("config").insert({ match_id: matchId, ...patch });
+    if (writeErr) return json({ error: "save failed" }, 500);
 
     // Keep the couple name on the match record in sync with display names
     if (body.charName1 !== undefined || body.charName2 !== undefined) {

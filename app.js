@@ -40,8 +40,8 @@ const App = (() => {
     sub: '很快就好，等一下再来看看吧',
   };
 
-  const APP_VERSION = 'v2026.12.02-114';  // bump on each deploy — shown in ⚙️设置 + console
-  const APP_BUILT = '2026-12-02 10:30';   // when this version went live, Singapore time — bump WITH APP_VERSION (设置 shows it)
+  const APP_VERSION = 'v2026.12.06-115';  // bump on each deploy — shown in ⚙️设置 + console
+  const APP_BUILT = '2026-12-06 08:32';   // when this version went live, Singapore time — bump WITH APP_VERSION (设置 shows it)
   // which version this is, as people say it: 'v-100', and when it went live: '11月29日 10:30'
   const appVer = () => { const n = (APP_VERSION.match(/-(\d+)$/) || [])[1], m = /^\d{4}-(\d\d)-(\d\d) (\d\d:\d\d)/.exec(APP_BUILT); return { n: n ? 'v-' + n : APP_VERSION, when: m ? `${+m[1]}月${+m[2]}日 ${m[3]}` : '' }; };
 
@@ -451,7 +451,8 @@ const App = (() => {
       // payload carries their own daylight flag. Older payloads have no `d`, so
       // fall back to the hour they published.
       const day = ('d' in w) ? !!w.d : _dayByHour(Number(w.h));
-      return { kind: w.k, hour: w.h, label: WX_LABEL[w.k] || w.k, icon: wxIcon(w.k, day) };
+      if (!WX_LABEL[w.k]) return null;                     // never trust the wire: an unknown kind is dropped, not shown
+      return { kind: w.k, hour: w.h, label: WX_LABEL[w.k], icon: wxIcon(w.k, day) };
     } catch { return null; }
   }
 
@@ -614,7 +615,7 @@ const App = (() => {
   // be served from an old cache (mixed new-JS/old-HTML broke the UI). If the
   // freshness marker is missing, force ONE reload with a cache-busting query.
   // Must match <meta name="app-html-v"> in index.html. Bump BOTH together.
-  const HTML_V = '2026.12.01';
+  const HTML_V = '2026.12.06';
 
   (function ensureFreshHtml() {
     try {
@@ -721,19 +722,35 @@ const App = (() => {
   // _gameCover) they hold still, and once the game has faded in (0.3 s) they stop being drawn at all.
   // A class, not body:has(… :not([hidden])): 一起回家 shows and hides its bubbles every frame, and a :has()
   // that mentions [hidden] made Chrome restyle all ~3000 elements behind the game on each of those frames.
+  // (2026-12-06) The page behind is marked element by element (.game-under on each of the body's children that is not
+  // the game), not by one class on <html>: a class on <html> restyled EVERYTHING, the game's own elements too — opening
+  // 我们的家 restyled its ~1300 along with the app's, one 70 ms frame on a slowed phone. html.game-cover stays, for the
+  // body's own ::before/::after and as the "a game is up" flag; children added while a game is up are marked as they come.
+  const _GC_KEEP = '.mg-root, .cg-home, .cg-stage, .cg-ed, .cg-sc, .hm-root, .kb-root, .toast, #anv-root, .bdf-root, .bdf-tab, script, style, link, meta';   // .kb-root: 卡丁车 / 烟花炸弹 (2026-11-27)   // .cg-ed: 一起回家's level editor (2026-11-26); .cg-sc: the story's comics (2026-11-27)
   (function injectGameCoverCSS() {
     if (document.getElementById('game-cover-css')) return;
     const on = 'html.game-cover body';
     // (anything that can open OVER a game stays out of it: the toast, and the anniversary / birthday films at 00:00)
-    const behind = `${on} > :not(.mg-root, .cg-home, .cg-stage, .cg-ed, .cg-sc, .hm-root, .kb-root, .toast, #anv-root, .bdf-root, .bdf-tab, script, style)`;   // .kb-root: 卡丁车 / 烟花炸弹 (2026-11-27)   // .cg-ed: 一起回家's level editor (2026-11-26); .cg-sc: the story's comics (2026-11-27)
     const st = document.createElement('style');
     st.id = 'game-cover-css';
-    st.textContent = `${on}::before, ${on}::after, ${behind}, ${behind} *, ${behind} *::before, ${behind} *::after { animation-play-state: paused !important; }
-    ${on}::before, ${on}::after, ${behind} { visibility: hidden; transition: visibility 0s linear .3s; }`;
+    st.textContent = `${on}::before, ${on}::after, .game-under, .game-under *, .game-under *::before, .game-under *::after { animation-play-state: paused !important; }
+    ${on}::before, ${on}::after, .game-under { visibility: hidden; transition: visibility 0s linear .3s; }`;
     document.head.appendChild(st);
   })();
+  let _gcObs = null;
+  const _gcMark = (el) => { if (el.nodeType === 1 && !el.matches(_GC_KEEP)) el.classList.add('game-under'); };
   function _gameCover() {
-    try { document.documentElement.classList.toggle('game-cover', !!document.querySelector('body > .mg-root, body > .cg-home, body > .cg-stage, body > .hm-root, body > .kb-root')); } catch (e) {}
+    try {
+      const on = !!document.querySelector('body > .mg-root, body > .cg-home, body > .cg-stage, body > .hm-root, body > .kb-root');
+      document.documentElement.classList.toggle('game-cover', on);
+      if (on) {
+        for (const el of document.body.children) _gcMark(el);
+        if (!_gcObs && window.MutationObserver) { _gcObs = new MutationObserver(ms => { for (const m of ms) for (const n of m.addedNodes) _gcMark(n); }); _gcObs.observe(document.body, { childList: true }); }
+      } else {
+        if (_gcObs) { _gcObs.disconnect(); _gcObs = null; }
+        for (const el of document.querySelectorAll('.game-under')) el.classList.remove('game-under');
+      }
+    } catch (e) {}
   }
 
   /* ── State ── */
@@ -869,22 +886,35 @@ const App = (() => {
   /* A phone hopping between wifi and 4G, or a moment of weak signal, drops one
      request — and with no retry that surfaced as 「无法连接服务器（CORS 或网络
      问题）」, which is alarming, unhelpful, and almost never actually CORS.
-     A network-level throw means the request did not reach the server, so
-     retrying is safe even for POST. HTTP errors (401/404/500) are NOT retried:
-     the server answered, and asking again will not change its mind.          */
+     HTTP errors (401/404/500) are NOT retried: the server answered, and asking
+     again will not change its mind.
+     A network-level throw does NOT mean the request never arrived: an answer
+     lost on the way back (wifi → 4G mid-reply) throws the same TypeError, and
+     resending a POST then stored it twice — two rows for one tap, two
+     purchases, and a password change answered 「当前密码不对」 after it had
+     worked (found 12-05, proven against a server that drops its answer). So
+     only what is harmless twice is resent: GET/HEAD, PUT (a set to a value)
+     and DELETE (a resent one that finds nothing is the first one's success),
+     and a POST only when its caller says so (`retry: true`: login, or a body
+     the server de-duplicates). auth/password opts out (`retry: false`).    */
   const NET_RETRIES = 2;
   const _isNetworkError = (e) =>
     e instanceof TypeError ||                       // fetch's network failure
     /Failed to fetch|NetworkError|Load failed|network/i.test(e.message || '');
 
-  async function _fetchWithRetry(url, init) {
+  async function _fetchWithRetry(url, init = {}) {
+    const { retry, ...req } = init;
+    const m = String(req.method || 'GET').toUpperCase();
+    const tries = retry === false ? 0 : (retry === true || m === 'GET' || m === 'HEAD' || m === 'PUT' || m === 'DELETE') ? NET_RETRIES : 0;
     let last;
-    for (let i = 0; i <= NET_RETRIES; i++) {
+    for (let i = 0; i <= tries; i++) {
       try {
-        return await fetch(url, init);
+        const res = await fetch(url, req);
+        if (i > 0) res._resent = true;
+        return res;
       } catch (e) {
         last = e;
-        if (!_isNetworkError(e) || i === NET_RETRIES) break;
+        if (!_isNetworkError(e) || i === tries) break;
         await new Promise(r => setTimeout(r, 400 * (i + 1)));   // 400ms, 800ms
       }
     }
@@ -940,7 +970,7 @@ const App = (() => {
         headers: { 'apikey': SB_KEY, 'Content-Type': 'application/json' },
         body: JSON.stringify({ refresh_token: rt }),
       });
-      if (!res.ok) return false;
+      if (!res.ok) { if (res.status === 400 || res.status === 401) _sbDead = true; return false; }   // the refresh token itself was refused
       const d = await res.json();
       if (!d.access_token) return false;
       S.apiKey = d.access_token;
@@ -948,6 +978,22 @@ const App = (() => {
       if (d.refresh_token) localStorage.setItem('sn_refresh', d.refresh_token);
       return true;
     } catch { return false; }
+  }
+
+  /* The session is gone for good — its refresh token was refused, which is what
+     a password change on another device does (it revokes every session, §0.0).
+     Every tap used to add points and take them back with 「保存失败: SN 401」
+     until the app was closed and opened again. Now it says why and goes back to
+     sign-in, keeping the username (found 12-05). A network failure is NOT this:
+     _sbDead is set only when the auth server answered no.                     */
+  let _sbDead = false, _goneShown = false;
+  function _sessionGone() {
+    if (_goneShown || !S.usingSN) return;
+    _goneShown = true;
+    ['sn_api_key', 'sn_refresh', 'sn_char', 'sn_match'].forEach(k => localStorage.removeItem(k));
+    try { sessionStorage.setItem('sn_gone', '1'); } catch {}
+    showToast('🔑 密码在另一台设备上改过了，请重新登录', 4000);
+    setTimeout(() => location.reload(), 2200);
   }
 
   // Bumped by every write, so a list fetched before one is never served after it.
@@ -967,6 +1013,8 @@ const App = (() => {
     });
     let res = await send();
     if (res.status === 401 && await _sbRefresh()) res = await send();
+    if (res.status === 401 && _sbDead) _sessionGone();
+    if (res.status === 404 && res._resent && String(opts.method || '').toUpperCase() === 'DELETE') return {};   // the first one landed
     if (!res.ok) throw new Error(`SN ${res.status}: ${await res.text()}`);
     return _snUnwrap(await res.json());
   }
@@ -1059,6 +1107,8 @@ const App = (() => {
   // They're fetched once per data source and then kept current by the flows
   // that change them (loadLetters / loadMemories write straight into S).
   let _heavyStatsLoaded = false;
+  let _statsOk = false;                 // every stats source answered on the last load (adopt / reset / 年度回顾 wait for it)
+  const _LOAD_FAIL = { failed: true };
   // /entries, asked for alongside the four in init() — refresh() always wants
   // it straight after, and waiting for init first cost a whole round trip on
   // every open (CLAUDE.md §7.4). Used once, only if nothing was written since.
@@ -1116,6 +1166,8 @@ const App = (() => {
         S.petSpecies   = cfg.petSpecies || '';
         S.petExpStored = parseInt(cfg.petExp) || 0;
         S.petBase      = parseInt(cfg.petBase) || 0;
+        S.petSpendBase = cfg.petSpendBase == null ? null : (parseInt(cfg.petSpendBase) || 0);
+        S.goalBase     = parseInt(cfg.goalBase) || 0;
         S.wx1          = cfg.wx1 || '';
         S.wx2          = cfg.wx2 || '';
         S.equipped     = parseEquipped(cfg.petEquipped);
@@ -1154,6 +1206,8 @@ const App = (() => {
         S.petSpecies      = d.petSpecies || '';
         S.petExpStored    = parseInt(d.petExp) || 0;
         S.petBase         = parseInt(d.petBase) || 0;
+        S.petSpendBase    = d.petSpendBase == null ? null : (parseInt(d.petSpendBase) || 0);
+        S.goalBase        = parseInt(d.goalBase) || 0;
         S.wx1             = d.wx1 || '';
         S.wx2             = d.wx2 || '';
         S.equipped        = parseEquipped(d.petEquipped);
@@ -1282,7 +1336,8 @@ const App = (() => {
     async addEntry(entry) {
       if (S.usingSN) {
         const encoded = { ...entry, icon: encodeForSN(entry.icon) };
-        return snFetch('/entries', { method:'POST', body: JSON.stringify(encoded) });
+        // resent after a lost answer: the server keeps ONE row per local id (entries.client_id)
+        return snFetch('/entries', { method:'POST', retry: true, body: JSON.stringify(encoded) });
       }
       const d = LS.load();
       if (!d.entries[entry.month]) d.entries[entry.month] = [];
@@ -1769,7 +1824,7 @@ const App = (() => {
   function _catCardHtml(c) {
     const pos = c.pts >= 0;
     return `<div class="cat-card ${pos?'positive':'negative'}" role="button" tabindex="0" onclick="App.quickEntry('${c.id}')">
-        <div class="cat-icon">${c.icon || '📌'}</div>
+        <div class="cat-icon">${_escHtml(c.icon || '📌')}</div>
         <div class="cat-name">${_escHtml(c.name || '分类')}</div>
         <div class="cat-pts ${pos?'positive':'negative'}">${pos?'+':''}${c.pts} 分</div>
       </div>`;
@@ -1815,7 +1870,8 @@ const App = (() => {
     if (!el) return;
     const who = S.activeChar, score = activeScore(), info = progressInfo(score, S.mode, activeNegPts());
     const due = _settleDue();
-    const dueTxt = due.older.length ? `${due.older.map(_monthWord).join('、')}还没结算`
+    // an older month left open is 今天's own row, right above: saying it twice on one screen was noise (12-05)
+    const dueTxt = due.older.length ? ''
       : due.end ? '月底快到了 · 记得月末结算' : '';
     el.innerHTML = `<div class="mm-top"><span class="mm-who ${who}">${_escHtml(charDisplayName(who))}</span>`
       + `<span class="mm-num ${score < 0 ? 'neg' : ''}">${score > 0 ? '+' : ''}${score}<small>分</small></span>`
@@ -1849,7 +1905,7 @@ const App = (() => {
     // a month left open
     const due = _settleDue();
     if (due.older.length) row('today-settle', 'settle', '🎯', `${due.older.map(_monthWord).join('、')}还没结算`,
-      '结算以后分数清零，新的一个月重新开始', '去结算', 'App.openSettleModal()');
+      '把它存进历史，下个月从 0 开始', '去结算', 'App.openSettleModal()');
 
     // the garden — the counts are home.js's own rule (one copy of it)
     const g = _gardenToday();
@@ -1954,7 +2010,7 @@ const App = (() => {
   function renderEntries(entries) {
     const list = document.getElementById('entries-list');
     if (!entries.length) {
-      list.innerHTML = `<div class="empty-state"><div class="es-icon">📝</div>本月还没有记录<br>点上方角色选择记分对象</div>`;
+      list.innerHTML = `<div class="empty-state"><div class="es-icon">📝</div>本月还没有记录<br>点下面的 ＋ 记第一笔</div>`;
       return;
     }
 
@@ -1981,7 +2037,7 @@ const App = (() => {
             <div class="entry-cat">${_escHtml((e.catName && e.catName !== 'undefined') ? e.catName : (e.name && e.name !== 'undefined' ? e.name : '自定义'))}</div>
             <div class="entry-desc">${_escHtml(e.desc || '')}</div>
           </div>
-          <span class="entry-char-badge ${charId}">${name}</span>
+          <span class="entry-char-badge ${charId}">${_escHtml(name)}</span>
           <div class="entry-pts ${pos?'positive':'negative'}">${pos?'+':''}${e.pts}</div>
           <div class="entry-edit" onclick="App.openEditEntryModal('${e.id}')">✏️</div>
           <div class="entry-delete" onclick="App.deleteEntry('${e.id}')">🗑️</div>
@@ -2067,7 +2123,7 @@ const App = (() => {
     const wrap1 = document.getElementById('char-img-wrap-1');
     if (wrap1) {
       if (S.charImg1) {
-        wrap1.innerHTML = `<img src="${S.charImg1}" class="char-img-custom" alt="${S.charName1}"/>`;
+        wrap1.innerHTML = `<img src="${_escHtml(S.charImg1)}" class="char-img-custom" alt="${_escHtml(S.charName1 || '')}"/>`;
       } else {
         wrap1.innerHTML = POCHACCO_SVG;
       }
@@ -2076,7 +2132,7 @@ const App = (() => {
     const wrap2 = document.getElementById('char-img-wrap-2');
     if (wrap2) {
       if (S.charImg2) {
-        wrap2.innerHTML = `<img src="${S.charImg2}" class="char-img-custom pink" alt="${S.charName2}"/>`;
+        wrap2.innerHTML = `<img src="${_escHtml(S.charImg2)}" class="char-img-custom pink" alt="${_escHtml(S.charName2 || '')}"/>`;
       } else {
         wrap2.innerHTML = ADAI_SVG;
       }
@@ -2251,8 +2307,28 @@ const App = (() => {
   function checkinEntries(charId = S.activeChar) {
     return S.entries.filter(e => e.catName === CHECKIN_CAT && (e.charId || 'char1') === charId);
   }
+  /* A 月末结算 empties S.entries, and with it every check-in this phone could
+     see: the same day then checked in a second time (+2 again), and the streak
+     started over after every settle (found 12-05). So the phone remembers the
+     check-in dates it has seen, per couple and person, for 70 days. A deleted
+     check-in is forgotten (forgetCheckin). Per phone, like the games' flags
+     (§7.32); a server rule against two on one day is the real guard.        */
+  const CK_SEEN = 'ck_seen_v1';
+  function _ckStore() { try { return JSON.parse(localStorage.getItem(CK_SEEN) || '{}') || {}; } catch { return {}; } }
   function checkinDatesFor(charId) {
-    return new Set(checkinEntries(charId).map(e => e.date));
+    const set = new Set(checkinEntries(charId).map(e => e.date));
+    const all = _ckStore(), k = (S.matchId || 'demo') + '|' + charId, had = all[k] || [];
+    const cut = (() => { const d = now(); d.setDate(d.getDate() - 70); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`; })();
+    had.forEach(d => set.add(d));
+    const keep = [...set].filter(d => /^\d{4}-\d\d-\d\d$/.test(d) && d >= cut).sort();
+    if (keep.join() !== had.join()) { all[k] = keep; try { localStorage.setItem(CK_SEEN, JSON.stringify(all)); } catch {} }
+    return set;
+  }
+  function forgetCheckin(charId, date) {
+    const all = _ckStore(), k = (S.matchId || 'demo') + '|' + charId;
+    if (!all[k]) return;
+    all[k] = all[k].filter(d => d !== date);
+    try { localStorage.setItem(CK_SEEN, JSON.stringify(all)); } catch {}
   }
   function checkinDates() {
     return checkinDatesFor(S.activeChar);
@@ -2301,7 +2377,7 @@ const App = (() => {
         'display:block;text-align:center;font-size:13px;font-weight:700;line-height:1.9;margin:0 0 14px;');
       const w = (charId, color) => {
         const on = (charId === 'char1' ? c1 : c2).has(today);
-        return `<span style="white-space:nowrap;display:inline-block;margin:0 8px;color:${on ? color : '#8A94A6'}">${charId==='char1'?'💙':'🩷'} ${charDisplayName(charId)} ${on?'已签到 ✓':'未签到'}</span>`;
+        return `<span style="white-space:nowrap;display:inline-block;margin:0 8px;color:${on ? color : '#8A94A6'}">${charId==='char1'?'💙':'🩷'} ${_escHtml(charDisplayName(charId))} ${on?'已签到 ✓':'未签到'}</span>`;
       };
       todayEl.innerHTML = w('char1', '#5B9BD5') + w('char2', '#E8609A');
     }
@@ -2559,7 +2635,8 @@ html[data-theme="dark"] .mg-root{background:linear-gradient(180deg,#1E1A33,#2A1C
 .mg-pick{display:flex;align-items:center;gap:14px;width:100%;text-align:left;padding:16px;border-radius:20px;border:1.5px solid rgba(160,130,200,.28);background:rgba(255,255,255,.82);color:inherit;font-family:inherit;cursor:pointer;box-shadow:0 10px 20px -14px rgba(90,60,150,.5)}
 html[data-theme="dark"] .mg-pick{background:rgba(255,255,255,.07);border-color:rgba(200,180,255,.2)}
 .mg-pick:active{transform:scale(.98)}
-.mg-pick .mg-ic{min-width:52px;height:52px;border-radius:16px;display:grid;place-items:center;font-size:28px;background:linear-gradient(180deg,#FFE3EE,#FFD0E2)}
+.mg-pick .mg-ic{min-width:52px;height:52px;border-radius:16px;display:grid;place-items:center;font-size:28px;background:linear-gradient(180deg,#FFE3EE,#FFD0E2);position:relative}
+.mg-pick .mg-ic .mg-anv{position:absolute;right:-6px;top:-6px;width:22px;height:22px;border-radius:50%;display:grid;place-items:center;font:900 13px/1 system-ui,sans-serif;color:#6A4208;background:radial-gradient(circle at 35% 30%,#FFF4C2,#F7C24E 55%,#C98A1E);box-shadow:0 2px 6px rgba(160,100,20,.45),inset 0 -1px 0 rgba(0,0,0,.15);pointer-events:none}
 html[data-theme="dark"] .mg-pick .mg-ic{background:linear-gradient(180deg,#4A2A52,#3B2248)}
 .mg-pick b{display:block;font-size:16.5px;margin-bottom:2px}
 .mg-pick span{font-size:13px;opacity:.78;line-height:1.45;display:block}
@@ -2697,7 +2774,7 @@ html[data-theme="dark"] .pz-size[aria-pressed="true"]{background:linear-gradient
     const together = Object.keys(TOGETHER).map(g => {
       const paid = gamePaidToday(g), max = TOGETHER[g].max;
       return `<button type="button" class="mg-pick" data-g="${g}" onclick="${TOGETHER[g].open}">`
-        + `<span class="mg-ic">${TOGETHER[g].icon}</span><span><b>${TOGETHER[g].name}</b><span>${TOGETHER[g].how}</span>`
+        + `<span class="mg-ic">${TOGETHER[g].icon}${_anvHas(g) ? '<span class="mg-anv" aria-label="两周年纪念">2</span>' : ''}</span><span><b>${TOGETHER[g].name}</b><span>${TOGETHER[g].how}</span>`
         + `<span class="mg-pay${paid >= max ? ' mg-paid' : ''}">${paid >= max ? `今天的 +${max} 分拿满啦 · 还可以随便玩` : `${TOGETHER[g].payHow} · 今天最多 +${max}${paid ? ` · 已拿 +${paid}` : ''}`}</span>`
         + `<span class="mg-best">${TOGETHER[g].note}</span></span></button>`;
     }).join('');
@@ -2745,17 +2822,27 @@ html[data-theme="dark"] .pz-size[aria-pressed="true"]{background:linear-gradient
       // 🏎️ 卡丁车 / 💣 烟花炸弹: the best place and time on each track, the stars and time of each maze, the cups
       kb: () => `kb_prog_${ck()}`,
       // 🪙 the coins won in the games, one counter per device
-      gc: () => `gc_${ck()}` };
+      gc: () => `gc_${ck()}`,
+      // 💞 the gold 「2」: the day each game's two-year piece was cleared in its first week, kept for ever
+      anv: () => `anv_keep_${ck()}` };
     const local = () => ({ v: 1, coop: J(K.coop(), null),
       paid: Object.fromEntries(Object.keys(TOGETHER).map(g => [g, J(K.paid(g), [])])),
       mg: Object.fromEntries(Object.keys(GAMES).map(g => [g, J(K.best(g), null)])),
-      lv: J(K.lv(), []), lvdel: J(K.lvdel(), []), pl: J(K.pl(), {}), kb: J(K.kb(), null), gc: J(K.gc(), {}) });
+      lv: J(K.lv(), []), lvdel: J(K.lvdel(), []), pl: J(K.pl(), {}), kb: J(K.kb(), null), gc: J(K.gc(), {}), anv: J(K.anv(), {}) });
     function mergeGc(a, b) {   // one counter per device, each only grows: the bigger of each (the later day on a tie)
       const out = {};
       for (const src of [a, b]) if (src && typeof src === 'object' && !Array.isArray(src)) for (const [k, e] of Object.entries(src)) {
         if (!/^[a-z0-9]{1,12}$/.test(k) || !e || typeof e !== 'object' || !Number.isInteger(e.t) || e.t < 0) continue;
         const q = out[k], d = String(e.d || '').slice(0, 10);
         if (!q || e.t > q.t || (e.t === q.t && d > q.d)) out[k] = { t: e.t, d, n: Number.isInteger(e.n) && e.n >= 0 ? e.n : 0 };
+      }
+      return out;
+    }
+    function mergeAnv(a, b) {   // 💞 keepsakes: every game either device has, each on the earlier day
+      const out = {};
+      for (const src of [a, b]) if (src && typeof src === 'object' && !Array.isArray(src)) for (const [g, d] of Object.entries(src)) {
+        if (!['kart', 'bomb', 'coop'].includes(g) || !/^\d{4}-\d{2}-\d{2}$/.test(String(d))) continue;
+        if (!out[g] || d < out[g]) out[g] = d;
       }
       return out;
     }
@@ -2829,6 +2916,7 @@ html[data-theme="dark"] .pz-size[aria-pressed="true"]{background:linear-gradient
       if (coop) out.coop = coop;
       const kb = mergeKb(a.kb, b.kb); if (kb) out.kb = kb;
       const gc = mergeGc(a.gc, b.gc); if (Object.keys(gc).length) out.gc = gc;
+      const anv = mergeAnv(a.anv, b.anv); if (Object.keys(anv).length) out.anv = anv;
       return Object.assign(out, { paid, mg, lv, lvdel, pl });
     }
     function writeLocal(m) {
@@ -2838,6 +2926,7 @@ html[data-theme="dark"] .pz-size[aria-pressed="true"]{background:linear-gradient
       W(K.lv(), m.lv); W(K.lvdel(), m.lvdel); W(K.pl(), m.pl);
       if (m.kb) W(K.kb(), m.kb);
       if (m.gc) W(K.gc(), m.gc);
+      if (m.anv) W(K.anv(), m.anv);
     }
     // → true when this phone learned something from another one
     async function run() {
@@ -2896,6 +2985,8 @@ html[data-theme="dark"] .pz-size[aria-pressed="true"]{background:linear-gradient
       names: { cs: charDisplayName('char1'), yy: charDisplayName('char2') },
       online: !!(S.usingSN && S.matchId && S.apiKey),
       pet,
+      // 💞 两年的路: open from the couple's second anniversary (and it stays); counted from their start date; the gold 「2」
+      annivOpen: () => _annivTwoOpen(), startDate: () => String(S.startDate || ''), keep: (g) => _anvKeep(g),
       live: { want: (on) => Live.want('coop', on), send: (e, p) => Live.send(e, p), on: (e, f) => Live.on(e, f), state: () => Live.state() },
       pay: _cgPay,
       coins: (n, label) => gameCoins(n, label),   // 🪙 every level cleared, replays too
@@ -2936,6 +3027,11 @@ html[data-theme="dark"] .pz-size[aria-pressed="true"]{background:linear-gradient
       names: { cs: charDisplayName('char1'), yy: charDisplayName('char2') },
       pay: (g, key, detail) => (TOGETHER[g] ? _cgPay(g, key, detail) : Promise.resolve({ pts: 0, why: 'game' })),
       coins: (n, label) => gameCoins(n, label),   // 🪙 every race won, every maze cleared
+      // 💞 两周年 (2026-12-01): the night city and the heart island open on the couple's second anniversary and stay; the
+      // billboards show the couple's own photos, oldest first — read here at runtime, never written into the game's file
+      annivOpen: () => _annivTwoOpen(),
+      keep: (game) => _anvKeep(game),   // a two-year piece cleared: the gold 「2」 if it's the first week
+      photos: async () => { if (!S.photos || !S.photos.length) { try { S.photos = await Data.getPhotos(); } catch (e) {} } return (S.photos || []).filter(p => p && p.image).map(p => ({ id: p.id, image: p.image, date: p.date || '' })).sort((a, b) => (a.date < b.date ? -1 : a.date > b.date ? 1 : 0)); },
       sync: () => { Prog.sync(); },
       close: () => closeKB(),
       // 🤝 各用自己的手机: the couple's live channel (§7.235), kept up only while the game page is open (event 'kb')
@@ -3261,7 +3357,9 @@ html[data-theme="dark"] .pz-size[aria-pressed="true"]{background:linear-gradient
     _homeP = new Promise((res, rej) => {
       const s = document.createElement('script');
       s.src = 'home.js?v=' + encodeURIComponent(APP_VERSION);
-      s.onload = () => (window.HomeGame ? res() : rej(new Error('home.js')));
+      // (opened in the frame after the one that ran the file: running ~400 KB and laying out the house in one frame was
+      // the slowest frame of the whole opening on a slow phone — smooth-test, 2026-12-06)
+      s.onload = () => { if (!window.HomeGame) return rej(new Error('home.js')); let done = 0; const go = () => { if (!done) { done = 1; res(); } }; requestAnimationFrame(go); setTimeout(go, 150); };
       s.onerror = () => { _homeP = null; rej(new Error('home.js')); };
       document.head.appendChild(s);
     });
@@ -3308,6 +3406,9 @@ html[data-theme="dark"] .pz-size[aria-pressed="true"]{background:linear-gradient
       photo: (id) => { const ph = (S.photos || []).find(x => x && x.id === id); return ph && ph.image ? ph.image : ''; },
       owns: (id) => (S.decorOwned || []).some(r => r.itemId === id),
       buy: async (id, it) => {
+        if ((S.decorOwned || []).some(r => r.itemId === id)) return true;
+        // the wallet as it is now (the partner may have spent in the 小窝 since): see buyDecor
+        try { S.decorOwned = await Data.getDecorOwned(); } catch (e) { return false; }
         if ((S.decorOwned || []).some(r => r.itemId === id)) return true;
         if (nestCoins() < it.price) return false;
         try { await Data.buyHouse(id, it); }
@@ -3703,7 +3804,7 @@ html[data-theme="dark"] .pz-size[aria-pressed="true"]{background:linear-gradient
 
     try {
       const result = await snPublicFetch('/auth/login', {
-        method: 'POST',
+        method: 'POST', retry: true,   // signing in twice is harmless
         body: JSON.stringify({ username, password }),
       });
 
@@ -3832,7 +3933,7 @@ html[data-theme="dark"] .pz-size[aria-pressed="true"]{background:linear-gradient
         }
       }
     } catch (err) {
-      const msg = err.message.includes('409') ? '账号已存在，请直接登录'
+      const msg = err.message.includes('409') ? (err.message.includes('配对码') ? '这个配对码已经用过了，请向 TA 确认' : '账号已存在，请直接登录')
                 : err.message.includes('404') ? '配对码无效，请重新确认'
                 : err.message.includes('400') ? '请填写完整信息'
                 : '注册失败，请稍后再试';
@@ -3913,8 +4014,14 @@ html[data-theme="dark"] .pz-size[aria-pressed="true"]{background:linear-gradient
   }
 
   async function toggleMode() {
-    S.mode = S.mode === 'reward' ? 'punishment' : 'reward';
-    await Data.saveConfig({ mode: S.mode });
+    const mode = S.mode === 'reward' ? 'punishment' : 'reward';
+    // one tap in the middle of 首页's card changed the rules for BOTH phones (12-05): ask first
+    if (!(await showConfirm(mode === 'punishment'
+      ? '切换到惩罚模式？\n两个人这个月都按惩罚表算，对方的手机也会变'
+      : '切换到奖励模式？\n两个人这个月都按奖励表算，对方的手机也会变', false))) return;
+    try { await Data.saveConfig({ mode }); }
+    catch (e) { showToast(_isNetworkError(e) ? '📶 网络断了一下，模式没切换，再点一次' : '😥 模式没切换成功，再试一次'); return; }
+    S.mode = mode;
     renderMode();
     S.score = activeScore();
     renderProgress(S.score);
@@ -4119,8 +4226,10 @@ html[data-theme="dark"] .pz-size[aria-pressed="true"]{background:linear-gradient
   async function deleteEntry(id) {
     if (_stillSaving(id)) return;
     if (!(await showConfirm('确认删除这条记录？'))) return;
+    const gone = S.entries.find(e => String(e.id) === String(id));
     try {
       await Data.deleteEntry(id);
+      if (gone && gone.catName === CHECKIN_CAT) forgetCheckin(gone.charId || 'char1', gone.date);
       showToast('已删除 🗑️');
       await refresh();
     } catch (err) {
@@ -4195,10 +4304,10 @@ html[data-theme="dark"] .pz-size[aria-pressed="true"]{background:linear-gradient
     const charCard = (charId, score, info, outcome) => {
       const name   = charDisplayName(charId);
       const result = outcome
-        ? (S.mode === 'reward' ? `🎊 ${outcome.icon || '🎁'} ${outcome.name}` : `⚠️ ${outcome.icon || '⚠️'} ${outcome.name}`)
-        : '😐 无结果';
+        ? (S.mode === 'reward' ? `🎊 ${_escHtml(outcome.icon || '🎁')} ${_escHtml(outcome.name || '')}` : `⚠️ ${_escHtml(outcome.icon || '⚠️')} ${_escHtml(outcome.name || '')}`)
+        : (S.mode === 'reward' ? '这个月没到奖励' : '没有惩罚 🎉');
       return `<div class="settle-char-card ${charId}">
-        <div class="sc-name">${name}</div>
+        <div class="sc-name">${_escHtml(name)}</div>
         <div class="sc-score">${fmtScore(score)}</div>
         <div class="sc-pct">${info.pct}% 完成</div>
         <div class="sc-result">${result}</div>
@@ -4211,11 +4320,12 @@ html[data-theme="dark"] .pz-size[aria-pressed="true"]{background:linear-gradient
       const anyPunish = S.mode === 'punishment' && (r.o1 || r.o2);
       // A month that already has a history row is being settled AGAIN — the
       // entries were added after its first 结算 — so say what this round is.
-      const tag = month === thisMonth ? '（本月·进行中）'
-                : settledBefore.has(month) ? `（补记 ${monthEntries.length} 条）` : '';
+      // (settle-*: these were .sp-icon/.sp-title, the start page's raised 40px title — §1.1 — which broke 「结算」 in two)
+      const tag = month === thisMonth ? '本月 · 进行中'
+                : settledBefore.has(month) ? `补记 ${monthEntries.length} 条` : '';
       return `<div class="settle-month-block">
-        <div class="sp-icon">${anyReward ? '🎊' : anyPunish ? '😱' : '📊'}</div>
-        <div class="sp-title">${monthLabel(month)} 结算${tag}</div>
+        <div class="settle-icon">${anyReward ? '🎊' : anyPunish ? '😱' : '📊'}</div>
+        <div class="settle-title"><b>${monthLabel(month)}</b> 结算</div>${tag ? `<span class="settle-tag">${tag}</span>` : ''}
         <div class="settle-char-row">
           ${charCard('char1', r.s1, r.i1, r.o1)}
           ${charCard('char2', r.s2, r.i2, r.o2)}
@@ -4230,17 +4340,23 @@ html[data-theme="dark"] .pz-size[aria-pressed="true"]{background:linear-gradient
     }
     if (_settleCurrentGroups.length) {
       if (_settlePastGroups.length) html += '<div class="settle-month-sep"></div>';
-      html += _settleCurrentGroups.map(g => monthBlock(g)).join('<div class="settle-month-sep"></div>');
       // Default: OFF when there are past months to clean up (the common
       // "I forgot to settle" case — don't also close the month they're in),
       // ON when the current month is all there is (the normal month-end flow).
+      // Unticked, this month folds to one dim line: shown full size it looked as
+      // if it would be settled too, and a settle can't be undone (12-05).
       const defaultOn = _settlePastGroups.length === 0;
+      const m = Number(_settleCurrentGroups[0][0].slice(5, 7));
+      html += `<div id="settle-cur" class="settle-cur${defaultOn ? ' on' : ''}">
+        <div class="settle-cur-off">${m} 月还在进行 · 这次不结算</div>
+        <div class="settle-cur-full">${_settleCurrentGroups.map(g => monthBlock(g)).join('<div class="settle-month-sep"></div>')}</div>
+      </div>`;
       html += `<label class="settle-current-opt">
-        <input type="checkbox" id="settle-include-current" ${defaultOn ? 'checked' : ''}/>
-        <span>同时结算本月（${monthLabel(_settleCurrentGroups[0][0])}）——本月还没结束，通常等月底再结算</span>
+        <input type="checkbox" id="settle-include-current" ${defaultOn ? 'checked' : ''} onchange="document.getElementById('settle-cur').classList.toggle('on', this.checked)"/>
+        <span>同时结算本月（${m} 月）——本月还没结束，通常等月底再结算</span>
       </label>`;
     }
-    html += `<div style="font-size:12px;color:var(--sub);margin-top:4px">结算后对应月份积分清零，开始新的一轮</div>`;
+    html += `<div style="font-size:12px;color:var(--sub);margin-top:4px">结算后这个月的分数存进历史，下个月从 0 开始</div>`;
 
     prev.innerHTML = html;
     openModal('modal-settle');
@@ -4396,10 +4512,10 @@ html[data-theme="dark"] .pz-size[aria-pressed="true"]{background:linear-gradient
           }
           return `
           <div class="tier-row ${outcome && outcome.id === r.id ? 'current-tier' : ''}">
-            <div class="tier-icon">${r.icon || '🎁'}</div>
+            <div class="tier-icon">${_escHtml(r.icon || '🎁')}</div>
             <div class="tier-info">
-              <div class="tier-name">${r.name}</div>
-              <div class="tier-desc">${r.desc}</div>
+              <div class="tier-name">${_escHtml(r.name || '')}</div>
+              <div class="tier-desc">${_escHtml(r.desc || '')}</div>
             </div>
             <div class="tier-pts-label tier-pts-reward">≥ ${r.minPts} 分</div>
             ${claimHtml}
@@ -4412,10 +4528,10 @@ html[data-theme="dark"] .pz-size[aria-pressed="true"]{background:linear-gradient
       content.innerHTML = `<div class="tier-table">${
         sorted.map(p => `
           <div class="tier-row ${outcome && outcome.id === p.id ? 'current-tier' : ''}">
-            <div class="tier-icon">${p.icon || '⚠️'}</div>
+            <div class="tier-icon">${_escHtml(p.icon || '⚠️')}</div>
             <div class="tier-info">
-              <div class="tier-name">${p.name}</div>
-              <div class="tier-desc">${p.desc}</div>
+              <div class="tier-name">${_escHtml(p.name || '')}</div>
+              <div class="tier-desc">${_escHtml(p.desc || '')}</div>
             </div>
             <div class="tier-pts-label tier-pts-punish">≥ ${p.minPts} 分</div>
           </div>`).join('')
@@ -4435,6 +4551,11 @@ html[data-theme="dark"] .pz-size[aria-pressed="true"]{background:linear-gradient
       if (S.activeChar === 'char2') r.claimed2 = true; else r.claimed1 = true;
       await showTables();
     } catch (err) {
+      if (_isNetworkError(err)) {   // not resent (a claim is not harmless twice): look again instead of guessing
+        showToast('📶 网络断了一下 · 已重新查看，没领到的话再点一次');
+        Data.init().then(() => showTables()).catch(() => {});
+        return;
+      }
       const msg = err.message.includes('already_claimed')   ? '这个奖励已经领取过了'
                 : err.message.includes('score_not_reached') ? '积分还没达到这个奖励的门槛哦'
                 : '领取失败: ' + err.message;
@@ -4483,10 +4604,10 @@ html[data-theme="dark"] .pz-size[aria-pressed="true"]{background:linear-gradient
           <div class="history-month">${r.month}${round}</div>
           <div class="history-info">
             <div class="history-result" style="font-size:13px">
-              <span class="entry-char-badge char1" style="margin-right:4px">${S.charName1}</span>${fmtS(c1)} → ${r.result1 || r.resultName || '无'}
+              <span class="entry-char-badge char1" style="margin-right:4px">${_escHtml(S.charName1 || '')}</span>${fmtS(c1)} → ${_escHtml(r.result1 || r.resultName || '无')}
             </div>
             <div class="history-result" style="font-size:13px;margin-top:3px">
-              <span class="entry-char-badge char2" style="margin-right:4px">${S.charName2}</span>${fmtS(c2)} → ${r.result2 || '无'}
+              <span class="entry-char-badge char2" style="margin-right:4px">${_escHtml(S.charName2 || '')}</span>${fmtS(c2)} → ${_escHtml(r.result2 || '无')}
             </div>
             <div class="history-score">${r.mode==='reward'?'🏆 奖励':'😈 惩罚'}模式</div>
           </div>
@@ -4509,7 +4630,7 @@ html[data-theme="dark"] .pz-size[aria-pressed="true"]{background:linear-gradient
       try {
         // charId targets the slot being edited, so either partner can set both
         await snFetch('/auth/charimg', { method: 'PUT', body: JSON.stringify({ charImg: data, charId: n === 1 ? 'char1' : 'char2' }) });
-        showToast('📷 图片已同步到 SN！');
+        showToast('📷 头像换好了');
       } catch (err) {
         const msg = err.message.includes('partner_not_found') ? '对方还没注册，暂时无法设置 TA 的头像' : '图片同步失败: ' + err.message.slice(0, 60);
         showToast(msg);
@@ -4523,12 +4644,13 @@ html[data-theme="dark"] .pz-size[aria-pressed="true"]{background:linear-gradient
   }
 
   async function resetCharImg(n) {
+    if (S.usingSN) {   // the server first: a failed reset said 「已重置」 and the picture came back on the next open
+      try { await snFetch('/auth/charimg', { method: 'PUT', body: JSON.stringify({ charImg: '', charId: n === 1 ? 'char1' : 'char2' }) }); }
+      catch (e) { showToast(_isNetworkError(e) ? '📶 网络断了一下，没重置成功，再试一次' : '😥 没重置成功，再试一次'); return; }
+    }
     if (n === 1) S.charImg1 = '';
     else         S.charImg2 = '';
-    if (S.usingSN) {
-      try { await snFetch('/auth/charimg', { method: 'PUT', body: JSON.stringify({ charImg: '', charId: n === 1 ? 'char1' : 'char2' }) }); }
-      catch { /* best effort */ }
-    } else {
+    if (!S.usingSN) {
       await Data.saveConfig({ charImg1: S.charImg1, charImg2: S.charImg2 });
     }
     renderCharacters();
@@ -4576,16 +4698,18 @@ html[data-theme="dark"] .pz-size[aria-pressed="true"]{background:linear-gradient
     if (!S.petSpecies) { openPetAdopt(); return; }
     if (!(await showConfirm(`确定让「${petName()}」重新开始吗？\n等级、经验和小窝币都会清零，可以重新选一只从 0 养起。\n（已买的家具会保留）`))) return;
     try {
-      await _loadStatsSources();
+      if (!(await _loadStatsSources(true))) { showToast('网络不太好，等一下再试'); return; }
       // Need the bag loaded to know what the outgoing pet actually spent —
-      // 重置 is reachable from 设置, which never opens the room.
-      try { S.decorOwned = await Data.getDecorOwned(); } catch { /* keep last known */ }
+      // 重置 is reachable from 设置, which never opens the room. Without it the new pet owed every coin already spent.
+      try { S.decorOwned = await Data.getDecorOwned(); } catch { showToast('网络不太好，等一下再试'); return; }
+      // the room as it is now, not as this phone loaded it at start-up (it would put back the partner's changes)
+      if (S.usingSN) { try { S.equipped = parseEquipped((await snFetch('/config?room=1')).petEquipped); } catch { showToast('网络不太好，等一下再试'); return; } }
       const base = petExpDerived();
       const eq = S.equipped || (S.equipped = defaultEquipped());
       eq.sf = decorSpentTotal();
       S.petSpecies = ''; S.petName = ''; S.petBase = base; S.petExpStored = 0;
       await Data.saveConfig({ petSpecies: '', petName: '', petBase: base, petExp: 0,
-                              petEquipped: JSON.stringify(eq) });
+                              petEquipped: encodeEquipped(eq) });   // the long JSON shape dropped every 置前/置后
       closeModal('modal-settings');
       renderPetBanner();
       showToast('🥚 可以重新领养啦');
@@ -4645,10 +4769,20 @@ html[data-theme="dark"] .pz-size[aria-pressed="true"]{background:linear-gradient
     const label = btn.textContent;
     btn.textContent = '修改中…';
     try {
-      const res = await snFetch('/auth/password', {
-        method: 'PUT',
-        body: JSON.stringify({ currentPassword: cur, newPassword: next }),
-      });
+      let res;
+      try {
+        res = await snFetch('/auth/password', {
+          method: 'PUT', retry: false,   // never twice: the first one revokes the session the second is sent with
+          body: JSON.stringify({ currentPassword: cur, newPassword: next }),
+        });
+      } catch (e) {
+        if (!_isNetworkError(e)) throw e;
+        // the answer was lost: did it change? signing in with the new one tells us, and gives the fresh session
+        const username = localStorage.getItem('sn_username') || '';
+        const r = username ? await snPublicFetch('/auth/login', { method: 'POST', retry: true, body: JSON.stringify({ username, password: next }) }).catch(() => null) : null;
+        if (!r || !r.apiKey) throw e;
+        res = { accessToken: r.apiKey, refreshToken: r.refreshToken };
+      }
       /* Changing the password revokes the session this request was made with,
          so adopt the fresh one the server hands back — otherwise the very
          next request 401s and the app looks broken right after succeeding. */
@@ -4663,7 +4797,8 @@ html[data-theme="dark"] .pz-size[aria-pressed="true"]{background:linear-gradient
       showToast('密码已更新 ✅');
     } catch (err) {
       // 403 = wrong current password; 401 = the session itself is no longer valid
-      if (/\b403\b/.test(err.message))      say('当前密码不对', 'err');
+      if (_isNetworkError(err))             say('网络断了一下，不确定改好了没有。下次登录先试新密码', 'err');
+      else if (/\b403\b/.test(err.message)) say('当前密码不对', 'err');
       else if (/\b401\b/.test(err.message)) say('登录已过期，请重新登录', 'err');
       else                                  say('修改失败，请再试一次', 'err');
     } finally {
@@ -4680,14 +4815,23 @@ html[data-theme="dark"] .pz-size[aria-pressed="true"]{background:linear-gradient
     const startDate   = document.getElementById('cfg-start-date').value  || '';
     const birthday1   = _readBirthdayField(1), birthday2 = _readBirthdayField(2);
     if (birthday1 === null || birthday2 === null) { showToast('📅 生日选了一个不存在的日子，再看一下'); return; }
-    S.rewardTarget    = rewardTarget;
-    S.punishThreshold = punishThreshold;
-    S.charName1       = charName1;
-    S.charName2       = charName2;
-    S.startDate       = startDate;
-    S.birthday1       = birthday1;
-    S.birthday2       = birthday2;
-    await Data.saveConfig({ mode: S.mode, rewardTarget, punishThreshold, charName1, charName2, startDate, birthday1, birthday2, charImg1: S.charImg1, charImg2: S.charImg2 });
+    /* Only what was CHANGED goes to the server (found 12-05). A phone resumed
+       days ago fills this form from its old copy, and sending every field put
+       the partner's newer mode, targets, start date and birthdays back without
+       a word. The mode has its own switch and is never sent from here. And
+       nothing changes on screen until the server has it: a failed save used to
+       show the new names until the next open, then quietly bring the old ones back. */
+    const next = { rewardTarget, punishThreshold, charName1, charName2, startDate, birthday1, birthday2 };
+    const patch = {};
+    for (const k of Object.keys(next)) if (String(next[k] ?? '') !== String(S[k] ?? '')) patch[k] = next[k];
+    if (Object.keys(patch).length) {
+      try { await Data.saveConfig(patch); }
+      catch (e) {
+        showToast(_isNetworkError(e) ? '📶 网络断了一下，设置还没保存，再点一次保存' : '😥 设置没保存成功，再试一次');
+        return;
+      }
+      Object.assign(S, patch);
+    }
     closeModal('modal-settings');
     await refresh();
     renderTogetherBanner();
@@ -4781,27 +4925,37 @@ html[data-theme="dark"] .pz-size[aria-pressed="true"]{background:linear-gradient
     const lw = document.getElementById('lp-weeks');
     if (n1) n1.textContent = S.charName1 || '--';
     if (n2) n2.textContent = S.charName2 || '--';
+    const lbl = pg.querySelector('.love-days-label'), card = pg.querySelector('.love-since-card'), stats = pg.querySelector('.lp-stats');
     if (S.startDate) {
       const days = daysTogether(S.startDate);
       if (dn) dn.textContent = days === null ? '--' : days;
-      if (ly) ly.textContent = days === null ? '--' : Math.floor(days / 365);
-      if (lm) lm.textContent = days >= 0 ? Math.floor(days / 30) : '--';
+      // 1 年 11 个月, not 1 年 · 23 个月: the months are the ones after the whole years (calendar months, local)
+      const [sy, sm, sdd] = S.startDate.split('-').map(Number), t = now();
+      let mAll = (t.getFullYear() - sy) * 12 + (t.getMonth() + 1 - sm) - (t.getDate() < sdd ? 1 : 0);
+      mAll = Math.max(0, mAll);
+      if (ly) ly.textContent = days === null ? '--' : Math.floor(mAll / 12);
+      if (lm) lm.textContent = days === null ? '--' : mAll % 12;
       if (lw) lw.textContent = days >= 0 ? Math.floor(days / 7) : '--';
       if (sd) sd.textContent = S.startDate;
+      if (lbl) lbl.textContent = '天在一起';
+      if (stats) stats.hidden = false;
+      if (card) { card.classList.remove('lp-set'); card.onclick = null; }
     } else {
-      if (dn) dn.textContent = '--';
-      if (ly) ly.textContent = '--';
-      if (lm) lm.textContent = '--';
-      if (lw) lw.textContent = '--';
-      if (sd) sd.textContent = '未设置（可在设置中添加）';
+      // no date yet: say what's missing and take them to it, instead of -- everywhere
+      if (dn) dn.textContent = '💞';
+      if (lbl) lbl.textContent = '从哪天开始的？';
+      if (stats) stats.hidden = true;
+      if (sd) sd.textContent = '点这里设置在一起的日子 →';
+      if (card) { card.classList.add('lp-set'); card.onclick = () => { closeLovePage(); showSettings(); setTimeout(() => document.getElementById('cfg-start-date')?.focus(), 350); }; }
     }
     pg.classList.add('open');
-    loadMemories();   // async fill of the 回忆相册 strip
+    loadMemories(false);   // async fill of the 回忆相册 strip (reused while its links are fresh)
     renderWhisperCard();
     renderBdayMemories();
   }
 
   function closeLovePage() {
+    closePhotoView();
     document.getElementById('love-page')?.classList.remove('open');
   }
 
@@ -4885,6 +5039,8 @@ html[data-theme="dark"] .pz-size[aria-pressed="true"]{background:linear-gradient
     const ta = document.getElementById('letter-compose-text');
     const text = (ta?.value || '').trim();
     if (!text) return;
+    if (_letterSending) return;
+    _letterSending = true;
     try {
       await Data.addLetter({ charId: _me(), text, date: new Date().toISOString(), opened: false });
       renderLetterBanner();
@@ -4893,7 +5049,7 @@ html[data-theme="dark"] .pz-size[aria-pressed="true"]{background:linear-gradient
       await loadLetters();
     } catch (err) {
       showToast('发送失败: ' + err.message);
-    }
+    } finally { _letterSending = false; }
   }
 
   async function openLetterReader(id) {
@@ -4962,11 +5118,15 @@ html[data-theme="dark"] .pz-size[aria-pressed="true"]{background:linear-gradient
   const _show = { idx: 0, timer: null, playing: false, layerFlip: false };
   const SHOW_INTERVAL = 6000;   // ms per photo — keep in sync with the kb-* CSS animations
 
-  async function loadMemories() {
+  // A failed load keeps the photos we had and says so (it used to empty the album). Opening 我们的时光 again within
+  // 3.5 h reuses the list: each load signs new links, so the browser downloaded every photo again (§5).
+  async function loadMemories(force = true) {
+    if (!force && S.photosAt && Date.now() - S.photosAt < 3.5 * 3600e3) { renderMemoryStrip(); return; }
     try {
       S.photos = await Data.getPhotos();
+      S.photosAt = Date.now(); S.photosErr = false;
     } catch (err) {
-      S.photos = [];
+      S.photosErr = true;
     }
     renderMemoryStrip();
   }
@@ -4974,19 +5134,94 @@ html[data-theme="dark"] .pz-size[aria-pressed="true"]{background:linear-gradient
   function renderMemoryStrip() {
     const strip = document.getElementById('lp-mem-strip');
     if (!strip) return;
-    const thumbs = (S.photos || []).map(p =>
-      `<div class="lp-mem-thumb">
-        <img src="${p.image}" alt=""/>
-        <span class="lp-mem-del" onclick="event.stopPropagation();App.deleteMemoryPhoto('${p.id}')">✕</span>
-      </div>`
+    // a tap opens the photo big (📷 viewer); deleting is in there — a ✕ on every thumbnail was a mis-tap away
+    const thumbs = (S.photos || []).map((p, i) =>
+      `<button type="button" class="lp-mem-thumb" onclick="App.viewPhoto(${i})" aria-label="看照片 ${_escHtml(p.date || '')}">
+        <img src="${p.image}" alt="" loading="lazy" decoding="async"/>
+      </button>`
     ).join('');
-    strip.innerHTML = thumbs +
-      `<label class="lp-mem-add">＋
+    // ＋ first: on a full album it was forty photos away. A failed load says so (and keeps what is on screen) —
+    // it used to look like an album with nothing in it.
+    const err = S.photosErr && !(S.photos || []).length
+      ? `<button type="button" class="lp-mem-err" onclick="App._memRetry()">照片没加载出来 · 重试</button>` : '';
+    strip.innerHTML = `<label class="lp-mem-add">＋
         <input type="file" accept="image/*" style="display:none" onchange="App.pickMemoryPhoto(this)"/>
-      </label>`;
+      </label>` + err + thumbs;
     const play = document.getElementById('lp-mem-play');
     if (play) play.style.display = (S.photos || []).length ? '' : 'none';
     _mgDoors();
+  }
+
+  // 📷 one photo big: ‹ › / swipe / arrow keys, the date and caption, 🗑 for it. Above 我们的时光 (z 90).
+  let _pv = null;
+  function viewPhoto(i) {
+    const list = (S.photos || []).filter(p => p && p.image);
+    if (!list.length) return;
+    if (!document.getElementById('lpv-style')) {
+      const st = document.createElement('style'); st.id = 'lpv-style';
+      st.textContent = `.lpv-root{position:fixed;inset:0;z-index:118;background:rgba(12,8,16,.94);display:flex;flex-direction:column;
+        align-items:center;justify-content:center;padding:calc(56px + env(safe-area-inset-top)) 12px calc(86px + env(safe-area-inset-bottom));animation:lpvIn .2s ease}
+        @keyframes lpvIn{from{opacity:0}}
+        .lpv-img{max-width:100%;max-height:100%;object-fit:contain;border-radius:10px;box-shadow:0 10px 40px rgba(0,0,0,.5);touch-action:pan-y;user-select:none;-webkit-user-drag:none}
+        .lpv-top{position:absolute;top:calc(10px + env(safe-area-inset-top));left:12px;right:12px;display:flex;align-items:center;gap:10px;color:#fff}
+        .lpv-n{flex:1;text-align:center;font-weight:800;font-size:14px;opacity:.85}
+        .lpv-btn{min-width:44px;height:44px;border:none;border-radius:22px;background:rgba(255,255,255,.16);color:#fff;font-size:18px;font-weight:800;cursor:pointer}
+        .lpv-cap{position:absolute;left:16px;right:16px;bottom:calc(18px + env(safe-area-inset-bottom));text-align:center;color:#fff;font-size:15px;line-height:1.45}
+        .lpv-cap small{display:block;opacity:.7;font-size:12.5px;margin-top:2px}
+        .lpv-prev,.lpv-next{position:absolute;top:50%;translate:0 -50%;width:44px;height:64px;border:none;border-radius:14px;
+        background:rgba(255,255,255,.14);color:#fff;font-size:28px;cursor:pointer}
+        .lpv-prev{left:8px}.lpv-next{right:8px}
+        @media (hover:none){.lpv-prev,.lpv-next{background:rgba(255,255,255,.08)}}
+        @media (prefers-reduced-motion:reduce){.lpv-root{animation:none}}`;
+      document.head.appendChild(st);
+    }
+    closePhotoView();
+    const root = document.createElement('div');
+    root.className = 'lpv-root'; root.setAttribute('role', 'dialog'); root.setAttribute('aria-label', '照片');
+    document.body.appendChild(root);
+    _pv = { root, i: Math.max(0, Math.min(list.length - 1, i | 0)), x0: null };
+    const draw = () => {
+      const L = (S.photos || []).filter(p => p && p.image);
+      if (!L.length) { closePhotoView(); return; }
+      _pv.i = Math.max(0, Math.min(L.length - 1, _pv.i));
+      const p = L[_pv.i], many = L.length > 1;
+      root.innerHTML = `<div class="lpv-top"><button type="button" class="lpv-btn" data-a="x" aria-label="关闭">✕</button>
+          <div class="lpv-n">${many ? (_pv.i + 1) + ' / ' + L.length : ''}</div>
+          <button type="button" class="lpv-btn" data-a="del" aria-label="删除这张">🗑</button></div>
+        <img class="lpv-img" src="${p.image}" alt="${_escHtml(p.caption || '')}" draggable="false"/>
+        ${many ? '<button type="button" class="lpv-prev" data-a="p" aria-label="上一张">‹</button><button type="button" class="lpv-next" data-a="n" aria-label="下一张">›</button>' : ''}
+        <div class="lpv-cap">${_escHtml(p.caption || '')}<small>${_escHtml(p.date || '')}</small></div>`;
+      const img = root.querySelector('.lpv-img');
+      img.onerror = () => { img.replaceWith(Object.assign(document.createElement('div'), { className: 'lpv-cap', style: 'position:static', textContent: '这张照片没加载出来' })); };
+    };
+    _pv.draw = draw;
+    _pv.step = d => { const n = (S.photos || []).filter(p => p && p.image).length; _pv.i = (_pv.i + d + n) % n; draw(); };
+    root.addEventListener('click', e => {
+      if (_pv.swiped) { _pv.swiped = false; return; }   // the click that ends a swipe is not a tap
+      const a = e.target.closest('[data-a]')?.dataset.a;
+      if (a === 'x' || (!a && e.target === root)) closePhotoView();
+      else if (a === 'p') _pv.step(-1);
+      else if (a === 'n') _pv.step(1);
+      else if (a === 'del') { const p = (S.photos || []).filter(q => q && q.image)[_pv.i]; closePhotoView(); if (p) deleteMemoryPhoto(p.id); }
+    });
+    root.addEventListener('pointerdown', e => { _pv.x0 = e.clientX; });
+    root.addEventListener('pointerup', e => {
+      if (_pv && _pv.x0 != null && Math.abs(e.clientX - _pv.x0) > 50 && !e.target.closest('[data-a]')) { _pv.step(e.clientX < _pv.x0 ? 1 : -1); _pv.swiped = true; setTimeout(() => { if (_pv) _pv.swiped = false; }, 400); }
+      if (_pv) _pv.x0 = null;
+    });
+    _pv.key = e => {
+      if (e.key === 'Escape') { e.stopPropagation(); closePhotoView(); }
+      else if (e.key === 'ArrowLeft') _pv.step(-1);
+      else if (e.key === 'ArrowRight') _pv.step(1);
+    };
+    document.addEventListener('keydown', _pv.key, true);
+    draw();
+    root.querySelector('[data-a="x"]')?.focus();
+  }
+  function closePhotoView() {
+    if (!_pv) return;
+    document.removeEventListener('keydown', _pv.key, true);
+    _pv.root.remove(); _pv = null;
   }
 
   async function pickMemoryPhoto(input) {
@@ -5005,8 +5240,11 @@ html[data-theme="dark"] .pz-size[aria-pressed="true"]{background:linear-gradient
     openModal('modal-memory');
   }
 
+  let _photoSaving = false, _letterSending = false;   // a second tap while the first is on its way saved it twice
   async function saveMemoryPhoto() {
     if (!_pendingPhotoData) return;
+    if (_photoSaving) { showToast('正在上传…'); return; }
+    _photoSaving = true;
     const caption = document.getElementById('memory-caption').value.trim();
     const date    = document.getElementById('memory-date').value || todayStr();
     try {
@@ -5017,7 +5255,7 @@ html[data-theme="dark"] .pz-size[aria-pressed="true"]{background:linear-gradient
       await loadMemories();
     } catch (err) {
       showToast('保存失败: ' + err.message.slice(0, 80));
-    }
+    } finally { _photoSaving = false; }
   }
 
   async function deleteMemoryPhoto(id) {
@@ -5113,6 +5351,25 @@ html[data-theme="dark"] .pz-size[aria-pressed="true"]{background:linear-gradient
   // positive totals plus whatever is currently unsettled. Punishment-mode
   // months store negative "bad behaviour" totals — those aren't contributions,
   // so they're floored at 0 rather than eating into the shared pool.
+  // Points EARNED, month by month, floored per person per month (§9.0): the goal, the pet, the badges and 年度回顾 all
+  // read this one. A 兑换 never lowers it (decided 2026-12-06): a settled month adds back what it spent (history's
+  // charNSpent), a live one leaves its 兑换 out.
+  function earnedByMonth(hist, live) {
+    const per = {};
+    const add = (m, who, p) => { const o = (per[m] ||= { char1: 0, char2: 0 }); o[who] += p; };
+    for (const r of hist || []) {
+      add(r.month, 'char1', (parseInt(r.char1Pts) || 0) + (parseInt(r.char1Spent) || 0));
+      add(r.month, 'char2', (parseInt(r.char2Pts) || 0) + (parseInt(r.char2Spent) || 0));
+    }
+    for (const e of live || []) if (!isPurchaseEntry(e)) add(e.month || String(e.date || '').slice(0, 7), e.charId === 'char2' ? 'char2' : 'char1', parseInt(e.pts) || 0);
+    const out = {};
+    for (const [m, o] of Object.entries(per)) out[m] = Math.max(0, o.char1) + Math.max(0, o.char2);
+    return out;
+  }
+  function lifetimeEarned() { return Object.values(earnedByMonth(S.historyRecords, S.entries)).reduce((a, b) => a + b, 0); }
+  // the pet's points: earned, less the gap stored the first time a phone switched over (net until then)
+  function petPoints() { return S.petSpendBase == null ? lifetimeCombinedPoints() : lifetimeEarned() - S.petSpendBase; }
+  // NET points, the old figure: only the switch-over above still needs it
   function lifetimeCombinedPoints() {
     const settled = (S.historyRecords || []).reduce((sum, r) =>
       sum + Math.max(0, parseInt(r.char1Pts) || 0) + Math.max(0, parseInt(r.char2Pts) || 0), 0);
@@ -5133,7 +5390,7 @@ html[data-theme="dark"] .pz-size[aria-pressed="true"]{background:linear-gradient
       </div>`;
       return;
     }
-    const have = lifetimeCombinedPoints();
+    const have = Math.max(0, lifetimeEarned() - (S.goalBase || 0));   // from when this goal was set
     const pct  = Math.min(100, Math.round((have / S.goalTarget) * 100));
     const done = have >= S.goalTarget;
     card.innerHTML = `<div class="goal-box ${done ? 'done' : ''}" onclick="App.openGoalModal()">
@@ -5160,9 +5417,13 @@ html[data-theme="dark"] .pz-size[aria-pressed="true"]{background:linear-gradient
     const icon   = document.getElementById('goal-icon').value.trim() || '🎯';
     const target = parseInt(document.getElementById('goal-target').value) || 0;
     if (!name || target <= 0) { showToast('请填写目标名称和分数'); return; }
-    S.goalName = name; S.goalIcon = icon; S.goalTarget = target;
+    // a NEW goal counts from the points you have now (it used to be done the moment it was set); renaming one doesn't
+    const fresh = !S.goalTarget;
+    if (fresh && !(await _loadStatsSources(true))) { showToast('网络不太好，等一下再试'); return; }
+    const base = fresh ? lifetimeEarned() : (S.goalBase || 0);
+    S.goalName = name; S.goalIcon = icon; S.goalTarget = target; S.goalBase = base;
     try {
-      await Data.saveConfig({ goalName: name, goalIcon: icon, goalTarget: target });
+      await Data.saveConfig({ goalName: name, goalIcon: icon, goalTarget: target, goalBase: base });
       closeModal('modal-goal');
       renderSharedGoal();
       showToast('🤝 共同目标已设定！');
@@ -5193,7 +5454,7 @@ html[data-theme="dark"] .pz-size[aria-pressed="true"]{background:linear-gradient
     const photos   = (S.photos  || []).length;
     const entries  = S.entries || [];
     const streak   = Math.max(_streakFor('char1'), _streakFor('char2'));
-    const lifetime = lifetimeCombinedPoints();
+    const lifetime = lifetimeEarned();
     const purchases = entries.filter(isPurchaseEntry).length;
     const badMarks  = entries.filter(e => (parseInt(e.pts) || 0) < 0 && !isPurchaseEntry(e)).length;
     const wonReward = hist.some(r => r.mode === 'reward' &&
@@ -5265,29 +5526,45 @@ html[data-theme="dark"] .pz-size[aria-pressed="true"]{background:linear-gradient
   async function _loadStatsSources(force = false) {
     try {
       const heavy = force || !_heavyStatsLoaded;
+      // A failed load is NOT an empty list (Part 2, 2026-12-06): one 504 used to show 「还没有历史记录」 for the whole
+      // session, drop the goal to 0, and hatch a re-adopted egg at Lv.5. A failure keeps what we had, marks nothing
+      // loaded, and is tried again on the next refresh.
+      const FAIL = _LOAD_FAIL, f = (p) => p.catch(() => FAIL);
       const [history, letters, photos, home, ps] = await Promise.all([
-        Data.getHistory().catch(() => []),
-        heavy ? Data.getLetters().catch(() => []) : null,
-        heavy ? Data.getPhotos().catch(() => []) : null,
+        f(Data.getHistory()),
+        heavy ? f(Data.getLetters()) : null,
+        heavy ? f(Data.getPhotos()) : null,
         // the garden's flower count is pet EXP too, so it loads with the other EXP sources
-        heavy ? Data.getGameSave('home').catch(() => null) : null,
+        heavy ? f(Data.getGameSave('home')) : null,
         // 🪙 the partner's coins from the games (their progress save; yours is on this phone, kept by Prog). With the
         // others, not after them: v-110 asked for it once they had all answered — a round trip more on every stats load
         // (§7.41), and late enough at start-up to go out after 继续 (instant-test §8)
-        heavy && S.usingSN ? Data.getGameSave('play', _me() === 'char2' ? 'char1' : 'char2').catch(() => null) : null,
+        heavy && S.usingSN ? f(Data.getGameSave('play', _me() === 'char2' ? 'char1' : 'char2')) : null,
       ]);
-      if (ps && ps.data) S.gcPartner = gcTotal(ps.data.gc);
-      S.historyRecords = history || [];
-      _historyFetched = true;
+      let ok = true;
+      if (ps === FAIL) ok = false;
+      else if (ps && ps.data) { S.gcPartner = gcTotal(ps.data.gc); S.anvPartner = ps.data.anv && typeof ps.data.anv === 'object' ? ps.data.anv : null; }
+      if (history === FAIL) ok = false;
+      else { S.historyRecords = history || []; _historyFetched = true; }
       if (heavy) {
-        if (home) { S.homeSave = home.data || null; S.homeRev = home.rev || 0; }
-        S.letters = letters || [];
-        S.photos  = photos  || [];
-        _heavyStatsLoaded = true;
-        _lettersFresh = true;
+        if (home === FAIL) ok = false; else if (home) { S.homeSave = home.data || null; S.homeRev = home.rev || 0; }
+        if (letters === FAIL) ok = false; else S.letters = letters || [];
+        if (photos === FAIL) ok = false; else { S.photos = photos || []; S.photosAt = Date.now(); }
+        if (ok) { _heavyStatsLoaded = true; _lettersFresh = true; }
       }
+      _statsOk = ok && _heavyStatsLoaded;
+      if (_statsOk) _petSpendBaseOnce();
       renderLetterBanner();
-    } catch (e) { /* best effort — badges just show what we do have */ }
+      return _statsOk;
+    } catch (e) { _statsOk = false; return false; }
+  }
+  // the pet counts points EARNED from 2026-12-06 (a 兑换 never pauses it): the first phone with everything loaded
+  // stores how far earned and net points are apart right now, so the switch moves nobody's pet by a single point
+  function _petSpendBaseOnce() {
+    if (S.petSpendBase != null) return;
+    const d = Math.max(0, lifetimeEarned() - lifetimeCombinedPoints());
+    S.petSpendBase = d;
+    Data.saveConfig({ petSpendBase: d }).catch(() => { S.petSpendBase = null; });
   }
 
   // Right-hand side of the 情书 row: how many letters, and whether one of them
@@ -5318,7 +5595,8 @@ html[data-theme="dark"] .pz-size[aria-pressed="true"]{background:linear-gradient
   function computeYearReview(year, yearEntries) {
     const yr = String(year);
     const hist    = (S.historyRecords || []).filter(r => (r.month || '').startsWith(yr));
-    const letters = (S.letters || []).filter(l => (l.date || '').startsWith(yr));
+    // a letter's date is an instant (ISO, UTC): its LOCAL year, or a letter written on 1 Jan before 08:00 counted last year
+    const letters = (S.letters || []).filter(l => l.date && new Date(l.date).getFullYear() === +yr);
     const photos  = (S.photos  || []).filter(p => (p.date || '').startsWith(yr));
 
     const entries = (yearEntries && yearEntries.length)
@@ -5335,14 +5613,7 @@ html[data-theme="dark"] .pz-size[aria-pressed="true"]{background:linear-gradient
     // A settled month is authoritative from its archived total; an unsettled
     // month is summed from its entries, penalties and shop spending included.
     const settledMonths = new Set(hist.map(r => r.month));
-    const monthTotals = {};
     let settledPts = 0, livePts = 0;
-    // `+=`: a month settled in two rounds has two rows, and `=` kept only one.
-    hist.forEach(r => {
-      const p = Math.max(0, parseInt(r.char1Pts) || 0) + Math.max(0, parseInt(r.char2Pts) || 0);
-      monthTotals[r.month] = (monthTotals[r.month] || 0) + p;
-      settledPts += p;
-    });
     // Is this entry still live, or already inside a history row? The backend
     // says so per entry. "Its month has a history row" was the old guess, and
     // once a month can be settled in more than one round it is wrong: entries
@@ -5354,21 +5625,11 @@ html[data-theme="dark"] .pz-size[aria-pressed="true"]{background:linear-gradient
     // gives 160 while the goal card gives 200, and the two figures drift apart
     // again the moment one partner goes negative — which is the whole bug this
     // was supposed to have fixed.
-    const perChar = {};
-    entries.forEach(e => {
-      if (!isLive(e)) return;                       // already counted above
-      const m = monthOf(e);
-      const who = e.charId === 'char2' ? 'char2' : 'char1';
-      ((perChar[m] ||= {}))[who] = (perChar[m][who] || 0) + (parseInt(e.pts) || 0);
-    });
-    Object.entries(perChar).forEach(([m, byWho]) => {
-      const p = Math.max(0, byWho.char1 || 0) + Math.max(0, byWho.char2 || 0);
-      monthTotals[m] = (monthTotals[m] || 0) + p;
-      livePts += p;
-    });
-    Object.keys(monthTotals).forEach(m => {         // belt and braces
-      if (monthTotals[m] < 0) monthTotals[m] = 0;
-    });
+    // The same per-person, per-month figure as the goal and the pet (earnedByMonth): a month settled in two rounds
+    // is one month, and a 兑换 doesn't count against it.
+    const monthTotals = earnedByMonth(hist, entries.filter(isLive));
+    settledPts = Object.values(earnedByMonth(hist, [])).reduce((a, b) => a + b, 0);
+    livePts = Math.max(0, Object.values(monthTotals).reduce((a, b) => a + b, 0) - settledPts);
 
     let bestMonth = '', bestPts = 0, totalPts = 0;
     Object.entries(monthTotals).forEach(([m, p]) => {
@@ -5401,13 +5662,14 @@ html[data-theme="dark"] .pz-size[aria-pressed="true"]{background:linear-gradient
   let _yearEntriesCache = { year: null, list: [] };
 
   async function showYearReview() {
-    await _loadStatsSources(true);   // exact counts matter here
+    // exact counts matter here: a failed load shows nothing rather than a year of zeros
     const y = now().getFullYear();
+    const list = (await _loadStatsSources(true)) ? await Data.getEntriesOfYear(y).catch(() => null) : null;
+    if (!list) { showToast('网络不太好，等一下再试'); return; }
     // Includes settled entries, which /entries hides — see computeYearReview
-    _yearEntriesCache = { year: y, list: await Data.getEntriesOfYear(y).catch(() => []) };
+    _yearEntriesCache = { year: y, list };
     const r = computeYearReview(y, _yearEntriesCache.list);
-    const daysTogether = S.startDate
-      ? Math.max(0, Math.floor((Date.now() - new Date(S.startDate).getTime()) / 86400000)) : null;
+    const dTog = S.startDate ? daysTogether(S.startDate) : null;   // the same count as 首页 (§7.256)
 
     const stat = (icon, num, label) =>
       `<div class="yr-stat"><div class="yr-stat-ico">${icon}</div>
@@ -5418,7 +5680,7 @@ html[data-theme="dark"] .pz-size[aria-pressed="true"]{background:linear-gradient
       <div class="yr-hero">
         <div class="yr-hero-num">${r.totalPts}</div>
         <div class="yr-hero-lab">今年一起累积的爱心积分</div>
-        <div class="yr-hero-note">已结算 ${r.settledPts} + 本轮 ${r.livePts}（已扣除扣分和商店消费）</div>
+        <div class="yr-hero-note">已结算 ${r.settledPts} + 本轮 ${r.livePts}（已扣除扣分，商店兑换不算）</div>
       </div>
       <div class="yr-grid">
         ${stat('📅', r.checkins, '次签到')}
@@ -5428,7 +5690,7 @@ html[data-theme="dark"] .pz-size[aria-pressed="true"]{background:linear-gradient
       </div>
       ${r.bestMonth ? `<div class="yr-line"><span>🏅 最高分月份</span><b>${monthLabel(r.bestMonth)} · ${r.bestPts} 分</b></div>` : ''}
       ${r.topCat ? `<div class="yr-line"><span>💖 最常做的事</span><b>${_escHtml(r.topCat)} · ${r.topCatN} 次</b></div>` : ''}
-      ${daysTogether != null ? `<div class="yr-line"><span>💑 在一起</span><b>${daysTogether} 天</b></div>` : ''}
+      ${dTog != null ? `<div class="yr-line"><span>💑 在一起</span><b>${dTog} 天</b></div>` : ''}
       ${r.yearPhotos.length
         ? `<button class="yr-play" onclick="App.playYearMemories()">▶️ 播放 ${r.year} 年的回忆（${r.yearPhotos.length} 张）</button>`
         : `<div class="yr-empty">今年还没有回忆照片，去「在一起的时光」添加吧 📷</div>`}
@@ -5481,6 +5743,37 @@ html[data-theme="dark"] .pz-size[aria-pressed="true"]{background:linear-gradient
 
   // What today is, if anything. Takes the date so it is testable without
   // touching the clock, the same way currentTheme()/periodOf() are.
+  // 💞 the two-year pieces in the games (卡丁车 两周年夜城, 烟花炸弹's heart island, 一起回家 两年的路) open on the couple's own
+  // second anniversary — from start_date, the 2/29 rule as below — and stay (the user's picks, 2026-11-29 and 12-01).
+  // No start date known: they stay closed rather than guess.
+  function _annivTwoOpen(d = now()) {
+    if (!S.startDate) return false;
+    const [y, m, dd] = String(S.startDate).slice(0, 10).split('-').map(Number);
+    if (!y || !m || !dd) return false;
+    const yr = y + 2, day = (m === 2 && dd === 29 && !_anvLeap(yr)) ? 28 : dd;
+    return todayStr(d) >= `${yr}-${String(m).padStart(2, '0')}-${String(day).padStart(2, '0')}`;
+  }
+  // 💞 the gold 「2」: a game's two-year piece cleared in its first week (the second anniversary and the 7 days after) is kept
+  // on that game's card for ever — yours (Prog, every device) or your partner's (their progress save, S.anvPartner)
+  function _anvWeek(d = now()) {
+    if (!_annivTwoOpen(d)) return false;
+    const end = new Date(d); end.setDate(end.getDate() - 8);
+    return !_annivTwoOpen(end);   // eight days ago it wasn't open yet: we are in its first eight days (12-24 → 12-31)
+  }
+  function _anvKeep(game) {
+    if (!['kart', 'bomb', 'coop'].includes(game) || !_anvWeek()) return false;
+    const k = `anv_keep_${_me() === 'char2' ? 'yy' : 'cs'}`; let m = {};
+    try { m = JSON.parse(localStorage.getItem(k) || '{}') || {}; } catch (e) {}
+    if (m[game]) return false;
+    m[game] = todayStr(); try { localStorage.setItem(k, JSON.stringify(m)); } catch (e) {}
+    try { Prog.sync(); } catch (e) {}
+    showToast('💞 拿到两周年的金色「2」，会一直留在游戏卡上');
+    return true;
+  }
+  function _anvHas(game) {
+    let m = {}; try { m = JSON.parse(localStorage.getItem(`anv_keep_${_me() === 'char2' ? 'yy' : 'cs'}`) || '{}') || {}; } catch (e) {}
+    return !!(m[game] || (S.anvPartner && S.anvPartner[game]));
+  }
   function annivOccasion(d = now()) {
     if (!S.startDate) return null;
     const [y, m, dd] = String(S.startDate).slice(0, 10).split('-').map(Number);
@@ -7305,7 +7598,7 @@ html[data-theme="dark"] .bdf-warn{background:#33240F;color:#F3C27A}
     const flowers = Math.max(0, +((S.homeSave && S.homeSave.picked) || 0));
     // 🪙 the coins the two of you won in the games: 2 EXP each, so the wallet (EXP / 2) gets every one; they only grow too
     const games = gameCoinsAll();
-    return lifetimeCombinedPoints() + letters * 30 + photos * 20 + months * 100 + flowers * 20 + games * 2;
+    return petPoints() + letters * 30 + photos * 20 + months * 100 + flowers * 20 + games * 2;
   }
 
   // The pet always starts at 0 and grows only from what you do AFTER adopting
@@ -7334,7 +7627,8 @@ html[data-theme="dark"] .bdf-warn{background:#33240F;color:#F3C27A}
     const d = petExpSinceAdoption();
     if (d > (S.petExpStored || 0)) {
       S.petExpStored = d;
-      Data.saveConfig({ petExp: d }).catch(() => {});
+      // with the base it was counted from: a phone still holding the pet from before a re-adoption is ignored
+      Data.saveConfig({ petExp: d, expBase: S.petBase || 0 }).catch(() => {});
     }
   }
 
@@ -8312,7 +8606,8 @@ html[data-theme="dark"] .bdf-warn{background:#33240F;color:#F3C27A}
     if (!name) { showToast('给它取个名字吧'); return; }
     // Everything earned before this moment belongs to the couple's past, not
     // to the pet — snapshot it so the pet genuinely hatches at 0 EXP.
-    await _loadStatsSources();
+    // and only with ALL of it: a history that failed to load once made the new egg Lv.5 (Part 2)
+    if (!(await _loadStatsSources(true))) { showToast('网络不太好，等一下再试'); return; }
     const base = petExpDerived();
     S.petSpecies = key; S.petName = name; S.petBase = base; S.petExpStored = 0;
     try {
@@ -8333,8 +8628,16 @@ html[data-theme="dark"] .bdf-warn{background:#33240F;color:#F3C27A}
     if (!S.petSpecies) { openPetAdopt(); return; }
     document.getElementById('pet-page')?.classList.add('open');
     // Both before the room can be drawn; neither waits for the other.
-    const [, owned] = await Promise.all([_loadStatsSources(), Data.getDecorOwned().catch(() => null)]);
-    S.decorOwned = owned || [];
+    // …and the room as it is NOW: drawing the one loaded at start-up and calling it synced let the first edit save the
+    // old room over the partner's newer piece (Part 2: YY's 落地灯 vanished from both rooms). Same round trip.
+    const [, owned, room] = await Promise.all([_loadStatsSources(), Data.getDecorOwned().catch(() => null),
+      S.usingSN ? snFetch('/config?room=1').catch(() => null) : null]);
+    if (owned) S.decorOwned = owned;                 // a failed load keeps what we had (it emptied the wallet's spend)
+    if (room && room.petSpecies) {
+      S.equipped = parseEquipped(room.petEquipped);
+      S.petName = decodeFromSN(room.petName || '') || S.petName;
+      S.petSpecies = room.petSpecies;
+    }
     renderPetHome();
     _mgDoors();
     _markRoomSynced();
@@ -8487,7 +8790,7 @@ html[data-theme="dark"] .bdf-warn{background:#33240F;color:#F3C27A}
     _petSyncBusy = true;
     try {
       _petSyncAt = Date.now();
-      const cfg = await snFetch('/config');
+      const cfg = await snFetch('/config?room=1');   // just the room: the full answer carries both avatars, every 4–30 s
       const sig = _roomSig(parseEquipped(cfg.petEquipped),
                            decodeFromSN(cfg.petName || ''), cfg.petSpecies || '');
       if (S.roomSig && sig !== S.roomSig) {
@@ -9505,6 +9808,10 @@ html[data-theme="dark"] .bdf-warn{background:#33240F;color:#F3C27A}
   async function buyDecor(id) {
     const it = DECOR[id];
     if (!it || decorOwns(id)) return;
+    // the wallet as it is NOW: the partner may have spent in 我们的家 since this phone loaded the bag, and two phones
+    // could spend the same coins (Part 2). One small GET before a purchase.
+    if (it.price) { try { S.decorOwned = await Data.getDecorOwned(); } catch (e) { showToast('网络不太好，等一下再试'); return; } }
+    if (decorOwns(id)) { showToast('已经拥有了'); return; }
     if (nestCoins() < it.price) { showToast('🪙 小窝币不够，再攒攒'); return; }
     try {
       await Data.buyDecor(id);
@@ -9710,7 +10017,9 @@ html[data-theme="dark"] .bdf-warn{background:#33240F;color:#F3C27A}
   let _confirmResolve = null;
   function showConfirm(message, danger = true) {
     document.getElementById('confirm-message').textContent = message;
-    document.getElementById('confirm-ok-btn').className = danger ? 'btn-danger' : 'btn-primary';
+    const ok = document.getElementById('confirm-ok-btn');
+    ok.className = danger ? 'btn-danger' : 'btn-primary';
+    ok.style.flex = '1';   // .btn-primary is width:100% with no flex — beside 取消 it squeezed it to 「取 / 消」 (背包's 确认使用 since forever)
     const el = document.getElementById('modal-confirm');
     el.classList.add('open');
     el.onclick = e => { if (e.target === el) resolveConfirm(false); };
@@ -9779,6 +10088,7 @@ html[data-theme="dark"] .bdf-warn{background:#33240F;color:#F3C27A}
   }
 
   function showToast(msg, ms) {
+    if (_goneShown && !/另一台设备/.test(String(msg))) return;   // signed out by another device: that is the only news now
     const existing = document.querySelector('.toast');
     if (existing) existing.remove();
     const el = document.createElement('div');
@@ -9797,7 +10107,7 @@ html[data-theme="dark"] .bdf-warn{background:#33240F;color:#F3C27A}
     const titleMap = { category: '✏️ 管理分类', reward: '🏆 管理奖励', punishment: '😈 管理惩罚' };
     document.getElementById('manage-modal-title').textContent = titleMap[type];
     const badge = document.getElementById('manage-sn-badge');
-    badge.textContent = S.usingSN ? '☁️ SN 已连接' : '📱 本地模式';
+    badge.textContent = S.usingSN ? '☁️ 已连上' : '📱 本地模式';
     badge.style.color = S.usingSN ? 'var(--blue)' : 'var(--sub)';
     renderManageList(type);
     openModal('modal-manage');
@@ -9832,10 +10142,10 @@ html[data-theme="dark"] .bdf-warn{background:#33240F;color:#F3C27A}
         : '';
 
       return `<div class="manage-row ${inactive ? 'manage-inactive' : ''}">
-        <span class="manage-icon">${item.icon || '📌'}</span>
+        <span class="manage-icon">${_escHtml(item.icon || '📌')}</span>
         <div class="manage-info">
-          <div class="manage-name">${item.name || '(未命名)'}</div>
-          ${item.desc ? `<div class="manage-sub">${item.desc}</div>` : ''}
+          <div class="manage-name">${_escHtml(item.name || '(未命名)')}</div>
+          ${item.desc ? `<div class="manage-sub">${_escHtml(item.desc)}</div>` : ''}
         </div>
         ${ptsHtml}
         ${activeDot}
@@ -9908,13 +10218,13 @@ html[data-theme="dark"] .bdf-warn{background:#33240F;color:#F3C27A}
         const arr = type === 'category' ? S.categories : type === 'reward' ? S.rewards : S.punishments;
         const idx = arr.findIndex(x => x.id === id);
         if (idx >= 0) arr[idx] = { ...arr[idx], ...data, icon: decodeFromSN(data.icon || '') || '' };
-        showToast('✅ 已更新 → ' + (S.usingSN ? 'SN 已同步' : '本地已保存'));
+        showToast(S.usingSN ? '✅ 已保存' : '✅ 已保存在这台手机');
       } else {
         const created = await Data.addItem(type, data);
         if (type === 'category')   S.categories.push(created);
         else if (type === 'reward') S.rewards.push(created);
         else                        S.punishments.push(created);
-        showToast('✅ 已添加 → ' + (S.usingSN ? 'SN 已同步' : '本地已保存'));
+        showToast(S.usingSN ? '✅ 已添加' : '✅ 已添加在这台手机');
       }
       closeModal('modal-edit-form');
       renderManageList(type);
@@ -9965,8 +10275,11 @@ html[data-theme="dark"] .bdf-warn{background:#33240F;color:#F3C27A}
     // Update score display for the logged-in char
     const scoreEl = document.getElementById('shop-score-num');
     if (scoreEl) {
-      const myScore = S.activeChar === 'char2' ? S.char2Score : S.char1Score;
+      // the buyer is the login (§6), never the whose-points switch: the server charges caller.charId
+      const myScore = _me() === 'char2' ? S.char2Score : S.char1Score;
       scoreEl.textContent = myScore;
+      const lab = document.getElementById('shop-score-label');   // whose points: the shop spends the login's own
+      if (lab) lab.textContent = `${charDisplayName(_me())} 的本月积分`;
     }
     pg.classList.add('open');
     document.documentElement.classList.add('shop-on');
@@ -10033,7 +10346,7 @@ html[data-theme="dark"] .bdf-warn{background:#33240F;color:#F3C27A}
 
   let _shopFetched = false;
   function _drawShopItems(el) {
-    const myScore = S.activeChar === 'char2' ? S.char2Score : S.char1Score;
+    const myScore = _me() === 'char2' ? S.char2Score : S.char1Score;   // the login, like the server (§6)
     const active  = S.shopItems.filter(i => i.active !== false);
     if (!active.length) {
       el.innerHTML = '<div class="shop-empty"><div class="shop-empty-icon">🛍️</div><div class="shop-empty-text">暂无商品，点右上角"管理"添加</div></div>';
@@ -10041,14 +10354,14 @@ html[data-theme="dark"] .bdf-warn{background:#33240F;color:#F3C27A}
     }
     el.innerHTML = `<div class="shop-items-grid">${active.map(item => `
       <div class="shop-item-card${item.active === false ? ' inactive' : ''}">
-        <div class="shop-item-icon">${item.icon || '🎁'}</div>
-        <div class="shop-item-name">${item.name}</div>
-        <div class="shop-item-desc">${item.desc || ''}</div>
+        <div class="shop-item-icon">${_escHtml(item.icon || '🎁')}</div>
+        <div class="shop-item-name">${_escHtml(item.name || '')}</div>
+        <div class="shop-item-desc">${_escHtml(item.desc || '')}</div>
         <div class="shop-item-cost">${item.ptsCost} 分</div>
         <button class="shop-item-buy"
           onclick="App.openBuySheet('${item.id}')"
           ${myScore < item.ptsCost ? 'disabled' : ''}>
-          ${myScore >= item.ptsCost ? '兑换' : '积分不足'}
+          ${myScore >= item.ptsCost ? '兑换' : `还差 ${item.ptsCost - myScore} 分`}
         </button>
       </div>`).join('')}</div>`;
   }
@@ -10102,9 +10415,9 @@ html[data-theme="dark"] .bdf-warn{background:#33240F;color:#F3C27A}
     }
     el.innerHTML = S.bagHistory.map(item => `
       <div class="bag-history-item">
-        <div class="bag-history-icon">${item.itemIcon || '🎁'}</div>
+        <div class="bag-history-icon">${_escHtml(item.itemIcon || '🎁')}</div>
         <div class="bag-history-info">
-          <div class="bag-history-name">${item.itemName}</div>
+          <div class="bag-history-name">${_escHtml(item.itemName || '')}</div>
           <div class="bag-history-meta">兑换: ${item.acquiredDate}  ·  使用: ${item.usedDate}</div>
         </div>
         <div class="bag-history-badge">✅ 已用</div>
@@ -10139,7 +10452,7 @@ html[data-theme="dark"] .bdf-warn{background:#33240F;color:#F3C27A}
       showToast('🎁 兑换成功！');
       // Update score display
       if (result.newScore !== undefined) {
-        if (S.activeChar === 'char2') S.char2Score = result.newScore;
+        if (_me() === 'char2') S.char2Score = result.newScore;
         else S.char1Score = result.newScore;
         S.score = activeScore();
         const scoreEl = document.getElementById('shop-score-num');
@@ -10147,10 +10460,15 @@ html[data-theme="dark"] .bdf-warn{background:#33240F;color:#F3C27A}
       }
       // Switch to bag tab to show the new item
       shopTabSwitch('bag');
+      // the purchase is a 🛒 row in the ledger: read it now, so 首页's badges and 本月 agree with the shop
+      refresh().catch(() => {});
     } catch(e) {
       closeBuySheet();
       const msg = e.message || '';
-      if (msg.includes('insufficient_points')) showToast('😅 积分不足，继续加油！');
+      if (_isNetworkError(e)) {   // not resent (a purchase is not harmless twice): show the bag, so nobody buys it again blind
+        showToast('📶 网络断了一下 · 先看看背包里有没有，再决定要不要重新兑换', 5000);
+        shopTabSwitch('bag'); refresh().catch(() => {});
+      } else if (msg.includes('insufficient_points')) showToast('😅 积分不足，继续加油！');
       else showToast('兑换失败: ' + msg);
     } finally {
       if (btn) { btn.disabled = false; btn.textContent = '确认兑换 🎁'; }
@@ -10179,7 +10497,7 @@ html[data-theme="dark"] .bdf-warn{background:#33240F;color:#F3C27A}
   }
 
   async function openShopManage() {
-    if (!S.usingSN) { showToast('请先连接 ServiceNow'); return; }
+    if (!S.usingSN) { showToast('登录以后才能管理商店'); return; }
     _shopManageSetView('list');
     openModal('modal-shop-manage');
     await _renderShopManageList();
@@ -10211,10 +10529,10 @@ html[data-theme="dark"] .bdf-warn{background:#33240F;color:#F3C27A}
     }
     el.innerHTML = S.shopItems.map(item => `
       <div class="shop-manage-item">
-        <div class="shop-manage-icon">${item.icon || '🎁'}</div>
+        <div class="shop-manage-icon">${_escHtml(item.icon || '🎁')}</div>
         <div class="shop-manage-info">
-          <div class="shop-manage-name">${item.name}${item.active === false ? ' <span style="opacity:0.5;font-size:11px">(已下架)</span>' : ''}</div>
-          <div class="shop-manage-pts">${item.ptsCost} 积分${item.desc ? ' · ' + item.desc : ''}</div>
+          <div class="shop-manage-name">${_escHtml(item.name || '')}${item.active === false ? ' <span style="opacity:0.5;font-size:11px">(已下架)</span>' : ''}</div>
+          <div class="shop-manage-pts">${item.ptsCost} 积分${item.desc ? ' · ' + _escHtml(item.desc) : ''}</div>
         </div>
         <div class="shop-manage-actions">
           <button class="shop-manage-edit" onclick="App.openShopItemForm('${item.id}')">编辑</button>
@@ -10258,7 +10576,7 @@ html[data-theme="dark"] .bdf-warn{background:#33240F;color:#F3C27A}
       if (S.shopTab === 'shop') await _renderShopItems();
     } catch(e) {
       const isNetErr = e.message.includes('fetch') || e.message.includes('network');
-      showToast(isNetErr ? '⚠️ 请先在 SN 创建商品表' : '保存失败: ' + e.message);
+      showToast(isNetErr ? '📶 保存失败，网络不太好，再试一次' : '保存失败: ' + e.message);
     } finally {
       if (saveBtn) { saveBtn.disabled = false; saveBtn.textContent = '保存 ✅'; }
     }
@@ -10336,11 +10654,16 @@ html[data-theme="dark"] .bdf-warn{background:#33240F;color:#F3C27A}
           _bootWarm = null;
           S.usingSN = false;
           Upd.resume();   // a reload for an update can't go back in without the session: the start page returns
-          localStorage.removeItem('sn_api_key');
-          localStorage.removeItem('sn_refresh');
-          localStorage.removeItem('sn_username');
-          localStorage.removeItem('sn_char');
-          localStorage.removeItem('sn_match');
+          /* Only a session the server refused is thrown away. Opening the app with
+             no signal (the MRT, a plane) used to sign you out as well, username and
+             all, so the next open with signal asked for everything again (found 12-05). */
+          if (!_isNetworkError(err)) {
+            localStorage.removeItem('sn_api_key');
+            localStorage.removeItem('sn_refresh');
+            localStorage.removeItem('sn_username');
+            localStorage.removeItem('sn_char');
+            localStorage.removeItem('sn_match');
+          }
           await Data.init();
           await refresh();
         }
@@ -10348,6 +10671,7 @@ html[data-theme="dark"] .bdf-warn{background:#33240F;color:#F3C27A}
     } else {
       S.usingSN    = false;
       S.snInstance = SN_INSTANCE;
+      try { if (sessionStorage.getItem('sn_gone')) { sessionStorage.removeItem('sn_gone'); _loginErr('密码在另一台设备上改过了，请用新密码登录'); } } catch {}
       await Data.init();
       await refresh();
       if (Upd.resume()) { S.snInstance = 'localhost (Demo)'; maybeShowAnniversary(); }   // demo, reloaded for an update
@@ -10505,7 +10829,7 @@ html[data-theme="dark"] .bdf-warn{background:#33240F;color:#F3C27A}
       const list = cats();
       grid.innerHTML = list.length
         ? list.map(c => `<button type="button" class="u3d-cat${c.pts < 0 ? ' neg' : ''}${picked.has(c.id) ? ' on' : ''}" data-id="${_escHtml(c.id)}" aria-pressed="${picked.has(c.id)}"><span class="ic">${_escHtml(c.icon || '📌')}</span>${_escHtml(c.name)}<b>${c.pts > 0 ? '+' : ''}${c.pts}</b></button>`).join('')
-        : `<div class="u3d-empty">还没有${sign > 0 ? '加分' : '扣分'}项目 · 在「快速记分 › 管理」里加</div>`;
+        : `<div class="u3d-empty">还没有${sign > 0 ? '加分' : '扣分'}项目 · 去「积分 › 记分 › ⚙️ 管理」加</div>`;
       const sum = sel.reduce((n, c) => n + c.pts, 0), pts = `${sum > 0 ? '+' : ''}${sum} 分`;
       go.disabled = !sel.length;
       go.textContent = !sel.length ? '点一下选项目，可以多选'
@@ -10860,6 +11184,8 @@ html[data-theme="dark"] .bdf-warn{background:#33240F;color:#F3C27A}
     _setLivelyTest: (ms) => { _lastLively = Date.now() - ms; },
     _busyEditTest: () => _roomBusyEditing(),
     _nextMilestoneTest: (d) => nextMilestone(d),
+    _memRetry: () => loadMemories(true),
+    viewPhoto, closePhotoView,
     _daysTogetherTest: (s, ref) => daysTogether(s, ref ? new Date(ref) : undefined),
     _isNetErrTest: (m) => _isNetworkError(new TypeError(m)),
     _retriesTest: () => NET_RETRIES,
@@ -10873,6 +11199,10 @@ html[data-theme="dark"] .bdf-warn{background:#33240F;color:#F3C27A}
     _wxModeTest: () => wxMode(),
     _flushWeatherTest: () => flushWeather(),
     _noteUpdateTest: () => noteUpdate(),
+    _anvTest: {   // 两周年 (tools/anniv2-test.js): the gate on a given day (and start date), its first week, the gold 「2」
+      open: (iso, start) => { const s0 = S.startDate; if (start !== undefined) S.startDate = start; try { return _annivTwoOpen(new Date(iso)); } finally { S.startDate = s0; } },
+      week: (iso) => _anvWeek(new Date(iso)), keep: (g) => _anvKeep(g), has: (g) => _anvHas(g), partner: (m) => { S.anvPartner = m; },
+    },
     _updTest: () => Upd.state(), _updCheck: () => Upd.check(),   // (tools/update-test.js)   // (tools/version-test.js: the 「已更新到」 note without signing in)
     // host lets a test point snFetch at a mockable origin — demo mode leaves
     // snInstance as 'localhost (Demo)', which makes an unparseable URL, so

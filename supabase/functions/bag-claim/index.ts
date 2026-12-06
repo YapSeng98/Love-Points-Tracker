@@ -38,10 +38,17 @@ serve(async (req) => {
     return json({ error: "score_not_reached", currentScore, required: reward.points || 0 }, 400);
   }
 
-  await admin
+  // Claim it only if it is still unclaimed: two claims at once (a double tap,
+  // or both phones) both pass the check above, and only one may pay.
+  const { data: won, error: claimErr } = await admin
     .from("rewards")
     .update({ [claimedField]: true, [dateField]: today })
-    .eq("id", rewardId);
+    .eq("id", rewardId)
+    .eq("match_id", matchId)
+    .eq(claimedField, false)
+    .select("id");
+  if (claimErr) return json({ error: claimErr.message }, 500);
+  if (!won || won.length === 0) return json({ error: "already_claimed" }, 400);
 
   const { data: bagRow, error } = await admin
     .from("bag")
@@ -59,7 +66,12 @@ serve(async (req) => {
     })
     .select("id")
     .single();
-  if (error || !bagRow) return json({ error: error?.message || "claim failed" }, 500);
+  if (error || !bagRow) {
+    // No item in the bag: give the claim back, or the reward is used up for nothing.
+    await admin.from("rewards").update({ [claimedField]: false, [dateField]: null })
+      .eq("id", rewardId).eq("match_id", matchId);
+    return json({ error: error?.message || "claim failed" }, 500);
+  }
 
   return json({ success: true, bagItemId: bagRow.id }, 201);
 });

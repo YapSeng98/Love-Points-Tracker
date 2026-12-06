@@ -84,7 +84,10 @@ const play: Check = (next, prev) => {   // (prev: the coins below are checked ag
   // grows, never by more than a day's worth in one write, and no day holds more than the day's cap across devices —
   // the app pays at most GC_DAY a day (2 a level), this is what stops a phone from paying itself more.
   if (next.gc !== undefined) {
-    if (!isObj(next.gc) || Object.keys(next.gc).length > 8) return "gc";
+    // 64 devices, not 8: a counter can never be removed, and every new storage that earns a coin adds one (Safari, the
+    // home-screen icon, an iPad, re-adding the icon) — the 9th made every later play save a 400, for good. 64 × ~50 bytes
+    // is ~3 KB of the 16 KB save.
+    if (!isObj(next.gc) || Object.keys(next.gc).length > 64) return "gc";
     const pg = prev && isObj(prev.gc) ? prev.gc : {};
     const days: Record<string, number> = {};
     for (const [k, e] of Object.entries(next.gc)) {

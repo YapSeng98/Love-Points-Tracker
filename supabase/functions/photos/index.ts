@@ -1,5 +1,5 @@
 import "@supabase/functions-js/edge-runtime.d.ts";
-import { serve, json, getCaller } from "../_shared/util.ts";
+import { serve, json, getCaller, allRows } from "../_shared/util.ts";
 
 const BUCKET = "photos";
 const SIGNED_URL_TTL = 60 * 60 * 4; // 4h — long enough for a slideshow session
@@ -19,15 +19,16 @@ serve(async (req) => {
   const { matchId, admin } = caller;
 
   if (req.method === "GET") {
-    // oldest first — the album reads as a story (matches r37)
-    const { data } = await admin
+    // oldest first — the album reads as a story (matches r37). Every row: a
+    // .limit(100) kept the OLDEST hundred, so past it a new photo never showed.
+    // A failed read is a 500, never an empty album.
+    const { data: rows, error } = await allRows<Record<string, any>>((from, to) => admin
       .from("photos")
       .select("id, char, storage_path, caption, date")
       .eq("match_id", matchId)
-      .order("date")
-      .limit(100);
-
-    const rows = data || [];
+      .order("date").order("id")
+      .range(from, to));
+    if (error) return json({ error: "read failed" }, 500);
     // The image itself lives in Storage now; hand back a signed URL in the
     // same `image` field the old base64 API used, so the client can still
     // just drop it into an <img src>.

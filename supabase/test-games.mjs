@@ -161,6 +161,16 @@ async function run() {
   check("a save from an older app keeps the coins", older.status === 200 && gcKept.phone01 && gcKept.phone01.t === 22 && gcKept.ipad002 && gcKept.ipad002.t === 6, JSON.stringify(gcKept));
   check("the partner reads the coins", Object.values((await get(A2, "play", "char1")).data.data.gc || {}).reduce((n, e) => n + e.t, 0) === 28);
   check("the partner can't write them", (await put(A2, (await get(A2, "play", "char1")).data.rev, { ...base, gc: { phone01: { t: 30, d: day, n: 30 } } }, "play", "char1")).status === 403);
+  // 2026-12-06: a 9th device made every later play save a 400, for good (a counter can never be removed)
+  const many = (n) => { const o = { phone01: { t: 22, d: day, n: 22 }, ipad002: { t: 6, d: day, n: 6 } }; for (let k = 0; k < n - 2; k++) o["dev" + k] = { t: 1, d: "2026-11-0" + (1 + (k % 9)), n: 1 }; return o; };
+  rv = (await get(A1, "play", "char1")).data.rev;
+  const nine = await gput(rv, many(9));
+  check("a 9th device's coins are kept", nine.status === 200, `${nine.status} ${JSON.stringify(nine.data.error || "")}`);
+  rv = (await get(A1, "play", "char1")).data.rev;
+  const sixtyFour = await gput(rv, many(64));
+  check("64 devices still save (and fit in the 16 KB)", sixtyFour.status === 200 && JSON.stringify(many(64)).length < 6000, `${sixtyFour.status} ${JSON.stringify(sixtyFour.data.error || "")}`);
+  rv = (await get(A1, "play", "char1")).data.rev;
+  check("65 devices are refused", (await gput(rv, many(65))).status === 400);
   }
 
   section("another couple");

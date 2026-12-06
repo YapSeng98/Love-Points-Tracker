@@ -10,15 +10,19 @@ serve(async (req) => {
   if (!matchId) return json({ error: "not paired" }, 400);
 
   const id = new URL(req.url).searchParams.get("id") || "";
-  const { data: item } = await admin
+  const { data: item, error: itemErr } = await admin
     .from("shop")
-    .select("id, name, icon, pts_cost")
+    .select("id, name, icon, pts_cost, active")
     .eq("id", id)
     .eq("match_id", matchId)
     .maybeSingle();
+  if (itemErr) return json({ error: "read failed" }, 500);
   if (!item) return json({ error: "Not found" }, 404);
-
+  // Taken off the shelf, or a price the editor never allows (it wants ≥ 1):
+  // a negative price would be a purchase that ADDS points.
+  if (item.active === false) return json({ error: "inactive" }, 400);
   const ptsCost = item.pts_cost || 0;
+  if (ptsCost < 1) return json({ error: "bad price" }, 400);
   const body = await req.json().catch(() => ({}));
   const { today, month } = clientDate(body);
 
@@ -28,7 +32,7 @@ serve(async (req) => {
   }
 
   // Deduct points via a negative score entry
-  await admin.from("entries").insert({
+  const { data: paid, error: payErr } = await admin.from("entries").insert({
     match_id: matchId,
     char: charId,
     category_id: null,
@@ -39,7 +43,19 @@ serve(async (req) => {
     note: "兑换：" + (item.name || ""),
     month,
     date: today,
-  });
+  }).select("id").single();
+  if (payErr || !paid) return json({ error: payErr?.message || "buy failed" }, 500);
+  const undo = () => admin.from("entries").delete().eq("id", paid.id).eq("match_id", matchId);
+
+  // Two buys at once (a double tap, or the iPad too) both pass the check
+  // above. Count again with our own deduction in: below zero means another
+  // purchase spent the same points first — take ours back. If both see it,
+  // both are refused, which is the safe way to lose the race.
+  const after = await unsettledScore(admin, matchId, charId!);
+  if (after < 0) {
+    await undo();
+    return json({ error: "insufficient_points", currentScore: after + ptsCost, required: ptsCost }, 400);
+  }
 
   const { data: bagRow, error } = await admin
     .from("bag")
@@ -57,7 +73,10 @@ serve(async (req) => {
     })
     .select("id")
     .single();
-  if (error || !bagRow) return json({ error: error?.message || "buy failed" }, 500);
+  if (error || !bagRow) {
+    await undo();   // no item in the bag: the points must not be gone either
+    return json({ error: error?.message || "buy failed" }, 500);
+  }
 
-  return json({ success: true, bagItemId: bagRow.id, newScore: currentScore - ptsCost }, 201);
+  return json({ success: true, bagItemId: bagRow.id, newScore: after }, 201);
 });

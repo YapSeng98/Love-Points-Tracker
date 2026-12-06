@@ -377,6 +377,7 @@ const PROG = Object.assign({ kart: {}, bomb: {} }, store.get(PKEY, {}));
 const saveProg = () => { store.set(PKEY, PROG); if (HOST && HOST.sync) { try { HOST.sync(); } catch (e) {} } };
 // 🪙 every race won, every maze cleared: 小窝币 for whoever holds the phone (the app keeps the day's cap and says so)
 function coinPay(detail) { if (HOST && HOST.coins) { try { HOST.coins(1, detail); } catch (e) {} } }
+function annivKeep(game) { if (HOST && HOST.keep) { try { HOST.keep(game); } catch (e) {} } }   // 💞 the gold 「2」, if it's the anniversary's first week
 // the first win on a track, the first win of a cup, the first clear of a maze: +1 to whoever holds the phone, at most +3 a day
 function payLine(kind, key, detail) {
   if (!HOST || !HOST.pay) return '';
@@ -519,6 +520,7 @@ function netOpts(g, o) {
   if (!o || typeof o !== 'object') return false;
   if (g === 'kart') {
     if (!TRACKS.some((t) => t.id === o.place) || (o.cls && !CLASSES[o.cls])) return false;
+    if (o.cruise !== undefined && (o.cruise !== true || !TRACKS.find((t) => t.id === o.place).anniv)) return false;   // 兜风: only on 两周年夜城
     if (o.trip && !(Array.isArray(o.trip) && o.trip.length === 2 && o.trip.every((id) => TRACKS.some((t) => t.id === id)))) return false;
     if (o.cup && !(CUPS[o.cup.set] && Number.isInteger(o.cup.i) && o.cup.i >= 0 && o.cup.i < CUPS[o.cup.set].ids.length && CUPS[o.cup.set].ids[o.cup.i] === o.place
       && (!o.cup.pts || Object.entries(o.cup.pts).every(([k, v]) => ['mm', 'cs', 'yy'].includes(k) && fin(v))))) return false;
@@ -1385,11 +1387,36 @@ const TRACKS = [
     pts: [[16, 42], [18, 14], [40, 10], [60, 22], [80, 10], [102, 18], [100, 42], [82, 50], [98, 64], [78, 72], [56, 72], [34, 72], [16, 64]],
     th: { off: '#FFFFFF', off2: '#EEF2FF', road: '#E8DDF6', road2: '#DCCFF0', curbA: '#FFD36E', curbB: '#FFFFFF', out: '#9FD3FF', offV: 12, sky: ['#86B8F2', '#FFE6F1'], far: 'sky', tree: 'puff', deco: 'sparkle', fog: 'rgba(255,230,241,' },
     sky: true, boost: [[0.3, 0.32], [0.74, 0.76]], hearts: [[0.1, 0], [0.4, 2], [0.62, -2], [0.88, 0]], scenery: [['puff', 5], ['balloon', 3], ['island', 2]] },
+  // 💞 两周年夜城 (the user's idea, 2026-11-29): a night drive through a city — downtown, the river and its two bridges, the
+  // park round the fountain at the heart's tip, the hill road, and back under 「两周年快乐」 — on a road that draws a heart on
+  // the map. Opens on the second anniversary and stays (the user's answer A); 比赛 against 闷闷, or 兜风 with no clock.
+  { id: 'city', name: '两周年夜城', icon: '🌃', anniv: true, fw: 124, fh: 104, hw: 4.6, skill: 0.95,
+    what: '<b>两周年夜城</b>：两年的夜里开车穿过城市——市中心、过河的两座桥、公园的喷泉、山上的路，再从「两周年快乐」的横幅下回来。整条路在地图上是一颗心。',
+    pts: [[62.2, 29.8], [68.3, 19.3], [84.8, 11.5], [104.3, 17.3], [113.2, 34.2], [104.7, 53.1], [85.3, 69.8], [68.6, 84.3], [62.3, 93.9], [55.7, 84.6], [39.2, 70.2], [19.7, 53.5], [10.8, 34.6], [19.3, 17.6], [38.7, 11.5], [55.4, 19.0]],
+    th: { off: '#2B2744', off2: '#25213C', road: '#4C466E', road2: '#433E64', curbA: '#FF8FB8', curbB: '#FFE7A8', out: '#1C1932', offV: 12, sky: ['#0D0A28', '#4B2A70'], far: 'citynight', tree: 'lantern', deco: 'star', fog: 'rgba(58,34,92,', night: true, dash: '#FFD6E6' },
+    river: { y: 61.5, amp: 2.2, k: 0.07, w: 3.6 },
+    // districts in order round the heart (by the route's own fraction): what stands there and what the ground is
+    zones: [[0, 0.26, 'down'], [0.26, 0.42, 'river'], [0.42, 0.6, 'park'], [0.6, 0.71, 'river'], [0.71, 0.85, 'hill'], [0.85, 1, 'party']],
+    banners: [0.9, 0.97, 0.12], bills: [[0.88, 1], [0.93, -1], [0.18, -1], [0.62, 1]], fountain: [62, 80], balloon2: [50, 99], fireworks: true,
+    boost: [[0.2, 0.22], [0.7, 0.72]], ramp: 0.48, hearts: [[0.05, 0], [0.16, 2], [0.3, -2], [0.5, 0], [0.64, 2], [0.78, -2], [0.92, 0]], scenery: [['lantern', 1]] },
 ];
+// what each district of 两周年夜城 grows beside the road, and its ground
+const ZONES = {
+  down: { sc: [['tower', 5], ['shop', 4], ['lamp', 2]], ground: ['#3A3554', '#332F4C'] },
+  river: { sc: [['lamp', 4], ['tower', 2], ['cherry', 1]], ground: ['#2E3A4E', '#283447'] },
+  park: { sc: [['cherry', 6], ['lamp', 2], ['bush', 2]], ground: ['#24413B', '#1F3934'] },
+  hill: { sc: [['ntree', 5], ['lantern', 3], ['nhouse', 1]], ground: ['#1F3A33', '#1A322C'] },
+  party: { sc: [['shop', 3], ['balloon', 3], ['lamp', 2]], ground: ['#3E3050', '#372A48'] },
+};
+// 💞 the night city opens on the couple's second anniversary (the app knows their start date) and stays; ?anniv shows it
+// ahead of time for a look. Alone, outside the app, the date decides.
+const annivOn = () => { try { if (/[?&]anniv\b/.test(location.search)) return true; if (HOST && HOST.annivOpen) return !!HOST.annivOpen(); } catch (e) {} return Date.now() >= new Date(2026, 11, 24).getTime(); };
+const tracksOn = () => TRACKS.filter((t) => !t.anniv || annivOn());
 // two cups: the first five, and the four newer places
 const CUPS = { sakura: { name: '樱花杯', icon: '🏆', ids: ['sakura', 'beach', 'snow', 'candy', 'night'] }, cloud: { name: '云朵杯', icon: '☁️', ids: ['autumn', 'park', 'farm', 'sky'] } };
 const cupOf = (id) => (CUPS.cloud.ids.includes(id) ? 'cloud' : 'sakura');
 function buildTrack(def) {
+  if (def.river && !def.water) { const R = def.river; def.water = (x, y) => Math.abs(y - (R.y + Math.sin(x * R.k) * R.amp)) < R.w; }   // 两周年夜城's river: off the road it is water
   const P = def.pts, n = P.length, S = [], per = 40;
   for (let i = 0; i < n; i++) {
     const p0 = P[(i - 1 + n) % n], p1 = P[i], p2 = P[(i + 1) % n], p3 = P[(i + 2) % n];
@@ -1434,21 +1461,36 @@ function buildTrack(def) {
   const near = (x, y) => { let m = 1e9; for (let i = 0; i < N; i += 2) { const s = S[i]; const d = (s.x - x) ** 2 + (s.y - y) ** 2; if (d < m) m = d; } return Math.sqrt(m); };
   const inField = (x, y) => x > 1 && y > 1 && x < def.fw - 1 && y < def.fh - 1;
   const wet = (x, y) => def.water && def.water(x, y + 1);
-  const total = def.scenery.reduce((a, [, w]) => a + w, 0);
-  const kind = () => { let r = rnd() * total; for (const [k, w] of def.scenery) { r -= w; if (r <= 0) return k; } return def.scenery[0][0]; };
+  // what grows here: the track's own list, or (两周年夜城) the district this part of the road runs through
+  const pick = (list) => { const tot = list.reduce((a, [, w]) => a + w, 0); let r = rnd() * tot; for (const [k, w] of list) { r -= w; if (r <= 0) return k; } return list[0][0]; };
+  const zoneAt = (i) => { if (!def.zones) return null; const f = (((i % N) + N) % N) / N, z = def.zones.find(([a, b]) => f >= a && f < b); return z ? ZONES[z[2]] : null; };
+  const nearI = (x, y) => { let m = 1e9, bi = 0; for (let i = 0; i < N; i += 2) { const s = S[i], d = (s.x - x) ** 2 + (s.y - y) ** 2; if (d < m) { m = d; bi = i; } } return bi; };
+  const VAR = { tower: 3, shop: 5 };   // towers and shops come in a few kinds each
+  const kind = (i) => { const z = i == null ? null : zoneAt(i), k = pick(z ? z.sc : def.scenery); return VAR[k] ? k + Math.floor(rnd() * VAR[k]) : k; };
+  const BACK = { tower: 4.2, shop: 1.6 }, back = (k) => BACK[k.replace(/\d$/, '')] || 0, gapOf = (k) => (k.startsWith('tower') ? 4.6 : 0);   // tall things stand further back, so they frame the street instead of leaning over it
   const trees = [];
-  const okTree = (x, y, gap) => inField(x, y) && !wet(x, y) && !trees.some((t) => (t.x - x) ** 2 + (t.y - y) ** 2 < gap * gap) && !signs.some((s) => (s.x - x) ** 2 + (s.y - y) ** 2 < 6);
+  // 两周年夜城's own pieces, in their places before anything random: billboards with your photos, the fountain at the heart's
+  // tip, the giant 「2」 balloon in the middle, lamps along both edges of every bridge
+  (def.bills || []).forEach(([f, side], n2) => { const p2 = at(fr(f), side * (def.hw + 2.6)); trees.push({ x: p2.x, y: p2.y, s: 1, k: 'bill' + (n2 % 4) }); });
+  if (def.fountain) trees.push({ x: def.fountain[0], y: def.fountain[1], s: 1, k: 'fountain' });
+  if (def.balloon2) trees.push({ x: def.balloon2[0], y: def.balloon2[1], s: 1, k: 'balloon2' });
+  if (def.river) for (let i = 0; i < N; i += 7) { if (!def.water(S[i].x, S[i].y)) continue; for (const side of [-1, 1]) { const p2 = at(i, side * (def.hw + 0.7)); trees.push({ x: p2.x, y: p2.y, s: 0.9, k: 'blamp' }); } }
+  // (两周年夜城: the river is a band that wet()'s one point below can miss at its edges, and a tower stood in it — found by
+  // kartbomb-test, 2026-12-02 — so there the spot and the points round it must all be dry; other tracks are as they were)
+  const wetT = (x, y) => wet(x, y) || (def.river && [[0, 0], [0, -1], [1, 0], [-1, 0], [0, 1.6]].some(([dx, dy]) => def.water(x + dx, y + dy)));
+  const okTree = (x, y, gap) => inField(x, y) && !wetT(x, y) && !trees.some((t) => (t.x - x) ** 2 + (t.y - y) ** 2 < gap * gap) && !signs.some((s) => (s.x - x) ** 2 + (s.y - y) ** 2 < 6);
   for (let i = 0; i < N; i += 8) {   // a row along the road, so the speed shows
     const s = S[i];
     for (const side of [-1, 1]) {
       if (rnd() > 0.62) continue;
-      const o = side * (def.hw + 2.6 + rnd() * 2.6), x = s.x - s.ty * o, y = s.y + s.tx * o;
-      if (near(x, y) > def.hw + 2 && okTree(x, y, 2.8)) trees.push({ x, y, s: 0.85 + rnd() * 0.4, k: kind() });
+      const k = kind(i), o = side * (def.hw + 2.6 + rnd() * 2.6 + back(k)), x = s.x - s.ty * o, y = s.y + s.tx * o;
+      if (near(x, y) > def.hw + 2 && okTree(x, y, gapOf(k) || 2.8)) trees.push({ x, y, s: 0.85 + rnd() * 0.4, k });
     }
   }
   for (let k = 0; k < 900 && trees.length < 150; k++) {
     const x = 2 + rnd() * (def.fw - 4), y = 2 + rnd() * (def.fh - 4);
-    if (near(x, y) > def.hw + 4 && okTree(x, y, 3.4)) trees.push({ x, y, s: 0.8 + rnd() * 0.6, k: kind() });
+    const k = kind(def.zones ? nearI(x, y) : null);
+    if (near(x, y) > def.hw + 4 + back(k) && okTree(x, y, gapOf(k) || 3.4)) trees.push({ x, y, s: 0.8 + rnd() * 0.6, k });
   }
   const wallL = new Float32Array(N), wallR = new Float32Array(N);   // how far out the wall is on each side here (0: none)
   const okWall = (i, lat) => { const pp = at(i, lat); return inField(pp.x, pp.y) && !(def.water && def.water(pp.x, pp.y + 1)) && !(fallAt && fallAt(pp.x, pp.y)) && nearRoad(pp.x, pp.y) > Math.abs(lat) - 0.8; };
@@ -1460,10 +1502,15 @@ function buildTrack(def) {
       else if (okWall(i, side * (def.hw + 7.5))) A[i] = def.hw + 7.5;
     }
   }
+  if (def.river) for (let i = 0; i < N; i++) {   // 两周年夜城's bridges: a railing on both sides, right at the road's edge
+    let wet2 = false; for (let q = -5; q <= 5 && !wet2; q++) { const s = S[(i + q + N) % N]; for (const lat of [-def.hw, 0, def.hw]) if (def.water(s.x - s.ty * lat, s.y + s.tx * lat)) { wet2 = true; break; } }
+    if (wet2) { wallL[i] = def.hw + 0.9; wallR[i] = def.hw + 0.9; }
+  }
   function busyNear(i) { for (const rp of ramps) if (Math.abs(((i - rp.i + N + N / 2) % N) - N / 2) < 20) return true; return Math.abs(((i + N / 2) % N) - N / 2) < 30; }
   const boxes = [];
   for (const f of [0.14, 0.47, 0.77]) for (const o of [-2.6, 0, 2.6]) boxes.push(Object.assign(at(fr(f), o), { t: 0 }));
-  return { def, th: def.th, S, N, L, fw: def.fw, fh: def.fh, hw: def.hw, ice, pad, bumpers, trees, boxes, signs, wallL, wallR, piles, wind, fallAt, ramps, hearts, fr, near, bend };
+  const banners = (def.banners || []).map(fr);   // 「两周年快乐」 across the road
+  return { def, th: def.th, S, N, L, fw: def.fw, fh: def.fh, hw: def.hw, ice, pad, bumpers, trees, boxes, signs, wallL, wallR, piles, wind, fallAt, ramps, hearts, banners, fr, near, bend, zoneAt };
 }
 // the track as one picture, then read back as pixels for the floor
 function buildTex(T) {
@@ -1472,6 +1519,17 @@ function buildTex(T) {
   const g = cv.getContext('2d'); g.scale(TX, TX);
   const rnd = seeded(T.def.id.length * 131 + 7);
   g.fillStyle = th.off; g.fillRect(0, 0, T.fw, T.fh);
+  if (T.def.zones) {   // 两周年夜城: each district's own ground, one cell a unit, blended by drawing it small and stretching it
+    const zc = document.createElement('canvas'); zc.width = T.fw; zc.height = T.fh; const zg = zc.getContext('2d');
+    T.zcell = new Array(T.fw * T.fh);
+    for (let y = 0; y < T.fh; y++) for (let x = 0; x < T.fw; x++) {
+      let m = 1e9, bi = 0; for (let i = 0; i < T.N; i += 4) { const s2 = T.S[i], d = (s2.x - x - 0.5) ** 2 + (s2.y - y - 0.5) ** 2; if (d < m) { m = d; bi = i; } }
+      const z = T.zoneAt(bi) || ZONES.down; T.zcell[y * T.fw + x] = z; zg.fillStyle = z.ground[(x * 7 + y * 13) % 5 < 2 ? 1 : 0]; zg.fillRect(x, y, 1, 1);
+    }
+    g.save(); g.imageSmoothingEnabled = true; g.drawImage(zc, 0, 0, T.fw, T.fh); g.restore();
+    g.strokeStyle = 'rgba(255,255,255,.05)'; g.lineWidth = 0.08;   // paving downtown and on the party street
+    for (let y = 0; y < T.fh; y += 2) for (let x = 0; x < T.fw; x += 2) { const z = T.zcell[y * T.fw + x]; if (z !== ZONES.down && z !== ZONES.party) continue; g.strokeRect(x, y, 2, 2); }
+  }
   if (T.def.sky) {   // 云上花园: open sky all round, and a road-wide band of cloud to drive on
     const sk = g.createLinearGradient(0, 0, T.fw, T.fh); sk.addColorStop(0, '#9CCBF7'); sk.addColorStop(1, '#C9B8F2'); g.fillStyle = sk; g.fillRect(0, 0, T.fw, T.fh);
     for (let i = 0; i < 90; i++) { const x = rnd() * T.fw, y = rnd() * T.fh, r = 1 + rnd() * 3; g.fillStyle = `rgba(255,255,255,${0.12 + rnd() * 0.2})`; g.beginPath(); g.arc(x, y, r, 0, TAU); g.fill(); }
@@ -1486,8 +1544,22 @@ function buildTex(T) {
   grain(g, 0, 0, tw, tht, { cell: 4, scale: 1, alpha: th.night ? 0.22 : 0.28, seed: 7 });
   g.restore();
   if (th.stripes) for (let i = -T.fh; i < T.fw; i += 6) { g.fillStyle = 'rgba(255,255,255,.07)'; g.beginPath(); g.moveTo(i, 0); g.lineTo(i + 3, 0); g.lineTo(i + 3 + T.fh * 0.6, T.fh); g.lineTo(i + T.fh * 0.6, T.fh); g.closePath(); g.fill(); }   // mowed lawn
-  for (let i = 0; i < 260; i++) { g.fillStyle = rnd() < 0.5 ? th.off2 : 'rgba(255,255,255,.16)'; g.beginPath(); g.ellipse(rnd() * T.fw, rnd() * T.fh, 0.8 + rnd() * 2.6, 0.5 + rnd() * 1.4, rnd() * 3, 0, TAU); g.fill(); }
-  if (T.def.water) {   // wet sand, foam and the sea
+  for (let i = 0; i < (T.def.zones ? 0 : 260); i++) { g.fillStyle = rnd() < 0.5 ? th.off2 : 'rgba(255,255,255,.16)'; g.beginPath(); g.ellipse(rnd() * T.fw, rnd() * T.fh, 0.8 + rnd() * 2.6, 0.5 + rnd() * 1.4, rnd() * 3, 0, TAU); g.fill(); }
+  if (T.def.river) {   // 两周年夜城's river: stone banks, dark water, the city's lights lying on it
+    const R = T.def.river, edge = (sg) => { g.beginPath(); for (let x = 0; x <= T.fw; x += 0.5) { const y = R.y + Math.sin(x * R.k) * R.amp + sg * R.w; x ? g.lineTo(x, y) : g.moveTo(x, y); } };
+    const band = (w2, col) => { g.beginPath(); for (let x = 0; x <= T.fw; x += 0.5) g.lineTo(x, R.y + Math.sin(x * R.k) * R.amp - w2); for (let x = T.fw; x >= 0; x -= 0.5) g.lineTo(x, R.y + Math.sin(x * R.k) * R.amp + w2); g.closePath(); g.fillStyle = col; g.fill(); };
+    band(R.w + 0.9, '#6E6A86'); band(R.w + 0.45, '#4D4968');
+    const wg = g.createLinearGradient(0, R.y - R.w, 0, R.y + R.w); wg.addColorStop(0, '#1E2A52'); wg.addColorStop(0.5, '#253463'); wg.addColorStop(1, '#1B2548'); band(R.w, wg);
+    for (const sg of [-1, 1]) { edge(sg * 1.0); g.strokeStyle = 'rgba(255,255,255,.18)'; g.lineWidth = 0.16; g.setLineDash([0.9, 0.5]); g.stroke(); g.setLineDash([]); }
+    g.save(); g.globalCompositeOperation = 'lighter';
+    for (let i = 0; i < 70; i++) {   // reflections: warm windows, pink signs, the odd cool light, stretched across the water and broken by ripples
+      const x = rnd() * T.fw, cy = R.y + Math.sin(x * R.k) * R.amp, col = ['255,206,120', '255,140,190', '140,200,255', '255,230,170'][Math.floor(rnd() * 4)], len = R.w * (0.9 + rnd() * 0.9), top = rnd() < 0.5;
+      for (let k = 0; k < 6; k++) { const y = cy + (top ? -R.w + k * len / 6 : R.w - (k + 1) * len / 6); g.fillStyle = `rgba(${col},${0.22 * (1 - k / 7)})`; g.fillRect(x + Math.sin(k * 1.7 + i) * 0.18, y, 0.28 + rnd() * 0.3, len / 6 * 0.7); }
+    }
+    g.restore();
+    g.strokeStyle = 'rgba(190,210,255,.18)'; g.lineWidth = 0.1;
+    for (let i = 0; i < 60; i++) { const x = rnd() * T.fw, y = R.y + Math.sin(x * R.k) * R.amp + (rnd() - 0.5) * R.w * 1.6; g.beginPath(); g.moveTo(x, y); g.quadraticCurveTo(x + 0.7, y - 0.2, x + 1.4, y); g.stroke(); }
+  } else if (T.def.water) {   // wet sand, foam and the sea
     for (const [col, off] of [['#E2C98E', -1.6], ['#FFFFFF', -0.35], ['#58B7E8', 0], ['#3E9FD6', 2.5]]) {
       g.fillStyle = col; g.beginPath(); g.moveTo(0, T.fh);
       for (let x = 0; x <= T.fw; x += 0.5) g.lineTo(x, 66 + Math.sin(x * 0.15) * 1.2 + off);
@@ -1539,6 +1611,25 @@ function buildTex(T) {
   for (let i = 0; i < T.N * 3; i++) {   // the road's grain
     const s = T.S[Math.floor(rnd() * T.N)], o = (rnd() - 0.5) * T.hw * 1.9;
     g.fillStyle = rnd() < 0.5 ? th.road2 : 'rgba(255,255,255,.12)'; g.fillRect(s.x - s.ty * o, s.y + s.tx * o, 0.18 + rnd() * 0.25, 0.12);
+  }
+  if (T.def.river) {   // the bridges: where the road crosses the river, a deck of warm stone with joints across and lamplight on it
+    const wetAt = (i) => { const s2 = T.S[i]; for (const lat of [-T.hw, 0, T.hw]) if (T.def.water(s2.x - s2.ty * lat, s2.y + s2.tx * lat)) return true; return false; };
+    for (let i = 0; i < T.N; i++) {
+      if (!wetAt(i) && !wetAt((i + 3) % T.N) && !wetAt((i - 3 + T.N) % T.N)) continue;
+      const s2 = T.S[i], j = (i + 1) % T.N, s3 = T.S[j];
+      g.strokeStyle = '#8A7F9E'; g.lineWidth = T.hw * 2 + 1.6; g.lineCap = 'butt'; g.beginPath(); g.moveTo(s2.x, s2.y); g.lineTo(s3.x, s3.y); g.stroke();
+      g.strokeStyle = '#6E6487'; g.lineWidth = T.hw * 2; g.beginPath(); g.moveTo(s2.x, s2.y); g.lineTo(s3.x, s3.y); g.stroke();
+      if (i % 3 === 0) { g.strokeStyle = 'rgba(30,20,50,.35)'; g.lineWidth = 0.12; g.beginPath(); g.moveTo(s2.x - s2.ty * T.hw, s2.y + s2.tx * T.hw); g.lineTo(s2.x + s2.ty * T.hw, s2.y - s2.tx * T.hw); g.stroke(); }
+      if (i % 7 === 0) for (const sd of [-1, 1]) { const x = s2.x - s2.ty * sd * (T.hw - 0.8), y = s2.y + s2.tx * sd * (T.hw - 0.8), gr = g.createRadialGradient(x, y, 0, x, y, 2.4); gr.addColorStop(0, 'rgba(255,214,150,.38)'); gr.addColorStop(1, 'rgba(255,214,150,0)'); g.fillStyle = gr; g.beginPath(); g.arc(x, y, 2.4, 0, TAU); g.fill(); }
+    }
+    g.lineCap = 'round';
+  }
+  if (T.def.fountain) {   // the fountain's round plaza and pool, under its picture
+    const [fx, fy] = T.def.fountain;
+    g.fillStyle = '#4E4868'; g.beginPath(); g.arc(fx, fy, 5.2, 0, TAU); g.fill();
+    g.strokeStyle = 'rgba(255,255,255,.08)'; g.lineWidth = 0.1; for (let r = 1.2; r < 5.2; r += 1.1) { g.beginPath(); g.arc(fx, fy, r, 0, TAU); g.stroke(); }
+    const pg = g.createRadialGradient(fx, fy, 0.5, fx, fy, 3.2); pg.addColorStop(0, '#5FA6E0'); pg.addColorStop(1, '#2C4F86'); g.fillStyle = pg; g.beginPath(); g.arc(fx, fy, 3.0, 0, TAU); g.fill();
+    g.strokeStyle = '#C9BFE0'; g.lineWidth = 0.35; g.beginPath(); g.arc(fx, fy, 3.15, 0, TAU); g.stroke();
   }
   const sub = (a, b, lw, col, dash) => { g.beginPath(); for (let i = a, k = 0; i !== b; i = (i + 1) % T.N, k++) { const s = T.S[i]; k ? g.lineTo(s.x, s.y) : g.moveTo(s.x, s.y); } g.strokeStyle = col; g.lineWidth = lw; g.setLineDash(dash || []); g.stroke(); g.setLineDash([]); };
   for (const [a, b] of T.def.ice || []) { sub(T.fr(a), T.fr(b), T.hw * 2 - 0.3, 'rgba(214,240,255,.92)'); sub(T.fr(a), T.fr(b), T.hw * 1.2, 'rgba(255,255,255,.35)', [2, 3]); }
@@ -1650,6 +1741,28 @@ function buildFar(T) {
       if (i % 2) { g.fillStyle = 'rgba(180,225,255,.75)'; g.fillRect(x + w2 * 0.3, y + 2, 4, 50); }
     }
     haze(0.28);
+  } else if (th.far === 'citynight') {   // 两周年夜城: the whole city all round, its glow on the sky, a tower with a heart, the river's lights below
+    const glow = g.createLinearGradient(0, 70, 0, PH); glow.addColorStop(0, 'rgba(255,140,200,0)'); glow.addColorStop(0.6, 'rgba(255,150,190,.28)'); glow.addColorStop(1, 'rgba(255,200,150,.5)'); g.fillStyle = glow; g.fillRect(0, 70, PW, PH - 70);
+    for (let x = 0; x < PW;) {   // far row: tall and hazy
+      const w = 20 + rnd() * 34, h = 70 + rnd() * 80; g.fillStyle = '#3E3570'; g.fillRect(x, PH - 22 - h, w, h + 22);
+      for (let yy = PH - 16 - h; yy < PH - 26; yy += 9) for (let xx = x + 3; xx < x + w - 3; xx += 7) if (rnd() < 0.3) { g.fillStyle = 'rgba(255,214,150,.5)'; g.fillRect(xx, yy, 2.5, 3.5); }
+      x += w + 2;
+    }
+    for (let k = 0; k < 3; k++) {   // three towers that stand out, one with a heart
+      const x = 160 + k * 640 + rnd() * 160, h = 150 + rnd() * 30, w = 26;
+      g.fillStyle = '#2A2456'; g.fillRect(x, PH - 22 - h, w, h + 22); g.fillStyle = '#2A2456'; g.fillRect(x + w / 2 - 2, PH - 40 - h, 4, 20);
+      for (let yy = PH - 14 - h; yy < PH - 26; yy += 8) for (let xx = x + 4; xx < x + w - 4; xx += 6) if (rnd() < 0.55) { g.fillStyle = rnd() < 0.8 ? '#FFD98A' : '#FFB3D1'; g.fillRect(xx, yy, 3, 3.5); }
+      if (k === 1) { const hx = x + w / 2, hy = PH - 50 - h, gr = g.createRadialGradient(hx, hy, 0, hx, hy, 22); gr.addColorStop(0, 'rgba(255,120,170,.7)'); gr.addColorStop(1, 'rgba(255,120,170,0)'); g.fillStyle = gr; g.fillRect(hx - 22, hy - 22, 44, 44); g.fillStyle = '#FF7FAE'; g.beginPath(); g.moveTo(hx, hy + 7); g.bezierCurveTo(hx - 11, hy - 1, hx - 6, hy - 10, hx, hy - 4); g.bezierCurveTo(hx + 6, hy - 10, hx + 11, hy - 1, hx, hy + 7); g.fill(); }
+      else { g.fillStyle = '#FF5A6E'; g.beginPath(); g.arc(x + w / 2, PH - 42 - h, 2.2, 0, TAU); g.fill(); }
+    }
+    for (let x = 0; x < PW;) {   // near row: darker, more windows lit, the odd pink sign
+      const w = 28 + rnd() * 46, h = 34 + rnd() * 70, bg2 = g.createLinearGradient(0, PH - 20 - h, 0, PH); bg2.addColorStop(0, rnd() < 0.5 ? '#2A2552' : '#33295E'); bg2.addColorStop(1, '#16132E'); g.fillStyle = bg2; g.fillRect(x, PH - 20 - h, w, h + 20);
+      for (let yy = PH - 14 - h; yy < PH - 22; yy += 10) for (let xx = x + 5; xx < x + w - 6; xx += 9) if (rnd() < 0.5) { g.fillStyle = rnd() < 0.75 ? '#FFD98A' : rnd() < 0.5 ? '#FFB3D1' : '#9FD8FF'; g.fillRect(xx, yy, 4, 5); }
+      if (rnd() < 0.25) { g.fillStyle = rnd() < 0.5 ? '#FF7FAE' : '#7FD3FF'; g.fillRect(x + 6, PH - 26 - h * 0.5, w - 12, 3); }
+      x += w + 3;
+    }
+    g.fillStyle = 'rgba(255,214,150,.35)'; for (let x = 0; x < PW; x += 6) if (rnd() < 0.5) g.fillRect(x, PH - 10 + rnd() * 3, 3 + rnd() * 5, 1.2);   // the river's lights along the bottom
+    ridge(192, 8, '#17142C', 2);
   } else if (th.far === 'city') {
     const glow = g.createLinearGradient(0, 90, 0, PH); glow.addColorStop(0, 'rgba(255,140,200,0)'); glow.addColorStop(1, 'rgba(255,150,200,.35)'); g.fillStyle = glow; g.fillRect(0, 90, PW, PH - 90);   // the town's light on the sky
     for (let x = 0; x < PW;) { const w = 24 + rnd() * 40, h = 50 + rnd() * 70; g.fillStyle = '#3A3466'; g.fillRect(x, PH - 20 - h, w, h + 20); for (let yy = PH - 14 - h; yy < PH - 24; yy += 10) for (let xx = x + 4; xx < x + w - 4; xx += 8) if (rnd() < 0.25) { g.fillStyle = 'rgba(255,217,138,.55)'; g.fillRect(xx, yy, 3, 4); } x += w + 3; }
@@ -1735,7 +1848,112 @@ function sprite(kind) {
   else if (kind === 'heart') s = mk(1.2, 1.1, (g) => { const gr = g.createRadialGradient(0.45, 0.35, 0.05, 0.6, 0.5, 0.7); gr.addColorStop(0, '#FFD1E1'); gr.addColorStop(1, '#F0457E'); g.fillStyle = gr; g.beginPath(); g.moveTo(0.6, 1.05); g.bezierCurveTo(-0.15, 0.55, 0.05, -0.05, 0.6, 0.3); g.bezierCurveTo(1.15, -0.05, 1.35, 0.55, 0.6, 1.05); g.fill(); g.fillStyle = 'rgba(255,255,255,.7)'; g.beginPath(); g.ellipse(0.35, 0.35, 0.12, 0.08, -0.6, 0, TAU); g.fill(); });
   else if (kind === 'signL' || kind === 'signR') s = mk(2.2, 3, (g) => { g.fillStyle = '#6E6C82'; g.fillRect(0.5, 1.4, 0.16, 1.6); g.fillRect(1.54, 1.4, 0.16, 1.6); g.fillStyle = '#FFD34D'; rr(g, 0.05, 0.2, 2.1, 1.3, 0.18); g.fill(); g.strokeStyle = '#2E2A3C'; g.lineWidth = 0.08; g.stroke(); g.fillStyle = '#2E2A3C'; const d = kind === 'signR' ? 1 : -1; for (const x of [0.75, 1.45]) { g.beginPath(); g.moveTo(x - 0.25 * d, 0.45); g.lineTo(x + 0.15 * d, 0.85); g.lineTo(x - 0.25 * d, 1.25); g.lineTo(x - 0.05 * d, 1.25); g.lineTo(x + 0.35 * d, 0.85); g.lineTo(x - 0.05 * d, 0.45); g.closePath(); g.fill(); } });
   else if (kind === 'jelly') s = mk(2.6, 2.2, (g) => { g.fillStyle = 'rgba(160,230,140,.92)'; g.beginPath(); g.moveTo(0.1, 2.1); g.quadraticCurveTo(0.1, 0.1, 1.3, 0.1); g.quadraticCurveTo(2.5, 0.1, 2.5, 2.1); g.closePath(); g.fill(); g.strokeStyle = '#5DB34A'; g.lineWidth = 0.12; g.stroke(); g.fillStyle = 'rgba(255,255,255,.6)'; g.beginPath(); g.ellipse(0.9, 0.7, 0.35, 0.22, -0.5, 0, TAU); g.fill(); });
+  // ── 两周年夜城 ── lit from the upper right like everything else: the left faces in shade, glow only on real lights
+  else if (/^tower\d$/.test(kind)) {   // glass towers, each its own height, windows and roof light
+    const v = +kind[5], W2 = [5.2, 4.6, 5.8][v], H2 = [15, 12.5, 17][v], glass = [['#4A4F86', '#2C2F5C'], ['#5A4682', '#33284F'], ['#3F5A84', '#243552']][v];
+    s = mk(W2 + 0.4, H2 + 1.6, (g) => {
+      const x0 = 0.2, y0 = 1.6, side = W2 * 0.22;
+      g.fillStyle = '#1C1A33'; g.fillRect(x0, y0, side, H2);   // the shaded side
+      const fg = g.createLinearGradient(x0 + side, 0, x0 + W2, 0); fg.addColorStop(0, glass[0]); fg.addColorStop(1, glass[1]); g.fillStyle = fg; g.fillRect(x0 + side, y0, W2 - side, H2);
+      const r = seeded(v * 97 + 5);
+      for (let y = y0 + 0.6; y < y0 + H2 - 0.5; y += 0.78) for (let x = x0 + side + 0.3; x < x0 + W2 - 0.4; x += 0.62) {
+        const on = r(); if (on < 0.42) continue; g.fillStyle = on > 0.93 ? '#FFB3D1' : on > 0.86 ? '#9FD8FF' : `rgba(255,${200 + Math.floor(r() * 30)},${120 + Math.floor(r() * 40)},${0.55 + r() * 0.4})`; g.fillRect(x, y, 0.36, 0.44);
+      }
+      for (let y = y0 + 0.6; y < y0 + H2 - 0.5; y += 0.78) if (r() < 0.5) { g.fillStyle = 'rgba(255,214,150,.45)'; g.fillRect(x0 + 0.1, y, side - 0.2, 0.3); }
+      g.fillStyle = 'rgba(255,255,255,.12)'; g.fillRect(x0 + W2 - 0.5, y0, 0.18, H2);   // the edge that catches the light
+      g.fillStyle = '#26233F'; g.fillRect(x0 - 0.1, y0 - 0.3, W2 + 0.2, 0.4);
+      if (v === 2) {   // the tallest wears a heart that glows
+        const hx = x0 + W2 * 0.55, hy = 0.9, gr = g.createRadialGradient(hx, hy, 0, hx, hy, 1.4); gr.addColorStop(0, 'rgba(255,120,170,.65)'); gr.addColorStop(1, 'rgba(255,120,170,0)'); g.fillStyle = gr; g.fillRect(hx - 1.4, hy - 1.4, 2.8, 2.8);
+        g.fillStyle = '#FF7FAE'; g.beginPath(); g.moveTo(hx, hy + 0.55); g.bezierCurveTo(hx - 0.9, hy - 0.05, hx - 0.45, hy - 0.75, hx, hy - 0.3); g.bezierCurveTo(hx + 0.45, hy - 0.75, hx + 0.9, hy - 0.05, hx, hy + 0.55); g.fill();
+      } else { g.fillStyle = '#FF5A6E'; g.beginPath(); g.arc(x0 + W2 * 0.6, y0 - 0.55, 0.18, 0, TAU); g.fill(); g.fillStyle = '#3A3656'; g.fillRect(x0 + W2 * 0.6 - 0.04, y0 - 0.5, 0.08, 0.5); }
+    });
+  }
+  else if (/^shop\d$/.test(kind)) {   // two storeys, a striped awning, a warm window and a sign that glows
+    const v = +kind[4], sign = ['奶茶', '花店', '电影院', '甜品', '礼物'][v], hue = [['#FF8FB8', '#E05C8E'], ['#9FE0B0', '#4FA872'], ['#FFD36E', '#D99A2E'], ['#C9A0FF', '#8A5ED8'], ['#7FD3FF', '#3F9AD6']][v];
+    s = mk(5.2, 5.0, (g) => {
+      g.fillStyle = '#3E3858'; g.fillRect(0.2, 0.9, 4.8, 4.1); g.fillStyle = '#2C2843'; g.fillRect(0.2, 0.9, 0.7, 4.1);
+      for (const x of [1.4, 2.6, 3.8]) { g.fillStyle = 'rgba(255,214,150,.75)'; g.fillRect(x, 1.35, 0.7, 0.75); }
+      const sg = g.createRadialGradient(2.6, 2.55, 0.2, 2.6, 2.55, 2.4); sg.addColorStop(0, hue[0] + '88'); sg.addColorStop(1, hue[0] + '00'); g.fillStyle = sg; g.fillRect(0, 1.0, 5.2, 3.0);
+      g.fillStyle = '#231F38'; rr(g, 0.9, 2.2, 3.4, 0.75, 0.2); g.fill(); g.strokeStyle = hue[0]; g.lineWidth = 0.08; rr(g, 0.9, 2.2, 3.4, 0.75, 0.2); g.stroke();
+      g.fillStyle = '#FFF4FA'; g.font = '700 0.52px "PingFang SC","Noto Sans SC",sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.shadowColor = hue[0]; g.shadowBlur = 0.3; g.fillText(sign, 2.6, 2.6); g.shadowBlur = 0;
+      for (let i = 0; i < 6; i++) { g.fillStyle = i % 2 ? '#FFFFFF' : hue[1]; g.beginPath(); g.moveTo(0.2 + i * 0.8, 3.1); g.lineTo(1.0 + i * 0.8, 3.1); g.lineTo(1.1 + i * 0.8, 3.5); g.lineTo(0.3 + i * 0.8, 3.5); g.closePath(); g.fill(); }
+      g.fillStyle = 'rgba(255,224,170,.9)'; g.fillRect(1.0, 3.6, 3.2, 1.25); g.fillStyle = 'rgba(80,50,60,.35)'; g.fillRect(2.5, 3.6, 0.1, 1.25);
+      g.fillStyle = 'rgba(255,255,255,.1)'; g.fillRect(4.8, 0.9, 0.16, 4.1);
+    });
+  }
+  else if (kind === 'lamp' || kind === 'blamp') {   // a street lamp; on a bridge, an older one with two globes
+    const two = kind === 'blamp';
+    s = mk(two ? 2.4 : 1.8, 6.2, (g) => {
+      const cx = two ? 1.2 : 0.9, glowAt = (x, y) => { const gr = g.createRadialGradient(x, y, 0, x, y, 0.9); gr.addColorStop(0, 'rgba(255,220,150,.85)'); gr.addColorStop(1, 'rgba(255,220,150,0)'); g.fillStyle = gr; g.fillRect(x - 0.9, y - 0.9, 1.8, 1.8); g.fillStyle = '#FFF0C8'; g.beginPath(); g.arc(x, y, 0.24, 0, TAU); g.fill(); };
+      g.fillStyle = '#2F2B47'; g.fillRect(cx - 0.08, 1.2, 0.16, 5.0); g.fillStyle = '#3E3A5C'; g.fillRect(cx - 0.22, 5.8, 0.44, 0.4);
+      if (two) { g.strokeStyle = '#2F2B47'; g.lineWidth = 0.12; g.beginPath(); g.moveTo(cx - 0.75, 1.15); g.quadraticCurveTo(cx, 0.75, cx + 0.75, 1.15); g.stroke(); glowAt(cx - 0.75, 1.3); glowAt(cx + 0.75, 1.3); }
+      else glowAt(cx, 1.05);
+    });
+  }
+  else if (kind === 'ntree') s = mk(4.2, 6.2, (g) => {   // the hill road's trees at night: dark, round, a string of lights wound through
+    const tr = g.createLinearGradient(1.85, 0, 2.35, 0); tr.addColorStop(0, '#6E5440'); tr.addColorStop(1, '#3E2E22'); g.fillStyle = tr; rr(g, 1.85, 3.4, 0.5, 2.8, 0.2); g.fill();
+    for (const [x, y, r] of [[2.6, 3.3, 0.95], [1.5, 3.3, 0.9]]) puff(g, x, y, r, '#3F6E5A', '#1B3A30');
+    for (const [x, y, r] of [[2.1, 2.4, 1.6], [1.2, 2.7, 1.0], [3.0, 2.7, 1.0], [2.1, 1.25, 1.1]]) puff(g, x, y, r, '#5A9478', '#24493A');
+    for (const [x, y, c] of [[1.0, 2.6, '#FFE7A8'], [1.7, 2.0, '#FFB3D1'], [2.5, 1.6, '#FFE7A8'], [3.1, 2.5, '#9FD8FF'], [2.3, 3.0, '#FFE7A8'], [1.4, 3.4, '#FFB3D1'], [2.9, 3.4, '#FFE7A8'], [2.0, 1.0, '#FFE7A8']]) { const gr = g.createRadialGradient(x, y, 0, x, y, 0.28); gr.addColorStop(0, c); gr.addColorStop(1, 'rgba(255,255,255,0)'); g.fillStyle = gr; g.beginPath(); g.arc(x, y, 0.28, 0, TAU); g.fill(); }
+  });
+  else if (kind === 'bush') s = mk(3.2, 2.2, (g) => { puff(g, 1.6, 1.3, 0.95, '#4E8C6E', '#24493A'); puff(g, 0.9, 1.5, 0.7, '#4E8C6E', '#24493A'); puff(g, 2.3, 1.5, 0.7, '#447F63', '#1E4033'); for (const [x, y, c] of [[0.7, 1.2, '#FFE7A8'], [1.3, 0.7, '#FFB3D1'], [1.9, 1.1, '#FFE7A8'], [2.5, 1.3, '#9FD8FF'], [1.6, 1.6, '#FFE7A8'], [1.1, 1.8, '#FFB3D1']]) { g.fillStyle = c; g.beginPath(); g.arc(x, y, 0.09, 0, TAU); g.fill(); } });
+  else if (kind === 'fountain') s = mk(7, 6, (g) => {   // tiers and jets lit from below; the pool itself is on the ground
+    const lit = (x, y, w, h, a, b) => { const gr = g.createLinearGradient(x, 0, x + w, 0); gr.addColorStop(0, b); gr.addColorStop(0.65, a); gr.addColorStop(1, b); g.fillStyle = gr; g.fillRect(x, y, w, h); };
+    lit(2.6, 3.6, 1.8, 1.6, '#D8CFEA', '#8E84AE'); lit(1.6, 4.9, 3.8, 0.45, '#E6DEF4', '#9A90BA'); lit(3.2, 2.0, 0.6, 1.7, '#D8CFEA', '#8E84AE'); lit(2.4, 1.85, 2.2, 0.35, '#E6DEF4', '#9A90BA');
+    g.strokeStyle = 'rgba(170,220,255,.85)'; g.lineWidth = 0.14; g.lineCap = 'round';
+    for (const d of [-1, 1]) { g.beginPath(); g.moveTo(3.5, 1.4); g.quadraticCurveTo(3.5 + d * 1.6, -0.2, 3.5 + d * 2.6, 3.5); g.stroke(); g.beginPath(); g.moveTo(3.5, 3.4); g.quadraticCurveTo(3.5 + d * 2.0, 2.0, 3.5 + d * 3.1, 5.0); g.stroke(); }
+    g.beginPath(); g.moveTo(3.5, 1.9); g.lineTo(3.5, 0.15); g.stroke();
+    const gl = g.createRadialGradient(3.5, 4.2, 0.2, 3.5, 4.2, 3.4); gl.addColorStop(0, 'rgba(140,210,255,.35)'); gl.addColorStop(1, 'rgba(140,210,255,0)'); g.fillStyle = gl; g.fillRect(0, 0.8, 7, 5.2);
+    g.fillStyle = 'rgba(255,255,255,.9)'; for (const [x, y] of [[1.0, 3.4], [6.0, 3.5], [0.5, 4.9], [6.5, 4.9], [3.5, 0.2], [2.0, 1.0], [5.0, 1.0]]) { g.beginPath(); g.arc(x, y, 0.09, 0, TAU); g.fill(); }
+  });
+  else if (kind === 'balloon2') s = mk(9, 15.5, (g) => {   // the giant gold 「2」 on a short string over the park, three small balloons tied with it
+    g.strokeStyle = 'rgba(255,230,190,.55)'; g.lineWidth = 0.08; g.beginPath(); g.moveTo(4.6, 10.6); g.bezierCurveTo(5.2, 12.4, 4.0, 13.8, 4.6, 15.5); g.stroke();
+    const two = new Path2D('M1.4 3.3 C1.4 0.6 7.6 0.4 7.6 3.6 C7.6 5.6 5.4 6.6 3.8 8.4 L7.8 8.4 L7.8 10.4 L1.0 10.4 L1.0 8.8 C3.0 6.6 5.2 5.2 5.2 3.8 C5.2 2.4 3.6 2.4 3.6 3.6 Z');
+    g.save(); g.shadowColor = 'rgba(255,190,90,.7)'; g.shadowBlur = 0.9; const gg = g.createLinearGradient(1, 1, 8, 10); gg.addColorStop(0, '#FFF1B8'); gg.addColorStop(0.45, '#F7C24E'); gg.addColorStop(1, '#C98A1E'); g.fillStyle = gg; g.fill(two); g.restore();
+    g.strokeStyle = '#B07414'; g.lineWidth = 0.12; g.stroke(two);
+    g.fillStyle = 'rgba(255,255,255,.7)'; g.beginPath(); g.ellipse(5.6, 2.6, 0.5, 0.95, 0.5, 0, TAU); g.fill(); g.beginPath(); g.ellipse(6.4, 9.3, 0.7, 0.22, 0, 0, TAU); g.fill();
+    for (const [x, y, c] of [[2.0, 11.8, '#FF8FB8'], [7.0, 11.4, '#FFE7A8'], [2.9, 13.0, '#9FD8FF']]) { const gr = g.createRadialGradient(x - 0.25, y - 0.3, 0.05, x, y, 0.75); gr.addColorStop(0, '#FFFFFF'); gr.addColorStop(1, c); g.fillStyle = gr; g.beginPath(); g.ellipse(x, y, 0.62, 0.75, 0, 0, TAU); g.fill(); g.strokeStyle = 'rgba(255,230,190,.4)'; g.lineWidth = 0.05; g.beginPath(); g.moveTo(x, y + 0.75); g.lineTo(4.6, 14.2); g.stroke(); }
+  });
+  else if (/^bill\d$/.test(kind)) s = billSprite(+kind[4], mk);   // a billboard with one of your photos (or a drawing until it loads)
   SPRITES[kind] = s; return s;
+}
+// 两周年夜城's billboards: the n-th of the couple's photos (handed in by the app, read at runtime — never in this public
+// file), framed in lights on two posts; until one is there, a drawing of the two of you with the day count.
+const BILL_IMG = [];
+// the couple's first four photos (oldest first), asked of the app once per visit; each one that arrives replaces its drawing
+// on the billboards, in a race already running too (game.dropTree). A photo that can't be read stays a drawing.
+let billLoad = null;
+function loadBills() {
+  if (billLoad || !HOST || !HOST.photos) return billLoad;
+  billLoad = Promise.resolve().then(() => HOST.photos()).then((list) => {
+    (list || []).slice(0, 4).forEach((ph, n) => {
+      const put = (img) => { BILL_IMG[n] = img; delete SPRITES['bill' + n]; for (const k of Object.keys(FOGSP)) if (k.startsWith('bill' + n)) delete FOGSP[k]; if (game && game.dropTree) game.dropTree('bill' + n); };
+      const img = new Image(); img.crossOrigin = 'anonymous';
+      img.onload = () => put(img);
+      img.onerror = () => { const im2 = new Image(); im2.onload = () => put(im2); im2.src = ph.image; };   // (no CORS: drawn anyway; nothing reads these pixels back)
+      img.src = ph.image;
+    });
+  }).catch(() => {});
+  return billLoad;
+}
+const CLEAR = { balloon2: 1, bill0: 1, bill1: 1, bill2: 1, bill3: 1, blamp: 1, lamp: 1 };
+function billSprite(n, mk) {
+  return mk(6.4, 6.6, (g) => {
+    g.fillStyle = '#2C2843'; g.fillRect(1.3, 4.2, 0.22, 2.4); g.fillRect(4.9, 4.2, 0.22, 2.4);
+    g.fillStyle = '#1E1B33'; rr(g, 0.2, 0.2, 6.0, 4.3, 0.25); g.fill();
+    const img = BILL_IMG[n];
+    g.save(); rr(g, 0.5, 0.5, 5.4, 3.7, 0.15); g.clip();
+    if (img) { const ar = img.width / img.height, bw = 5.4, bh = 3.7; let w = bw, h = bw / ar; if (h < bh) { h = bh; w = bh * ar; } g.drawImage(img, 0.5 + (bw - w) / 2, 0.5 + (bh - h) / 2, w, h); }
+    else {
+      const bg = g.createLinearGradient(0, 0.5, 0, 4.2); bg.addColorStop(0, ['#FFB8D6', '#FFD9A8', '#C9B8FF', '#A8E0FF'][n]); bg.addColorStop(1, '#FFF4FA'); g.fillStyle = bg; g.fillRect(0.5, 0.5, 5.4, 3.7);
+      const fig = (x, col) => { g.fillStyle = col; g.beginPath(); g.arc(x, 2.2, 0.62, 0, TAU); g.fill(); rr(g, x - 0.7, 2.8, 1.4, 1.5, 0.5); g.fill(); g.fillStyle = '#3A2F4A'; g.beginPath(); g.arc(x - 0.2, 2.15, 0.07, 0, TAU); g.arc(x + 0.2, 2.15, 0.07, 0, TAU); g.fill(); };
+      fig(2.45, '#FFFFFF'); fig(3.95, '#FFE3EE');
+      g.fillStyle = '#FF6F9F'; g.beginPath(); g.moveTo(3.2, 1.75); g.bezierCurveTo(2.75, 1.4, 2.95, 1.0, 3.2, 1.25); g.bezierCurveTo(3.45, 1.0, 3.65, 1.4, 3.2, 1.75); g.fill();
+      g.fillStyle = '#7A3E5C'; g.font = '700 0.42px "PingFang SC","Noto Sans SC",sans-serif'; g.textAlign = 'center'; g.fillText(['在一起 731 天', '两周年快乐', 'CS ♥ YY', '12 · 24'][n], 3.2, 0.95);
+    }
+    g.restore();
+    for (let i = 0; i < 22; i++) { const t = i / 22, per = 2 * (6.0 + 4.3), d = t * per, x = d < 6 ? 0.2 + d : d < 10.3 ? 6.2 : d < 16.3 ? 6.2 - (d - 10.3) : 0.2, y = d < 6 ? 0.2 : d < 10.3 ? 0.2 + (d - 6) : d < 16.3 ? 4.5 : 4.5 - (d - 16.3); g.fillStyle = i % 2 ? '#FFE7A8' : '#FFB3D1'; g.beginPath(); g.arc(x, y, 0.1, 0, TAU); g.fill(); }
+  });
 }
 // the karts: a few boxes and four wheels, drawn once from 24 angles (a little above, as the chase camera sees them)
 const KART_FR = {}, KART_M = {};
@@ -1831,9 +2049,12 @@ function makeKart(opts) {
   const cup = opts.cup || null;
   const G = { kind: 'kart', title: `🏎️ ${def.icon} ${def.name}${cup ? ` · ${CUPS[cup.set || 'sakura'].name}第 ${cup.i + 1} 站` : ''}`, mode, humans, T, def, t: 0, state: preview ? 'race' : 'card', count: 3.6, karts: [], puddles: [], clouds: [], parts: [], order: [], views: [], endT: 0, paused: false, flakes: [], confetti: [] };
   const tt = mode === 'tt'; G.tt = tt;
+  // 🌃 兜风 (two-year night city only): no laps, no clock, nobody but the two of you — alone, or each on your own phone
+  const cruise = !!opts.cruise && !!def.anniv && !tt; G.cruise = cruise;
   const slots = tt ? [[12, 0]] : [[6, -2.3], [12, 2.3], [18, 0]];
-  const other = ME.k === 'cs' ? 'yy' : 'cs';
-  (tt ? [ME.k] : mode === '2p' || net ? ['mm', 'cs', 'yy'] : ['mm', ME.k, other]).forEach((k, i) => {
+  const other = ME.k === 'cs' ? 'yy' : 'cs', both = mode === '2p' || net;
+  // 两周年夜城's 比赛 is just the two of you, no 闷闷 (the user's pick, 2026-12-01): alone, your partner's kart drives itself
+  (tt ? [ME.k] : cruise ? (both ? ['cs', 'yy'] : [ME.k]) : def.anniv ? (both ? ['cs', 'yy'] : [ME.k, other]) : both ? ['mm', 'cs', 'yy'] : ['mm', ME.k, other]).forEach((k, i) => {
     const idx = T.N - slots[i][0], s = T.S[idx], lat = slots[i][1];
     G.karts.push({ k, human: humans.includes(k), idx, x: s.x - s.ty * lat, y: s.y + s.tx * lat, h: s.ang, v: 0, vx: 0, vy: 0, lap: 0, prog: 0, place: i + 1, st: 0,
       drift: 0, ddir: 0, charge: 0, boost: 0, boostCol: '#8FD3FF', spin: 0, slow: 0, shield: 0, item: null, roll: 0, done: false, time: 0, rescue: 0, padAt: -1, bumpT: 0,
@@ -1850,6 +2071,8 @@ function makeKart(opts) {
   G.ghost = ghostWho && GHOST(ghostWho) ? Object.assign({ who: ghostWho }, GHOST(ghostWho)) : null;
   if (G.ghost) kartFrames(G.ghost.who);
   const TMIP = new Map(), TLV = [10, 14, 20, 28, 40, 57, 80, 113, 160, 226, 320, 452, 640], TFOG = 113;   // (treeLevel's: declared before the queue below uses them)
+  G.dropTree = (kind) => { for (const k2 of [...TMIP.keys()]) if (k2.startsWith(kind + '|')) TMIP.delete(k2); };   // a picture that changed (a photo arrived)
+  if (def.bills) loadBills();
   G.warm = [];   // the pictures this race will want, made a few each frame on the start card and in the countdown (warmUp)
   if (!preview) {
     for (const kk of new Set(T.trees.map((t2) => t2.k))) if (kk !== 'windmill') for (let i = 0; i < TLV.length; i++) G.warm.push(() => treeLevel(kk, T.th, i));
@@ -1886,8 +2109,8 @@ function makeKart(opts) {
   // 季节门: near the end of the first lap, two gates side by side. Whoever is in front drives through one, and the second lap
   // happens there — the same road, another place around it. The third lap comes home.
   const PORTAL = { autumn: ['#FFB36B', '#E2603A', '#FFE0B0'], park: ['#FF9CC0', '#7FD3FF', '#FFE27A'], farm: ['#FFE27A', '#E6B84A', '#FFFFFF'], sky: ['#E6F4FF', '#FFD6EA', '#FFFFFF'], sakura: ['#FFC2D6', '#FF8FB8', '#FFE0EC'], beach: ['#7FD3FF', '#4FB0E2', '#FFE9A8'], snow: ['#E6F4FF', '#9CC8F5', '#FFFFFF'], candy: ['#FF9CC0', '#FFE27A', '#9FE09A'], night: ['#5A4FB0', '#7C6CF0', '#FFD36E'] };
-  const trip = !preview && !tt && !def.sky ? (() => {   // (not on the clouds: the edge you fall off must stay where you can see it)
-    const others = TRACKS.filter((t2) => t2.id !== def.id), r = seeded(def.id.length * 31 + (cup ? cup.i * 7 : 0) + new Date().getDate() + 1), a = others.splice(Math.floor(r() * others.length), 1)[0];
+  const trip = !preview && !tt && !def.sky && !def.anniv ? (() => {   // (not on the clouds: the edge you fall off must stay where you can see it; not in 两周年夜城, which is its own place)
+    const others = TRACKS.filter((t2) => t2.id !== def.id && !t2.anniv), r = seeded(def.id.length * 31 + (cup ? cup.i * 7 : 0) + new Date().getDate() + 1), a = others.splice(Math.floor(r() * others.length), 1)[0];
     let gi = -1, gb = 9;   // the gates go on a straight bit with nothing else on it, before the finish
     for (let i = Math.floor(T.N * 0.7); i < T.N * 0.9; i += 2) {
       let w = 0, bad = false;
@@ -2155,6 +2378,7 @@ function makeKart(opts) {
         const gl = G.ghost && G.ghost.laps && G.ghost.laps[k.splits.length - 1];
         if (k.lap > 1 && gl !== undefined) { const dd = G.t - gl; say(k, `${dd < 0 ? '比影子快' : '比影子慢'} ${Math.abs(dd).toFixed(2)} 秒`, 2.2); }
       }
+      if (cruise && k.lap > 1) k.lap = 1;   // 兜风: round and round — the lap stays the first, so nothing below ever finishes
       if (k.lap === LAPS && k.human && !G.lapSpeed) { G.lapSpeed = 1.1; Music.speed(1.1); }
       if (k.lap > LAPS && !k.done && k.human) {   // a photo finish: someone right beside you on the line
         const close = G.karts.some((o) => o !== k && (o.done ? (net ? G.clockT() : G.t) - o.time < 0.35 : k.prog - o.prog < 5));
@@ -2303,6 +2527,7 @@ function makeKart(opts) {
       netRequest(m); const b = UI.msg.querySelector('.btns'); if (b && !UI.msg.querySelector('.netwait')) b.insertAdjacentHTML('beforebegin', `<p class="netnote netwait">等 ${esc(NAME[PEER])} 的手机开始…</p>`);
     };
     if (!tt && first.k === ME.k && humans.includes(ME.k)) coinPay(`卡丁车 · ${def.name} 第一名`);
+    if (def.anniv && !G.cruise && humans.includes(ME.k)) annivKeep('kart');   // 两周年夜城 driven to the end, either place
     const pay = !tt && !cup && first.k === ME.k && humans.includes(ME.k) ? payLine('kart', 'K:' + def.id, `${def.name} 第一名`) : '';
     if (cup) {   // a cup: points for every race, the cup after the last
       const CU = CUPS[cup.set || 'sakura'];
@@ -2335,7 +2560,7 @@ function makeKart(opts) {
     { const meK = G.karts.filter((k) => k.human && k.done).sort((a, b) => a.time - b.time)[0];
       if (meK && humans.length === 1) { let gap = 9, who = null; for (const o of G.karts) if (o !== meK && o.done && Math.abs(o.time - meK.time) < gap) { gap = Math.abs(o.time - meK.time); who = o; }
         if (who && gap < 0.5) closeTxt = meK.time < who.time ? `险胜！只比${NAME[who.k]}快 ${gap.toFixed(2)} 秒` : `就差 ${gap.toFixed(2)} 秒！`; } }
-    const tip = first.k === 'mm' ? (def.id === 'beach' ? '别冲进海里，沿着路跑。' : def.id === 'snow' ? '冰面上提前转弯，别在冰上漂移。' : '转弯时按住漂移，攒到粉色再松开；多吃路上的 💗。') : humans.length === 2 || (net && !G.peerGone) ? '两个人都到啦。' : '闷闷气得冒烟了。';
+    const tip = first.k === 'mm' ? (def.id === 'beach' ? '别冲进海里，沿着路跑。' : def.id === 'snow' ? '冰面上提前转弯，别在冰上漂移。' : '转弯时按住漂移，攒到粉色再松开；多吃路上的 💗。') : humans.length === 2 || (net && !G.peerGone) ? '两个人都到啦。' : def.anniv ? '两年了，还是一起开过这座城。' : '闷闷气得冒烟了。';
     const next = TRACKS[TRACKS.indexOf(def) + 1];
     panel(`<div class="big">${won ? '🏆' : '☁️'}</div><h2>${title}</h2>${pay}${closeTxt ? `<p class="rec">${closeTxt}</p>` : ''}${record ? `<p class="rec">🎉 新纪录！${fmt(Math.min(...myT))}（上次最快 ${fmt(prevBest)}）</p>` : myT.length && prevBest ? `<p style="font-size:13px">最快纪录 ${fmt(prevBest)}</p>` : ''}<p>${tip}</p><div class="rows">${rows}</div>
       <div class="btns"><button type="button" data-m="again">再来一次</button>${next ? `<button type="button" data-m="next">下一条：${next.icon} ${next.name}</button>` : ''}<button type="button" class="alt ${next ? 'wide' : ''}" data-m="back">换个玩法</button></div>`,
@@ -2663,6 +2888,31 @@ function makeKart(opts) {
     }
     g.fillStyle = 'rgba(255,255,255,.35)'; g.beginPath(); g.moveTo(q.X, q.Y); g.lineTo(p.X, p.Y); g.lineTo(p.X, p.Y + 2); g.lineTo(q.X, q.Y + 2); g.fill();
   }
+  // 两周年夜城's fireworks over the city: bursts in fixed places in the world (they stay put as you turn), from seeded slots
+  // so nothing is kept; drawn after the sky, before the ground. None under reduced motion.
+  function skyFireworks(g, v, cam, horizon, fov) {
+    const SL = 0.55, now = G.t, R0 = Math.max(26, v.h * 0.17);
+    g.save(); g.globalCompositeOperation = 'lighter';
+    for (let sl = Math.max(0, Math.floor((now - 2) / SL)); sl <= Math.floor(now / SL); sl++) {   // (a negative seed gives negative numbers)
+      const r = seeded(sl * 7919 + 13), t = (now - sl * SL - r() * 0.3) / 1.9; if (t < 0 || t > 1) continue;
+      const a = r() * TAU, d = angDiff(cam.h, a); if (Math.abs(d) > fov * 0.62) continue;
+      const cx = v.x + v.w / 2 + (d / fov) * v.w, cy = v.y + (0.18 + r() * 0.42) * (horizon - v.y), hue = [['255,140,190', '255,231,168'], ['255,214,120', '255,255,255'], ['160,200,255', '255,180,220'], ['200,160,255', '255,231,168']][Math.floor(r() * 4)];
+      if (t < 0.16) { const k2 = t / 0.16; g.fillStyle = `rgba(${hue[1]},.8)`; g.beginPath(); g.arc(cx, horizon - (horizon - cy) * k2, 1.6, 0, TAU); g.fill(); continue; }   // the shell climbing
+      const k2 = (t - 0.16) / 0.84, rad = R0 * (0.6 + r() * 0.6) * (1 - (1 - k2) * (1 - k2)), n = 22 + Math.floor(r() * 10), sag = k2 * k2 * R0 * 0.35;
+      // each star with a short tail back toward the middle — one path per colour for the tails and one for the stars
+      // (they share an alpha and a size: one call each instead of two per star, which mattered with two views on a phone)
+      const tails = [new Path2D(), new Path2D()], dots = [new Path2D(), new Path2D()], sr = Math.max(1.2, 2.6 * (1 - k2 * 0.6));
+      for (let i = 0; i < n; i++) {
+        const an = (i / n) * TAU + r() * 0.2, rr2 = rad * (0.75 + r() * 0.25), px = cx + Math.cos(an) * rr2, py = cy + Math.sin(an) * rr2 + sag, c = i % 3 ? 0 : 1;
+        tails[c].moveTo(cx + Math.cos(an) * rr2 * 0.7, cy + Math.sin(an) * rr2 * 0.7 + sag * 0.6); tails[c].lineTo(px, py);
+        dots[c].moveTo(px + sr, py); dots[c].arc(px, py, sr, 0, TAU);
+      }
+      g.lineWidth = Math.max(1, 1.6 * (1 - k2));
+      for (const c of [0, 1]) { g.strokeStyle = `rgba(${hue[c]},${(1 - k2) * 0.45})`; g.stroke(tails[c]); g.fillStyle = `rgba(${hue[c]},${(1 - k2) * 0.95})`; g.fill(dots[c]); }
+      if (k2 < 0.3) { const gr = g.createRadialGradient(cx, cy, 0, cx, cy, rad * 0.8); gr.addColorStop(0, `rgba(${hue[1]},${0.35 * (1 - k2 / 0.3)})`); gr.addColorStop(1, `rgba(${hue[1]},0)`); g.fillStyle = gr; g.beginPath(); g.arc(cx, cy, rad * 0.8, 0, TAU); g.fill(); }
+    }
+    g.restore();
+  }
   function drawView(g, v) {
     const k = G.karts.find((x) => x.k === v.p), cam = k.cam, th = T.th;
     g.save(); if (v.rot) { const cx = v.x + v.w / 2, cy = v.y + v.h / 2; g.translate(cx, cy); g.rotate(Math.PI); g.translate(-cx, -cy); }
@@ -2681,6 +2931,7 @@ function makeKart(opts) {
       }
       g.imageSmoothingEnabled = true;
     } else liveSky(g, v, cam, horizon, fov);
+    if (T.def.fireworks && !REDUCE) skyFireworks(g, v, cam, horizon, pano ? pano.fov : fov);
     drawGround(v, cam);   // the floor: only its own rows, copied from an opaque picture (nothing above the horizon to blend)
     { const r0 = v.hy + 1; g.imageSmoothingEnabled = true; g.drawImage(v.cv, 0, r0, v.bw, v.bh - r0, v.x, v.y + r0 * v.ry, v.w, v.h - r0 * v.ry); }
     const list = [], margin = 80;   // everything standing in the world, far to near
@@ -2710,6 +2961,10 @@ function makeKart(opts) {
       const s0 = T.S[T.fr(f)], o = T.hw + 1.0, L0 = proj(v, cam, s0.x + s0.ty * o, s0.y - s0.tx * o), R0 = proj(v, cam, s0.x - s0.ty * o, s0.y + s0.tx * o);
       if (L0 && R0 && (L0.fz + R0.fz) / 2 < 70) list.push({ P: { fz: (L0.fz + R0.fz) / 2 }, kind: 'bunting', L0, R0, L1: proj(v, cam, s0.x + s0.ty * o, s0.y - s0.tx * o, 3.3), R1: proj(v, cam, s0.x - s0.ty * o, s0.y + s0.tx * o, 3.3), f });
     }
+    for (const bi of T.banners || []) {   // 「两周年快乐」 across the road on two lit poles
+      const s0 = T.S[bi], o = T.hw + 1.2, L0 = proj(v, cam, s0.x + s0.ty * o, s0.y - s0.tx * o), R0 = proj(v, cam, s0.x - s0.ty * o, s0.y + s0.tx * o);
+      if (L0 && R0 && (L0.fz + R0.fz) / 2 < 70) list.push({ P: { fz: (L0.fz + R0.fz) / 2 }, kind: 'banner', L0, R0, L1: proj(v, cam, s0.x + s0.ty * o, s0.y - s0.tx * o, 4.4), R1: proj(v, cam, s0.x - s0.ty * o, s0.y + s0.tx * o, 4.4), L2: proj(v, cam, s0.x + s0.ty * o, s0.y - s0.tx * o, 3.2), R2: proj(v, cam, s0.x - s0.ty * o, s0.y + s0.tx * o, 3.2) });
+    }
     PET_IDS.forEach((id, n) => {   // the pets came to watch: two by each side of the start
       const i = [T.N - 16, 8, T.N - 22, 14][n], lat = (n % 2 ? 1 : -1) * (T.hw + 2.3), s0 = T.S[i], P = proj(v, cam, s0.x - s0.ty * lat, s0.y + s0.tx * lat);
       if (P && P.fz < 60) list.push({ P, kind: 'fan', id, n });
@@ -2735,7 +2990,7 @@ function makeKart(opts) {
           g.strokeStyle = '#C2453A'; g.lineWidth = Math.max(1, R * 0.03); g.beginPath(); g.moveTo(hx, hy); g.lineTo(ex, ey); g.stroke(); }
         g.fillStyle = '#8A5A3A'; g.beginPath(); g.arc(hx, hy, Math.max(1.5, R * 0.07), 0, TAU); g.fill();
       }
-      else if (it.kind === 'tree') drawTree(g, it.o.k, P.X, P.Y, sprite(it.o.k).hu * s * it.o.s, clamp((P.fz - 22) / 46, 0, 0.82));   // its shadow, the tree and (further off) more of the air in front of it: one picture (treeLevel)
+      else if (it.kind === 'tree') drawTree(g, it.o.k, P.X, P.Y, sprite(it.o.k).hu * s * it.o.s, clamp((P.fz - 22) / 46, 0, 0.82) * (CLEAR[it.o.k] ? 0.15 : 1));   // (lights and photos stay clear through the night air)   // its shadow, the tree and (further off) more of the air in front of it: one picture (treeLevel)
       else if (it.kind === 'sign') { const sp = sprite(it.o.dir > 0 ? 'signR' : 'signL'), w = sp.wu * s, h = sp.hu * s; g.drawImage(sp.c, P.X - w / 2, P.Y - h, w, h); }
       else if (it.kind === 'box') { const bob = REDUCE ? 0 : Math.sin(G.t * 3 + it.o.x) * 0.25; g.fillStyle = 'rgba(20,20,30,.22)'; g.beginPath(); g.ellipse(P.X, P.Y, s * 0.8, s * 0.2, 0, 0, TAU); g.fill(); drawGiftCube(g, P.X, P.Y - s * (0.45 + bob), s * 1.3, REDUCE ? 0.5 : G.t * 1.6 + it.o.x); }
       else if (it.kind === 'heart') { const turn = REDUCE ? 1 : Math.abs(Math.cos(G.t * 3 + it.o.x)), w = heartSp.wu * s * Math.max(0.15, turn), h = heartSp.hu * s; g.fillStyle = 'rgba(20,20,30,.18)'; g.beginPath(); g.ellipse(P.X, P.Y, s * 0.45, s * 0.12, 0, 0, TAU); g.fill(); g.drawImage(heartSp.c, P.X - w / 2, P.Y - h - s * 0.45, w, h); }
@@ -2767,7 +3022,7 @@ function makeKart(opts) {
       }
       else if (it.kind === 'bunting') {   // two poles and a string of flags that sag and flutter
         const { L0, R0, L1, R1 } = it; if (!L1 || !R1) continue;
-        const cols = { autumn: ['#E2603A', '#F2B035', '#FFF4E0', '#C2453A'], park: ['#FF6FA0', '#7FD3FF', '#FFE27A', '#9FE09A', '#C9A0FF'], farm: ['#C2453A', '#FFFFFF', '#FFD23A', '#6EBDF0'], sky: ['#FFD6EA', '#FFFFFF', '#FFE9A8', '#BFE3FF'], hills: ['#FF8FB8', '#FFFFFF', '#FFD36E', '#8FD3FF'], sea: ['#4FB0E2', '#FFFFFF', '#FFD36E', '#FF7F9E'], mountains: ['#E34B5C', '#FFFFFF', '#3F7F6B'], candy: ['#FF6FA0', '#FFE27A', '#9FE09A', '#7FD3FF'], city: ['#FFD36E', '#7C6CF0', '#FF8FB8'] }[T.th.far] || ['#FF8FB8', '#FFFFFF'];
+        const cols = { citynight: ['#FF8FB8', '#FFE7A8', '#FFFFFF', '#C9A0FF'], autumn: ['#E2603A', '#F2B035', '#FFF4E0', '#C2453A'], park: ['#FF6FA0', '#7FD3FF', '#FFE27A', '#9FE09A', '#C9A0FF'], farm: ['#C2453A', '#FFFFFF', '#FFD23A', '#6EBDF0'], sky: ['#FFD6EA', '#FFFFFF', '#FFE9A8', '#BFE3FF'], hills: ['#FF8FB8', '#FFFFFF', '#FFD36E', '#8FD3FF'], sea: ['#4FB0E2', '#FFFFFF', '#FFD36E', '#FF7F9E'], mountains: ['#E34B5C', '#FFFFFF', '#3F7F6B'], candy: ['#FF6FA0', '#FFE27A', '#9FE09A', '#7FD3FF'], city: ['#FFD36E', '#7C6CF0', '#FF8FB8'] }[T.th.far] || ['#FF8FB8', '#FFFFFF'];
         g.strokeStyle = T.th.night ? '#5A5590' : '#FFFFFF'; g.lineWidth = Math.max(1, L0.s * 0.12); g.beginPath(); g.moveTo(L0.X, L0.Y); g.lineTo(L1.X, L1.Y); g.moveTo(R0.X, R0.Y); g.lineTo(R1.X, R1.Y); g.stroke();
         const sag = (L0.s + R0.s) / 2 * 0.8, pt = (t) => ({ X: L1.X + (R1.X - L1.X) * t, Y: L1.Y + (R1.Y - L1.Y) * t + Math.sin(t * Math.PI) * sag });
         g.strokeStyle = 'rgba(60,50,80,.5)'; g.lineWidth = 1; g.beginPath(); for (let t = 0; t <= 1.001; t += 0.1) { const q = pt(t); t ? g.lineTo(q.X, q.Y) : g.moveTo(q.X, q.Y); } g.stroke();
@@ -2777,6 +3032,17 @@ function makeKart(opts) {
             g.moveTo(a.X, a.Y); g.lineTo(b.X, b.Y); g.lineTo(m.X + (REDUCE ? 0 : Math.sin(G.t * 4 + n) * fl * 0.15), m.Y + Math.abs(fl) * 1.1); g.closePath(); }
           g.fill();
         }
+      }
+      else if (it.kind === 'banner') {
+        const { L0, R0, L1, R1, L2, R2 } = it; if (!L1 || !R1 || !L2 || !R2) continue;
+        g.strokeStyle = '#3A3560'; g.lineWidth = Math.max(1.5, L0.s * 0.16); g.beginPath(); g.moveTo(L0.X, L0.Y); g.lineTo(L1.X, L1.Y); g.moveTo(R0.X, R0.Y); g.lineTo(R1.X, R1.Y); g.stroke();
+        const cl = g.createLinearGradient(0, L1.Y, 0, L2.Y); cl.addColorStop(0, '#FF9CC4'); cl.addColorStop(1, '#E2578E');
+        g.fillStyle = cl; g.beginPath(); g.moveTo(L1.X, L1.Y); g.lineTo(R1.X, R1.Y); g.lineTo(R2.X, R2.Y); g.lineTo(L2.X, L2.Y); g.closePath(); g.fill();
+        g.fillStyle = 'rgba(255,255,255,.22)'; g.beginPath(); g.moveTo(L1.X, L1.Y); g.lineTo(R1.X, R1.Y); g.lineTo(R1.X, R1.Y + (R2.Y - R1.Y) * 0.18); g.lineTo(L1.X, L1.Y + (L2.Y - L1.Y) * 0.18); g.closePath(); g.fill();
+        const bh = ((L2.Y - L1.Y) + (R2.Y - R1.Y)) / 2, bw = Math.abs(R1.X - L1.X), cx = (L1.X + R1.X) / 2, cy = (L1.Y + R1.Y + L2.Y + R2.Y) / 4;
+        if (bh > 5 && bw > 30) { g.save(); g.fillStyle = '#FFFFFF'; g.font = `800 ${Math.round(bh * 0.62)}px "PingFang SC","Noto Sans SC",sans-serif`; g.textAlign = 'center'; g.textBaseline = 'middle'; const tw2 = g.measureText('两周年快乐').width; if (tw2 > bw * 0.86) { g.translate(cx, cy); g.scale(bw * 0.86 / tw2, 1); g.fillText('两周年快乐', 0, 0); } else g.fillText('两周年快乐', cx, cy); g.restore(); }
+        g.fillStyle = '#FFE7A8'; for (let n = 0; n <= 10; n++) { const t2 = n / 10; g.beginPath(); g.arc(L2.X + (R2.X - L2.X) * t2, L2.Y + (R2.Y - L2.Y) * t2, Math.max(1, bh * 0.07), 0, TAU); g.fill(); }
+        for (const q of [L1, R1]) { const gr = g.createRadialGradient(q.X, q.Y, 0, q.X, q.Y, Math.max(6, bh)); gr.addColorStop(0, 'rgba(255,220,150,.75)'); gr.addColorStop(1, 'rgba(255,220,150,0)'); g.fillStyle = gr; g.beginPath(); g.arc(q.X, q.Y, Math.max(6, bh), 0, TAU); g.fill(); }
       }
       else if (it.kind === 'fan') {   // a pet cheering, hopping, a heart over its head now and then
         const im = IMG['pet_' + it.id]; if (!im || !im.complete) continue;
@@ -2881,12 +3147,14 @@ function makeKart(opts) {
     g.font = `900 ${small ? 13 : 15}px ${FONT}`; g.textAlign = 'left'; g.textBaseline = 'top'; g.lineWidth = 4; g.strokeStyle = 'rgba(30,20,50,.85)';
     textC(g, `💗 ${k.coins}`, ix, top + isz + 6, small ? 13 : 15, k.coins >= 10 ? '#FFD34D' : '#FFFFFF', { align: 'left', base: 'top', lw: 4 });
     // laps and time
-    const lapTxt = k.done ? '到啦！' : `第 ${clamp(k.lap - (k.owe ? 1 : 0), 1, LAPS)}/${LAPS} 圈${G.trip && G.trip.state === 1 && G.trip.chosenDef ? ' ' + G.trip.chosenDef.icon : ''}`;
+    const lapTxt = k.done ? '到啦！' : G.cruise ? '🌃 兜风' : `第 ${clamp(k.lap - (k.owe ? 1 : 0), 1, LAPS)}/${LAPS} 圈${G.trip && G.trip.state === 1 && G.trip.chosenDef ? ' ' + G.trip.chosenDef.icon : ''}`;
     textC(g, lapTxt, mid, top, small ? 15 : 18, '#FFF', { base: 'top', lw: 4 });
-    textLive(g, fmt(G.hudClk ?? (net && G.clockT ? G.clockT() : G.t)), mid, top + (small ? 20 : 24), small ? 12 : 14, '#FFF', { base: 'top', lw: 4, weight: 800 });   // (it changes every frame: a cached picture of it was made and thrown away every frame. The time taken at the words' tick: hudDue)
+    if (!G.cruise) textLive(g, fmt(G.hudClk ?? (net && G.clockT ? G.clockT() : G.t)), mid, top + (small ? 20 : 24), small ? 12 : 14, '#FFF', { base: 'top', lw: 4, weight: 800 });   // (兜风 has no clock)   // (it changes every frame: a cached picture of it was made and thrown away every frame. The time taken at the words' tick: hudDue)
     // the place, big, top right, with the small map under it
     const pl = Math.min(3, k.place || 3), plCol = ['#FFD34D', '#E6EEF8', '#F2B48A'][pl - 1], rx = v.x + v.w - 14;
-    if (G.tt) {   // 影子赛: no places, just the ghost's time to beat
+    if (G.cruise) {   // 兜风: no place, no clock — the night city and how many hearts you picked up
+      textC(g, '🌃', rx, top + 2, small ? 22 : 28, '#FFF', { align: 'right', base: 'top', lw: 0 });
+    } else if (G.tt) {   // 影子赛: no places, just the ghost's time to beat
       textC(g, G.ghost ? `👻 ${fmt(G.ghost.t)}` : '⏱️ 第一次', rx, top + 4, small ? 15 : 18, G.ghost ? CH[G.ghost.who].tint : '#FFF', { align: 'right', base: 'top', lw: 4 });
     } else {
       const nx = rx - (small ? 18 : 22), ny = top - 4, fsz = small ? 40 : 52, dark = ['#D99A00', '#8EA3BE', '#C2703F'][pl - 1];
@@ -2965,7 +3233,8 @@ function makeKart(opts) {
       const xb = `<button type="button" class="pclose" data-m="${inv ? 'no' : 'back'}" aria-label="${inv ? '不比了' : '返回'}">✕</button>`;   // a way out, always in sight
       panel(`${xb}${head}
         <div class="opts">
-          ${inv ? '' : tt ? (gm && gp ? `<div class="opt"><b>影子</b><div class="seg3"><button type="button" data-o="ghost:partner" aria-pressed="${G.ghost && G.ghost.who === other}">${pn} 的</button><button type="button" data-o="ghost:me" aria-pressed="${G.ghost && G.ghost.who === ME.k}">自己的</button></div></div>` : '') : `<div class="opt"><b>难度</b><div class="seg3">${seg('easy', '轻松')}${seg('normal', '普通')}${seg('hard', '挑战')}</div></div>`}
+          ${def.anniv && !tt && !inv ? `<div class="opt"><b>玩法</b><div class="seg3"><button type="button" data-o="cruise:0" aria-pressed="${!cruise}">比赛</button><button type="button" data-o="cruise:1" aria-pressed="${cruise}">兜风</button></div><small>${cruise ? '没有时间，没有圈数，想开多久开多久' : '你们俩比三圈'}</small></div>` : ''}
+          ${inv || cruise ? '' : tt ? (gm && gp ? `<div class="opt"><b>影子</b><div class="seg3"><button type="button" data-o="ghost:partner" aria-pressed="${G.ghost && G.ghost.who === other}">${pn} 的</button><button type="button" data-o="ghost:me" aria-pressed="${G.ghost && G.ghost.who === ME.k}">自己的</button></div></div>` : '') : `<div class="opt"><b>难度</b><div class="seg3">${seg('easy', '轻松')}${seg('normal', '普通')}${seg('hard', '挑战')}</div></div>`}
           <div class="opt"><b>辅助转向</b><button type="button" class="tog" data-o="assist" aria-pressed="${KSET.assist}">${KSET.assist ? '开' : '关'}</button><small>快冲出路边时帮你拉回来</small></div>
           <div class="opt"><b>自动漂移</b><button type="button" class="tog" data-o="auto" aria-pressed="${KSET.auto}">${KSET.auto ? '开' : '关'}</button><small>急转弯时自动漂移，不用按按钮</small></div>
           ${COARSE ? `<div class="opt"><b>转弯</b><div class="seg3">${[['btn', '按钮'], ['bar', '滑条'], ...(humans.length === 1 ? [['tilt', '倾斜']] : [])].map(([k2, l2]) => `<button type="button" data-o="ctl:${k2}" aria-pressed="${G.ctl() === k2}"${k2 === 'tilt' && EMBEDDED ? ' disabled' : ''}>${l2}</button>`).join('')}</div>
@@ -2973,8 +3242,8 @@ function makeKart(opts) {
             ${humans.length === 1 && (EMBEDDED || Tilt.state === 'none') ? `<small class="tilt-why">${TILT_WHY()}</small>` : ''}</div>` : ''}
         </div>
         ${humans.length === 2 && COARSE ? `<p style="font-size:13px">${H > W ? '竖着拿：手机平放在桌上，<b>面对面</b>玩——CS 坐上边，YY 坐下边。横过来就是左右分屏。' : '横着拿：左边是 CS，右边是 YY。竖起来平放在桌上，就能面对面玩。'}</p>` : ''}
-        <ul class="tips">${tt ? '' : '<li>第一圈快到终点时有两道<b>季节门</b>：跑在最前面的人开过哪一道，第二圈就去哪里跑</li>'}<li>数到 <b>1</b> 时按住<b>漂移</b> → 起步冲刺</li><li>转弯按住漂移（或开着<b>自动漂移</b>），火花变<b>粉色</b>再松开</li><li>紧跟在别人后面一会儿 → <b>跟风加速</b></li><li>路上的 💗 越吃越快（最多 10 个）</li></ul>
-        <div class="btns">${inv ? '<button type="button" class="alt" data-m="no">不比了</button><button type="button" data-m="go">出发！</button>' : `${cup || tt ? '' : `<button type="button" class="alt" data-m="cup">${CUPS[cupOf(def.id)].icon} ${CUPS[cupOf(def.id)].name}<br><small>${CUPS[cupOf(def.id)].ids.length} 条连着比</small></button>`}<button type="button" class="${cup || tt ? 'wide' : ''}" data-m="go">${net ? `叫 ${esc(NAME[PEER])} 一起` : '开始！'}</button><button type="button" class="alt wide" data-m="back">返回</button>`}</div>`,
+        <ul class="tips">${tt || def.anniv ? '' : '<li>第一圈快到终点时有两道<b>季节门</b>：跑在最前面的人开过哪一道，第二圈就去哪里跑</li>'}${cruise ? '<li>右上角 ✕ 或 ⏸ 随时回去</li>' : ''}<li>数到 <b>1</b> 时按住<b>漂移</b> → 起步冲刺</li><li>转弯按住漂移（或开着<b>自动漂移</b>），火花变<b>粉色</b>再松开</li><li>紧跟在别人后面一会儿 → <b>跟风加速</b></li><li>路上的 💗 越吃越快（最多 10 个）</li></ul>
+        <div class="btns">${inv ? '<button type="button" class="alt" data-m="no">不比了</button><button type="button" data-m="go">出发！</button>' : `${cup || tt || def.anniv ? '' : `<button type="button" class="alt" data-m="cup">${CUPS[cupOf(def.id)].icon} ${CUPS[cupOf(def.id)].name}<br><small>${CUPS[cupOf(def.id)].ids.length} 条连着比</small></button>`}<button type="button" class="${cup || tt ? 'wide' : ''}" data-m="go">${net ? `叫 ${esc(NAME[PEER])} 一起` : '开始！'}</button><button type="button" class="alt wide" data-m="back">返回</button>`}</div>`,
         (m) => {
           if (m === 'cup') { const set = cupOf(def.id); openGame('kart', Object.assign({}, opts, { place: CUPS[set].ids[0], cup: { i: 0, pts: {}, set }, skipCard: false })); return; }
           if (m === 'no') { netDecline(); closeGame(); return; }
@@ -2993,6 +3262,7 @@ function makeKart(opts) {
         if (!b) return old(e);
         const [o, val] = b.dataset.o.split(':');
         if (o === 'ghost') { openGame('kart', Object.assign({}, opts, { ghost: val })); return; }
+        if (o === 'cruise') { openGame('kart', Object.assign({}, opts, { cruise: val === '1' })); return; }
         if (o === 'cls') KSET.cls = val; else if (o === 'auto') KSET.auto = !KSET.auto; else if (o === 'ctl') KSET.ctl = val; else KSET.assist = !KSET.assist;
         store.set('kb_kset', KSET);
         const again = () => openGame('kart', Object.assign({}, opts, { cls: KSET.cls, assist: KSET.assist, autoDrift: KSET.auto }));
@@ -3010,7 +3280,7 @@ function makeKart(opts) {
       two ? 'CS：A D 转弯 · S 漂移 · W 道具　YY：← → 转弯 · ↓ 漂移 · ↑ 道具　P 暂停' : '← → 转弯 · ↓ 漂移 · ↑ 道具 · P 暂停');
   }
   function beginRace() { UI.msg.hidden = true; G.paused = false; G.pauseAt = 0; G.pausedMs = 0; G.state = 'count'; audioOn(); kartCoach(); setTimeout(buildTrip, 60); }   // (only pauses from here on come off the race time)
-  const netKartOpts = () => ({ place: def.id, cls: opts.cls || KSET.cls, cup: cup ? { i: cup.i, pts: cup.pts || {}, set: cup.set || 'sakura' } : null, trip: trip ? trip.opts.map((t2) => t2.id) : null });
+  const netKartOpts = () => ({ place: def.id, cruise: cruise || undefined, cls: opts.cls || KSET.cls, cup: cup ? { i: cup.i, pts: cup.pts || {}, set: cup.set || 'sakura' } : null, trip: trip ? trip.opts.map((t2) => t2.id) : null });
   if (!preview) setTimeout(() => {
     if (game !== G) return;
     if (net && net.role === 'host' && net.again) { G.paused = true; netInvite('kart', Object.assign(netKartOpts(), { auto: !!net.auto })); return; }
@@ -3107,8 +3377,8 @@ function makeKart(opts) {
    covers what stands behind it. Every stage has its own map and its own goal; every burst also sends a firework
    up into the sky, and two bursts of yours at the same moment make a heart up there (默契). */
 const GW = 13, GHt = 11, FUSE = 2.2, FLAME = 0.55, HB = 0.36, RD = 0.8, BH = 0.5, BASE = 0.75;
-const POW = { apple: '🍎', more: '🎆', range: '✨', speed: '👟', heart: '💗', pierce: '🌈', love: '💞', photo: '📷', candy: '🍬' };
-const POW_NAME = { apple: '找到一个苹果', more: '多一颗烟花', range: '炸更远', speed: '跑更快', heart: '回一颗心', pierce: '穿透：接下来 3 颗穿过箱子', love: '爱心：接下来 2 颗炸成一颗心', photo: '找到一张照片！', candy: '糖果' };
+const POW = { lheart: '💗', apple: '🍎', more: '🎆', range: '✨', speed: '👟', heart: '💗', pierce: '🌈', love: '💞', photo: '📷', candy: '🍬' };
+const POW_NAME = { lheart: '一颗爱心', apple: '找到一个苹果', more: '多一颗烟花', range: '炸更远', speed: '跑更快', heart: '回一颗心', pierce: '穿透：接下来 3 颗穿过箱子', love: '爱心：接下来 2 颗炸成一颗心', photo: '找到一张照片！', candy: '糖果' };
 const PETS = {
   dog: { kind: '小狗', name: '旺旺', icon: '🐶', skill: '叼回来', does: '按 🐾：把离你最近的宝贝叼回来。平时：藏着宝贝的箱子会闪光。', cd: 14 },
   cat: { kind: '小猫', name: '喵喵', icon: '🐱', skill: '喵！', does: '按 🐾：吓住身边的小怪 2.5 秒。平时：走过去就能把烟花踢走。', cd: 15 },
@@ -3184,6 +3454,22 @@ function bombSprites(PL, cs, rdr = RD) {
     g.strokeStyle = 'rgba(40,90,40,.75)'; g.lineWidth = Math.max(1, cs * 0.045); const y0 = SH - bh - rd;
     g.beginPath(); g.moveTo(cs * 0.3, y0 + rd * 0.2); g.lineTo(cs * 0.45, y0 + rd * 0.6); g.lineTo(cs * 0.35, SH - bh * 0.6); g.lineTo(cs * 0.55, SH - bh * 0.1); g.moveTo(cs * 0.45, y0 + rd * 0.6); g.lineTo(cs * 0.72, y0 + rd * 0.5); g.stroke();
   });
+  if (PL.id === 'anniv') {   // 两周年: the jellies are pink heart boxes, a gold ribbon round them; the first burst cracks the lid
+    S.jelly = mk((g) => {
+      const { yT, yF, m } = cube(g, '#FF9CC4', { round: 0.22 });
+      const fx = cs / 2, fy = yF + (SH - yF) * 0.5, hs = Math.min(cs * 0.26, (SH - yF) * 0.42);   // a heart on the front face
+      g.fillStyle = '#E2457E'; g.beginPath(); g.moveTo(fx, fy + hs * 0.75); g.bezierCurveTo(fx - hs * 1.3, fy - hs * 0.1, fx - hs * 0.6, fy - hs * 1.05, fx, fy - hs * 0.4); g.bezierCurveTo(fx + hs * 0.6, fy - hs * 1.05, fx + hs * 1.3, fy - hs * 0.1, fx, fy + hs * 0.75); g.fill();
+      g.fillStyle = 'rgba(255,255,255,.55)'; g.beginPath(); g.ellipse(fx + hs * 0.38, fy - hs * 0.45, hs * 0.16, hs * 0.1, -0.5, 0, TAU); g.fill();
+      g.fillStyle = '#FFD36E'; g.fillRect(m, yT + rd * 0.38, cs - m * 2, rd * 0.16);   // the ribbon across the lid, and its bow
+      for (const sd of [-1, 1]) { g.beginPath(); g.ellipse(cs / 2 + sd * cs * 0.1, yT + rd * 0.4, cs * 0.1, rd * 0.13, sd * 0.5, 0, TAU); g.fill(); }
+      g.fillStyle = 'rgba(255,255,255,.6)'; g.beginPath(); g.arc(cs / 2 + cs * 0.12, yT + rd * 0.34, cs * 0.03, 0, TAU); g.fill();
+    });
+    S.jelly2 = mk((g) => {
+      g.drawImage(S.jelly, 0, 0, cs, SH);
+      g.strokeStyle = 'rgba(120,20,60,.7)'; g.lineWidth = Math.max(1, cs * 0.04); const y0 = SH - bh - rd;
+      g.beginPath(); g.moveTo(cs * 0.22, y0 + rd * 0.3); g.lineTo(cs * 0.4, y0 + rd * 0.7); g.lineTo(cs * 0.3, SH - bh * 0.55); g.moveTo(cs * 0.4, y0 + rd * 0.7); g.lineTo(cs * 0.7, y0 + rd * 0.55); g.lineTo(cs * 0.8, y0 + rd * 0.85); g.stroke();
+    });
+  }
   const groundY = SH - rd * 0.5;   // the middle of the square, for things that stand on it
   S.post = mk((g) => {
     const p = PL.post;
@@ -3290,6 +3576,7 @@ const MAPS = {
   orchard: ['#############', '#  ..fff..  #', '# o.o.o.o.o #', '#.ff.....ff.#', '#.o.o.f.o.o.#', '#e.fff.fff.e#', '#.o.o.f.o.o.#', '#.ff..D..ff.#', '# o.o.o.o.o #', '#  ..fef..  #', '#############'],
   park: ['#############', '#  .......  #', '# o.o.o.o.o #', '#P....e....Q#', '#.o.o.o.o.o.#', '#e....D....e#', '#.o.o.o.o.o.#', '#Q....e....P#', '# o.o.o.o.o #', '#  .......  #', '#############'],
   night: ['#############', '#  .......  #', '# o.......o #', '#...........#', '#...o...o...#', '#.....D.....#', '#...o...o...#', '#...........#', '# o.......o #', '#  .......  #', '#############'],
+  anniv: ['#############', '#w  .www.  w#', '#  .H.w.H.  #', '#.H...o...H.#', '#.o.H.e.H.o.#', '#e....H....e#', '#w.H.o.o.H.w#', '#ww.H...H.ww#', '#www.o.o.www#', '#wwww.D.wwww#', '#############'],
 };
 const PLACES = [
   { id: 'garden', name: '花园', icon: '🌸', par: 100, crates: 0.62, enemies: [['cloud', 4]], goal: { type: 'clear' },
@@ -3320,8 +3607,16 @@ const PLACES = [
     what: '<b>星空</b>：<b>闷闷</b>亲自来了！用烟花炸到它三次。它下雨前，地上会先出现蓝色虚线。',
     tip: '目标：用烟花炸到闷闷三次。地上出现蓝色虚线就赶快躲开，它还会叫小云来帮忙。',
     floor: ['#43416F', '#3C3A67'], ground: ['#2A3550', '#1E2840'], base: ['#3A3560', '#27234A', '#5A5590'], wall: 'lantern', post: 'crystal', box: ['#9A90E2', '#5A4FB0', '#FFE7A8'], sky: ['#0B0A28', '#3A2F6E'], scene: 'night', amb: 'star', night: true },
+  // 💞 两周年 (2026-11-29 plan; opens on the second anniversary and stays, like 两周年夜城): a heart-shaped island in a pond at
+  // night. 24 hearts — one for each month of the two years — 12 in heart boxes, 12 in the gift boxes; then the little house
+  // at the heart's tip.
+  { id: 'anniv', name: '两周年', icon: '💞', anniv: true, par: 150, crates: 0.42, enemies: [['pink', 3]], goal: { type: 'collect', n: 24, item: 'lheart' }, starts: { cs: [2, 1], yy: [10, 1] },
+    what: '<b>两周年</b>：夜里池塘中间一座<b>心形的小岛</b>。一起找回 24 颗爱心——在一起的每一个月一颗。',
+    tip: '目标：一起收集 24 颗爱心（粉色的心形盒子要炸两下），然后一起走到心尖上的小屋。',
+    floor: ['#6E5296', '#664A8B'], ground: ['#2C2550', '#201B40'], base: ['#4A3870', '#33275A', '#8A6CC0'], wall: 'lantern', post: 'balloon', box: ['#CDBDF2', '#8A74C8', '#FFE7A8'], sky: ['#120C2E', '#4A2A6E'], scene: 'night', amb: 'sparkle', night: true, water: ['#4660B0', '#2E3F86'] },
 ];
-const goalText = (gl) => (gl.type === 'collect' && gl.item === 'apple' ? `收集 ${gl.n} 个苹果 🍎` : GOAL_TEXT[gl.type]);
+const placesOn = () => PLACES.filter((p) => !p.anniv || annivOn());
+const goalText = (gl) => (gl.type === 'collect' && gl.item === 'apple' ? `收集 ${gl.n} 个苹果 🍎` : gl.type === 'collect' && gl.item === 'lheart' ? `一起收集 ${gl.n} 颗爱心 💗` : GOAL_TEXT[gl.type]);
 const GOAL_TEXT = { clear: '把小云都赶跑', free: '放出 3 只小海龟 🐢', light: '点亮 4 盏冰灯 🏮', collect: '收集 10 颗糖 🍬', boss: '炸到闷闷三次' };
 
 function makeBomb(opts) {
@@ -3336,7 +3631,7 @@ function makeBomb(opts) {
   G.net = net; G.eid = 0; G.took = new Map(); G.stAt = 0; G.wdAt = 0; G.wsig = ''; G.psig = ''; G.gridSent = ''; G.gridAt = 0;
   const key = (c, r) => c + ',' + r;
   const cellOf = Math.floor;
-  const starts = { cs: [1, 1], yy: [11, 9] };
+  const starts = PL.starts ? { cs: PL.starts.cs.slice(), yy: PL.starts.yy.slice() } : { cs: [1, 1], yy: [11, 9] };   // (两周年: both on the heart's two lobes — its corners are pond)
   const counts = []; for (const [type, n] of PL.enemies) for (let i = 0; i < n; i++) counts.push(type);
   const M = MAPS[PL.id], spawns = [];
   let doorCell = [6, 5];
@@ -3351,6 +3646,7 @@ function makeBomb(opts) {
     else if (ch === 'L') { G.grid[i] = 6; G.lanterns.add(key(c, r)); }
     else if (ch === 'w') G.grid[i] = 5;
     else if (ch === 'J') { G.grid[i] = 3; G.loot.set(key(c, r), 'candy'); }
+    else if (ch === 'H') { G.grid[i] = 3; G.loot.set(key(c, r), coop ? 'lheart' : lootKind()); }   // 两周年's heart boxes
     else if (ch === 'T') { G.grid[i] = 2; G.turtles.add(key(c, r)); }
     else if (ch === 'i') G.ice[i] = 1;
     else if (ch === 'f') G.grid[i] = 7;   // a pile of leaves: walk through it slowly, fire burns it away
@@ -3365,6 +3661,16 @@ function makeBomb(opts) {
   if (!coop) { G.turtles.clear(); for (const k of G.lanterns) { const [c, r] = k.split(',').map(Number); G.grid[r * GW + c] = 1; } G.lanterns.clear(); }
   // three of your photos hide in plain boxes (what a box holds is decided now, so a dog can smell it)
   if (coop) { const plain = []; for (let i = 0; i < G.grid.length; i++) { const k = key(i % GW, Math.floor(i / GW)); if (G.grid[i] === 2 && !G.turtles.has(k)) plain.push(k); } for (let n = 0; n < 3 && plain.length; n++) { const j = Math.floor(rnd() * plain.length); G.loot.set(plain.splice(j, 1)[0], 'photo'); } }
+  if (coop && goal.item === 'lheart') {   // 两周年: the rest of the 24 hearts (and two to spare) in gift boxes without a photo
+    let have = [...G.loot.values()].filter((v) => v === 'lheart').length; const plain = [];
+    for (let i = 0; i < G.grid.length; i++) { const k = key(i % GW, Math.floor(i / GW)); if (G.grid[i] === 2 && G.loot.get(k) !== 'photo') plain.push(k); }
+    while (have < goal.n + 2 && plain.length) { G.loot.set(plain.splice(Math.floor(rnd() * plain.length), 1)[0], 'lheart'); have++; }
+    // the gift boxes fall where chance puts them (about 12 free of a photo, against 13 needed), so a layout could hold fewer than
+    // 24 hearts and never be cleared (found by anniv2-test, 2026-12-02): more gift boxes on the open ground, never beside a
+    // start or a monster's door (\`keep\`), until every heart and the two spare are there
+    const free = []; for (let r = 0; r < GHt; r++) for (let c = 0; c < GW; c++) if (M[r][c] === '.' && !keep.has(key(c, r)) && !G.grid[r * GW + c]) free.push([c, r]);
+    while (have < goal.n + 2 && free.length) { const [c, r] = free.splice(Math.floor(rnd() * free.length), 1)[0]; G.grid[r * GW + c] = 2; G.loot.set(key(c, r), 'lheart'); have++; }
+  }
   const savedPets = Object.assign({ cs: 'dog', yy: 'bear' }, store.get('kb_pets', {}), opts.pets || {});
   G.nobody = { k: 'sky', human: false, ai: false, maxB: 99 };   // the owner of fireworks that fall from the sky
   for (const k of ['cs', 'yy']) {   // both of you are always there; in 一起 alone, the computer plays your partner
@@ -3387,7 +3693,7 @@ function makeBomb(opts) {
   applyPassives();
   // how far along the goal is, and whether the little house may come out
   const goalDone = () => goal.type === 'clear' ? G.enemies.every((e) => !e.alive) : goal.type === 'free' ? G.freed >= goal.n : goal.type === 'light' ? G.lit.size >= goal.n : goal.type === 'collect' ? G.candy >= goal.n : !!(G.boss && G.boss.hp <= 0 && G.boss.gone <= 0);
-  const goalLine = () => goal.type === 'clear' ? `☁️ 还剩 ${G.enemies.filter((e) => e.alive).length}` : goal.type === 'free' ? `🐢 ${G.freed}/${goal.n}` : goal.type === 'light' ? `🏮 ${G.lit.size}/${goal.n}` : goal.type === 'collect' ? `${goal.item === 'apple' ? '🍎' : '🍬'} ${G.candy}/${goal.n}` : G.boss && G.boss.hp > 0 ? `闷闷 ${'♥'.repeat(G.boss.hp)}` : '闷闷不闷了';
+  const goalLine = () => goal.type === 'clear' ? `☁️ 还剩 ${G.enemies.filter((e) => e.alive).length}` : goal.type === 'free' ? `🐢 ${G.freed}/${goal.n}` : goal.type === 'light' ? `🏮 ${G.lit.size}/${goal.n}` : goal.type === 'collect' ? `${goal.item === 'apple' ? '🍎' : goal.item === 'lheart' ? '💗' : '🍬'} ${G.candy}/${goal.n}` : G.boss && G.boss.hp > 0 ? `闷闷 ${'♥'.repeat(G.boss.hp)}` : '闷闷不闷了';
 
   G.layout = (w = W, h = H) => {
     const R = preview ? { top: 0, bottom: 0, side: 0 } : reserveBomb(humans.length === 2), aw = w - R.side * 2, ah = h - R.top - R.bottom;
@@ -3549,7 +3855,7 @@ function makeBomb(opts) {
         if (!REDUCE) for (let i = 0; i < 8; i++) G.parts.push({ x: c + 0.5, y: r + 0.5, z: 0.3, vx: rand(-2.5, 2.5), vy: rand(-2.5, 2.5), vz: rand(1, 3), life: 0.6, max: 0.6, c: ['#E86A36', '#F2B035', '#C2453A'][i % 3], r: 0.1 });
       }
       else if (gv === 3) { G.grid[r * GW + c] = 4; for (let i = 0; i < (REDUCE ? 2 : 6); i++) G.parts.push({ x: c + 0.5, y: r + 0.5, z: 0.3, vx: rand(-3, 3), vy: rand(-3, 3), vz: rand(1, 3), life: 0.5, max: 0.5, c: '#8EDC7E', r: 0.08 }); }
-      else if (G.items.has(k)) { const it = G.items.get(k); if (it.born < G.t - 0.1 && it.k !== 'candy' && it.k !== 'photo' && it.k !== 'apple') G.items.delete(k); }
+      else if (G.items.has(k)) { const it = G.items.get(k); if (it.born < G.t - 0.1 && it.k !== 'candy' && it.k !== 'photo' && it.k !== 'apple' && it.k !== 'lheart') G.items.delete(k); }
       const o = bombAt(c, r); if (o) o.t = Math.min(o.t, 0.06);
     }
     if (coop) touchLanterns(cells);
@@ -3650,6 +3956,7 @@ function makeBomb(opts) {
     else if (kind === 'photo') { if (host) { G.photos++; say(`📷 找到一张照片！${G.photos}/3`, 2.2, true); } launch(p.x, p.y, p.k, 'heart'); }
     else if (kind === 'candy') { if (host) G.candy++; }
     else if (kind === 'apple') { if (host) { G.candy++; say(`🍎 ${G.candy}/${goal.n || 8}`, 1.2, true); } }
+    else if (kind === 'lheart') { if (host) { G.candy++; say(G.candy >= goal.n ? '💗 24 颗都找到了！一起去心尖上的小屋' : `💗 ${G.candy}/${goal.n}`, G.candy >= goal.n ? 2.6 : 1.2, true); } }
     G.parts.push({ text: POW[kind], x: p.x, y: p.y - 0.4, z: 1.3, vx: 0, vy: 0, vz: 1, life: 0.8, max: 0.8 }); snd('pick');
     if (kind === 'pierce' || kind === 'love') say(`${POW[kind]} ${POW_NAME[kind]}`, 1.8);
   }
@@ -3932,6 +4239,7 @@ function makeBomb(opts) {
         const rec = PROG.bomb[PL.id] || {}; if (!rec.stars || stars > rec.stars) rec.stars = stars; if (!rec.time || G.t < rec.time) rec.time = G.t; PROG.bomb[PL.id] = rec; saveProg();
         snd('win');
         if (humans.includes(ME.k)) coinPay(`烟花炸弹 · ${PL.name} 过关`);
+        if (PL.anniv && humans.includes(ME.k)) annivKeep('bomb');
         const pay = humans.includes(ME.k) ? payLine('bomb', 'B:' + PL.id, `${PL.name} 过关`) : '';
         panel(`<div class="big">🏠</div><h2>${PL.id === 'night' ? '闷闷不闷了！' : '一起回到小屋啦！'}</h2>${pay}<div class="stars" aria-label="${stars} 颗星">${'★'.repeat(stars)}${'☆'.repeat(3 - stars)}</div>
           <div class="rows"><div><span>★ 过关</span><span>✓</span></div><div><span>★ 找到三张照片</span><span>📷 ${G.photos}/3</span></div><div><span>★ 默契三次</span><span>💞 ${G.combo}/3</span></div></div>
@@ -4064,6 +4372,17 @@ function makeBomb(opts) {
         g.fillStyle = wg; g.fillRect(x, y, cs + 0.5, rd + 0.5);
         const up = G.grid[(r - 1) * GW + c] !== 5; if (up) { g.fillStyle = 'rgba(0,40,80,.22)'; g.fillRect(x, y, cs + 0.5, rd * 0.22); }
         g.strokeStyle = 'rgba(255,255,255,.55)'; g.lineWidth = 1; g.beginPath(); g.moveTo(x + cs * 0.2, y + rd * 0.6); g.quadraticCurveTo(x + cs * 0.35, y + rd * 0.5, x + cs * 0.5, y + rd * 0.6); g.stroke();
+        if (PL.id === 'anniv') {   // 两周年: the shore of the heart glows pink, and little lanterns float on the pond
+          g.save(); g.globalCompositeOperation = 'lighter';
+          for (const [dc, dr, ex, ey, ew, eh] of [[0, -1, 0, 0, cs, rd * 0.16], [0, 1, 0, rd * 0.84, cs, rd * 0.16], [-1, 0, 0, 0, cs * 0.14, rd], [1, 0, cs * 0.86, 0, cs * 0.14, rd]]) {
+            const nv = G.grid[(r + dr) * GW + c + dc]; if (nv === 5 || nv === undefined || (r + dr) <= 0 || (r + dr) >= GHt - 1 || (c + dc) <= 0 || (c + dc) >= GW - 1) continue;
+            const sg = dr ? g.createLinearGradient(0, y + (dr < 0 ? 0 : rd), 0, y + (dr < 0 ? rd * 0.5 : rd * 0.5)) : g.createLinearGradient(x + (dc < 0 ? 0 : cs), 0, x + cs * 0.5, 0);
+            sg.addColorStop(0, 'rgba(255,120,180,.55)'); sg.addColorStop(1, 'rgba(255,120,180,0)'); g.fillStyle = sg; g.fillRect(x, y, cs, rd);
+          }
+          if ((c * 7 + r * 3) % 5 === 0) { const lx = x + cs * (0.3 + ((c * 13 + r) % 5) * 0.1), ly = y + rd * 0.5, lg = g.createRadialGradient(lx, ly, 0, lx, ly, cs * 0.32); lg.addColorStop(0, 'rgba(255,214,150,.75)'); lg.addColorStop(1, 'rgba(255,214,150,0)'); g.fillStyle = lg; g.beginPath(); g.arc(lx, ly, cs * 0.32, 0, TAU); g.fill(); }
+          g.restore();
+          if ((c * 7 + r * 3) % 5 === 0) { const lx = x + cs * (0.3 + ((c * 13 + r) % 5) * 0.1), ly = y + rd * 0.5; g.fillStyle = '#FFE2A8'; rr(g, lx - cs * 0.07, ly - rd * 0.12, cs * 0.14, rd * 0.18, cs * 0.03); g.fill(); g.fillStyle = '#E2578E'; g.fillRect(lx - cs * 0.08, ly + rd * 0.04, cs * 0.16, rd * 0.04); }
+        }
         if (S === 'garden' && (c + r) % 3 === 0) { g.fillStyle = '#6DBA62'; g.beginPath(); g.ellipse(x + cs * 0.65, y + rd * 0.45, cs * 0.16, rd * 0.12, 0, 0.3, TAU - 0.3); g.lineTo(x + cs * 0.65, y + rd * 0.45); g.fill(); g.fillStyle = '#FFB3CB'; g.beginPath(); g.arc(x + cs * 0.62, y + rd * 0.38, cs * 0.05, 0, TAU); g.fill(); }
         continue;
       }
@@ -4631,11 +4950,12 @@ $('#me-cs').addEventListener('click', () => { setMe('cs'); drawPreviews(); });
 $('#me-yy').addEventListener('click', () => { setMe('yy'); drawPreviews(); });
 if (COARSE) $('#keys').hidden = true;
 function refreshCards() {
-  $('#kart-places').innerHTML = TRACKS.map((t) => { const r = PROG.kart[t.id]; return `<button type="button" data-kp="${t.id}" aria-pressed="${SEL.kart === t.id}">${t.icon} ${t.name}<small>${r && r.place ? ['🥇 第一名', '🥈 第二名', '🥉 第三名'][r.place - 1] : '还没跑过'}</small></button>`; }).join('');
-  $('#bomb-places').innerHTML = PLACES.map((p, i) => { const r = PROG.bomb[p.id]; return `<button type="button" data-bp="${p.id}" aria-pressed="${SEL.bomb === p.id}">${p.icon} ${i + 1}. ${p.name}<small>${r && r.stars ? '★'.repeat(r.stars) + '☆'.repeat(3 - r.stars) : '☆☆☆'}</small></button>`; }).join('');
+  $('#kart-places').innerHTML = tracksOn().map((t) => { const r = PROG.kart[t.id]; return `<button type="button" data-kp="${t.id}" aria-pressed="${SEL.kart === t.id}">${t.icon} ${t.name}<small>${r && r.place ? ['🥇 第一名', '🥈 第二名', '🥉 第三名'][r.place - 1] : '还没跑过'}</small></button>`; }).join('');
+  $('#bomb-places').innerHTML = placesOn().map((p, i) => { const r = PROG.bomb[p.id]; return `<button type="button" data-bp="${p.id}" aria-pressed="${SEL.bomb === p.id}">${p.icon} ${i + 1}. ${p.name}<small>${r && r.stars ? '★'.repeat(r.stars) + '☆'.repeat(3 - r.stars) : '☆☆☆'}</small></button>`; }).join('');
   $('#kart-what').innerHTML = TRACKS.find((t) => t.id === SEL.kart).what;
   $('#bomb-what').innerHTML = PLACES.find((p) => p.id === SEL.bomb).what;
 }
+if (annivOn()) setTimeout(loadBills, 600);   // 两周年: the billboards' photos, early, so they are there before the race
 $('#kart-places').addEventListener('click', (e) => { const b = e.target.closest('[data-kp]'); if (!b) return; SEL.kart = b.dataset.kp; store.set('kb_sel_kart', SEL.kart); refreshCards(); drawPreviews('kart'); });
 $('#bomb-places').addEventListener('click', (e) => { const b = e.target.closest('[data-bp]'); if (!b) return; SEL.bomb = b.dataset.bp; store.set('kb_sel_bomb', SEL.bomb); refreshCards(); drawPreviews('bomb'); });
 refreshCards();
@@ -4690,7 +5010,7 @@ if (HOST) {
   $('header p').textContent = `主角是你们俩，捣乱的还是闷闷。${want === 'bomb' ? pays.bomb : want === 'kart' ? pays.kart : '赢一个新地方 +1 分'}，每个游戏每天最多 +3 分，会记在「本月记录」里。`;
   const note = $('.note'); if (note) { const h3 = note.querySelector('h3'), ul = note.querySelector('ul'); if (h3) h3.hidden = true; if (ul) ul.hidden = true; }
 }
-window.__kb = { open: (k, o) => openGame(k, o), close: closeGame, get game() { return game; }, get NET() { return NET; }, IN, press, TRACKS, PLACES, buildTrack, buildTex, buildFar, Tilt, KSET, BSET, Music, get UIS() { return UIS; }, hero: { draw: heroDraw, U: HERO_U, dpr: (v) => { DPR = v; }, pet: petDraw, PU: PET_U }, RES, get DPR() { return DPR; } };
+window.__kb = { open: (k, o) => openGame(k, o), close: closeGame, get game() { return game; }, get NET() { return NET; }, IN, press, TRACKS, PLACES, buildTrack, buildTex, buildFar, Tilt, KSET, BSET, Music, netOpts, MAPS, tracksOn, placesOn, bills: () => BILL_IMG.map((i) => (i ? i.src : null)), loadBills, get UIS() { return UIS; }, hero: { draw: heroDraw, U: HERO_U, dpr: (v) => { DPR = v; }, pet: petDraw, PU: PET_U }, RES, get DPR() { return DPR; } };
 })();
 </script>
 

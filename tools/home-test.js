@@ -254,7 +254,7 @@ const go = async (p, where) => { await sheet(p, 'garden'); await p.click(`.hm-sh
     ok(back.cs.where === '客厅' && Math.abs(back.cs.y - (B0 + .6)) < .5 && Math.abs(front.cs.y - (F0 - .3)) < .5, `a tap walks to that spot, how far back included (y ${back.cs.y.toFixed(1)} → ${front.cs.y.toFixed(1)})`);
     ok(back.cs.s < front.cs.s - .15 && back.cs.z < front.cs.z, `further back is drawn smaller and further behind (${back.cs.s.toFixed(2)} at the back, ${front.cs.s.toFixed(2)} at the front)`);
     // the furniture: the two of you are drawn in front of it wherever you stand, behind it or in front (「the characters always front」)
-    const sofa = await p.evaluate(() => { const e = [...document.querySelectorAll('.hm-props .hm-thing')].find(e => /A8D2B1/i.test(e.innerHTML)); return e ? { x: parseFloat(e.style.left), y: parseFloat(e.style.top), z: +e.style.zIndex } : null; });
+    const sofa = await p.evaluate(() => { const e = [...document.querySelectorAll('.hm-props .hm-thing')].find(e => /_sofa2$/.test(e.dataset.dz || '')); return e ? { x: parseFloat(e.style.left), y: parseFloat(e.style.top), z: +e.style.zIndex } : null; });
     await p.evaluate(([x, y]) => HomeGame.test.teleport(x, 0, y), [sofa.x, sofa.y - 1.6]); await sleep(150);
     const behind = (await st(p)).cs.z;
     await p.evaluate(([x, y]) => HomeGame.test.teleport(x, 0, y), [sofa.x, sofa.y + 1.6]); await sleep(150);
@@ -323,7 +323,9 @@ const go = async (p, where) => { await sheet(p, 'garden'); await p.click(`.hm-sh
     ok(s.cs.f === 1 && s.cs.where === '阳台' && s.pots[4].seed === 'daisy', 'the balcony pot: up the stairs, and planted');
     await go(p, 'garden'); await idle(p); await settle(p);
     s = await st(p);
-    ok(s.cs.f === 0 && s.cs.where === '花园' && s.camX < 1 && !(await p.evaluate(() => !!document.querySelector('.hm-sheet'))), '🌱 花园 › 走去花园 walks all the way back (down the stairs), and the view with it');
+    // (upright the house is drawn bigger since the real look, 12-06: the view need not reach the garden's very edge, only keep you in it)
+    const vis = await p.evaluate(() => innerWidth / (HomeGame.test.state().W / 100));
+    ok(s.cs.f === 0 && s.cs.where === '花园' && s.camX < s.cs.x - 3 && s.cs.x < s.camX + vis - 3 && s.camX < 30 && !(await p.evaluate(() => !!document.querySelector('.hm-sheet'))), '🌱 花园 › 走去花园 walks all the way back (down the stairs), and the view with it');
     const caught = await p.waitForFunction(() => { const s = HomeGame.test.state(); return s.pet && Math.abs(s.pet.x - s.cs.x) < 9 && s.pet.f === 0; }, null, { timeout: 6000 }).then(() => true, () => false);
     ok(caught, `the pet followed, down the stairs and across (${JSON.stringify((await st(p)).pet)})`);
     ok(!errs.length, `no page errors ${errs.slice(0, 2)}`);
@@ -452,17 +454,17 @@ const go = async (p, where) => { await sheet(p, 'garden'); await p.click(`.hm-sh
     const { p, ctx, errs } = await open(browser, { data: seed({ entries: POINTS() }) });
     await enter(p);
     const look = await p.evaluate(() => ({ nest: document.querySelectorAll('.hm-bwall .hm-mp, .hm-props .hm-mpf, .hm-mwin').length,
-      own: ['A8D2B1', 'DDB389', '3A3550'].map((c) => [...document.querySelectorAll('.hm-props .hm-thing')].some((e) => e.innerHTML.includes(c))) }));
+      own: ['sofa2', 'ctable', 'tv'].map((k) => !!document.querySelector(`.hm-props .hm-thing[data-dz="hm_b_${k}"]`)) }));
     ok(look.nest === 0 && look.own.every(Boolean), `the 客厅 copies nothing of 呆呆的小窝 any more and has its own sofa, coffee table and TV (${look.own})`);
     const inside = await p.evaluate(() => { const st = HomeGame.test.state(), L = HomeGame.test.LVS[st.lv], r0 = L.rooms[0], b = document.querySelector('.hm-band').getBoundingClientRect(), X = (x) => b.left + (x - st.camX) * st.W / 100;
-      return [...document.querySelectorAll('.hm-props .hm-thing')].filter((e) => /A8D2B1|DDB389|3A3550/.test(e.innerHTML)).every((e) => { const r = e.getBoundingClientRect(); return r.width > 20 && r.left >= X(r0.x0) - 2 && r.right <= X(r0.x1) + 2; }); });
+      return [...document.querySelectorAll('.hm-props .hm-thing')].filter((e) => /_(sofa2|ctable|tv)$/.test(e.dataset.dz || '')).every((e) => { const r = e.getBoundingClientRect(); return r.width > 20 && r.left >= X(r0.x0) - 2 && r.right <= X(r0.x1) + 2; }); });
     ok(inside, 'its furniture stands inside the 客厅, at a size you can see');
     // 一起坐沙发: the 客厅's own sofa is the seat
     ok(await p.evaluate(() => !document.querySelector('[data-a="sit"]').hidden), 'the 客厅\'s sofa is a seat: there is 🛋️ 坐下');
     await p.click('[data-a="sit"]'); await idle(p); await sleep(250);
     const sat = await p.evaluate(() => {
       const el = document.querySelector('.hm-ch.hm-me'), ch = el.querySelector('svg').getBoundingClientRect();
-      const so = [...document.querySelectorAll('.hm-props .hm-thing')].find(e => /A8D2B1/i.test(e.innerHTML)), sofa = so.getBoundingClientRect();
+      const so = [...document.querySelectorAll('.hm-props .hm-thing')].find(e => /_sofa2$/.test(e.dataset.dz || '')), sofa = so.getBoundingClientRect();
       const feet = ch.top + ch.height * (100 / 112);   // where the feet are in the drawing
       return { sit: el.classList.contains('hm-sit'), label: document.querySelector('[data-a="sit"]').textContent, feet, top: sofa.top, bottom: sofa.bottom, cx: ch.x + ch.width / 2, l: sofa.left, r: sofa.right, where: HomeGame.test.state().cs.where, front: +el.style.zIndex > +so.style.zIndex };
     });
@@ -518,7 +520,7 @@ const go = async (p, where) => { await sheet(p, 'garden'); await p.click(`.hm-sh
       const off = [...root.querySelectorAll('button, .hm-title, .hm-coins, .hm-todo')].filter(vis).filter(e => { const r = e.getBoundingClientRect(); return r.left < -1 || r.right > innerWidth + 1 || r.top < -1 || r.bottom > innerHeight + 1; }).map(e => e.textContent.trim().slice(0, 4));
       const hint = document.querySelector('.hm-hint'), hr = hint && !hint.hidden ? hint.getBoundingClientRect() : null;
       return { full: Math.abs(rr.width - innerWidth) < 1 && Math.abs(rr.height - innerHeight) < 1, over: root.scrollWidth > root.clientWidth + 1, bw: band.width, bh: band.height,
-        small, clipped, under: root.classList.contains('hm-short') ? band.top >= document.querySelector('.hm-menu').getBoundingClientRect().bottom - 1 && todo.top >= floor - 1 : band.top >= todo.bottom - 1, covers, hint: hr ? hr.left >= 0 && hr.right <= innerWidth && hr.top >= 0 && hr.bottom <= innerHeight : true,
+        small, clipped, under: root.classList.contains('hm-short') ? band.top >= document.querySelector('.hm-menu').getBoundingClientRect().bottom - 1 && todo.top >= floor - 1 : band.top + (Math.min(...HomeGame.test.LVS[st.lv].rooms.map(r => r.top)) - 4) / 100 * band.height >= todo.bottom - 1, covers, hint: hr ? hr.left >= 0 && hr.right <= innerWidth && hr.top >= 0 && hr.bottom <= innerHeight : true,
         font: getComputedStyle(document.querySelector('.hm-mbtn')).fontSize, ch: document.querySelector('.hm-ch.hm-me').getBoundingClientRect().width, overlap, off };
     });
     ok(m.full && !m.over && Math.abs(m.bw / m.bh - 4 / 3) < .02 && !m.small.length && !m.clipped.length && m.under && !m.covers && m.hint && /^1[34]px$/.test(m.font) && m.ch >= 24 && !m.overlap.length && !m.off.length,
@@ -813,7 +815,9 @@ const go = async (p, where) => { await sheet(p, 'garden'); await p.click(`.hm-sh
     ok(life.birds === 3 && !life.flies, `by day: birds cross the sky, no fireflies (${life.birds} / ${life.flies})`);
     ok(life.clocks.length === 1 && life.clocks[0] === '90 0', `a clock on the upstairs wall says 3 o'clock (hands at ${life.clocks[0]}°)`);
     ok(life.tree === 'hm-breeze', 'the garden tree moves in the breeze');
-    ok(life.svg < 260, `the whole house is still one light drawing (${life.svg} elements)`);
+    // (260 until the real look, 2026-12-06: walls with dado and skirting, lit boards, the pond's stones — ~400. What
+    // keeps the house fast is smooth-test's 「我们的家 opens」; this only catches the drawing growing again unnoticed)
+    ok(life.svg < 420, `the whole house is still one light drawing (${life.svg} elements)`);
     await at(p, '2026-11-25T15:40:00');
     life = await p.evaluate(() => [...document.querySelectorAll('.hm-clock')].map(c => [...c.children].map(h => Math.round(parseFloat(h.style.transform.slice(7)))).join(' ')));
     ok(life[0] === '110 240', `forty minutes later it says 3:40 (hands at ${life[0]}°)`);
@@ -1660,7 +1664,8 @@ const go = async (p, where) => { await sheet(p, 'garden'); await p.click(`.hm-sh
     await p.evaluate(() => HomeGame.test.act({ t: 'place', k: 'hm_b_sofa2', x: 70, y: 84.4, fl: 0 })); await sleep(400);
     await p.click('[data-a="arr-done"]'); await sleep(400);
     const seats = await p.evaluate(() => HomeGame.test.seatsNow());
-    ok(seats.length === 2 && seats.every(q => Math.abs(q.x - 70) < 6 && Math.abs(q.y - 84.75) < .05), `the sofa moved to x 70: its two seats went with it (${seats.map(q => q.x.toFixed(1)).join(', ')})`);
+    ok(seats.filter(q => q.bed == null && Math.abs(q.y - 84.75) < .05).length === 2 && seats.slice(0, 2).every(q => Math.abs(q.x - 70) < 6 && Math.abs(q.y - 84.75) < .05),   // (the bed's two spots come after the sofa's since T1)
+       `the sofa moved to x 70: its two seats went with it (${seats.map(q => q.x.toFixed(1)).join(', ')})`);
     await p.keyboard.press('k'); await idle(p); await sleep(700);
     s1 = await st(p);
     ok(s1.cs.sit >= 0 && Math.abs(s1.cs.x - seats[s1.cs.sit].x) < .6, `K sits you on it where it stands now (x ${s1.cs.x.toFixed(1)})`);

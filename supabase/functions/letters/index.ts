@@ -1,5 +1,5 @@
 import "@supabase/functions-js/edge-runtime.d.ts";
-import { serve, json, getCaller } from "../_shared/util.ts";
+import { serve, json, getCaller, allRows } from "../_shared/util.ts";
 
 serve(async (req) => {
   const caller = await getCaller(req);
@@ -7,13 +7,15 @@ serve(async (req) => {
   const { matchId, admin } = caller;
 
   if (req.method === "GET") {
-    const { data } = await admin
+    // every letter (a .limit(500) kept the oldest), and a failed read is a 500, never "no letters"
+    const { data, error } = await allRows<Record<string, any>>((from, to) => admin
       .from("letters")
       .select("id, char, text, date, opened")
       .eq("match_id", matchId)
-      .order("date")
-      .limit(500);
-    return json((data || []).map((l) => ({
+      .order("date").order("id")
+      .range(from, to));
+    if (error) return json({ error: "read failed" }, 500);
+    return json(data.map((l) => ({
       id: l.id,
       charId: l.char || "char1",
       text: l.text,

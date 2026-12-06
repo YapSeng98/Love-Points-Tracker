@@ -2314,7 +2314,34 @@ function chunkFor(id) {
   return (CHUNKS[id] = { rows, w: rows[0].length, id, gen: true });
 }
 // a 段 from the run: which world, which pieces, how hard
+// 💞 两年的路 (the user's picks, 2026-12-01): one fixed run of six stretches through the couple's two years — a world each,
+// the date on a card between them with one of their photos from that time, and home under fireworks at the end. It rides
+// 一直走下去's machinery (a run whose stretches are built from its own numbers, two phones in step) with no storms, no
+// blessings and no game over: out of hearts, the stretch starts again. Months are counted from start_date (the app's).
+const ROAD2 = [
+  { w: 3, when: (y) => `${y} · 12-24`, n: '在一起的那天', m0: 0, m1: 3 },
+  { w: 0, when: (y) => `${y + 1} · 春`, n: '第一个春天', m0: 3, m1: 6 },
+  { w: 1, when: (y) => `${y + 1} · 夏`, n: '一起的夏天', m0: 6, m1: 9 },
+  { w: 2, when: (y) => `${y + 1} · 中秋`, n: '秋天和月亮', m0: 9, m1: 12 },
+  { w: 3, when: (y) => `${y + 1} · 12-24`, n: '一周年', m0: 12, m1: 15 },
+  { w: 9, when: (y) => `${y + 2}`, n: '第二年', m0: 15, m1: 24 },
+];
+const road2Start = () => { const s = API && API.startDate ? String(API.startDate() || '') : ''; return /^\d{4}-\d\d-\d\d/.test(s) ? s.slice(0, 10) : '2024-12-24'; };
+const road2Year = () => +road2Start().slice(0, 4);
+function road2Run() { return { rs: 20241224, d: 1, hp: HP_MAX, he: 0, t: 0, ws: ROAD2.map(st => st.w), anv: 1 }; }
+// each stretch: a made stretch, one puzzle from the first levels of its world (gentle: it is a walk, not a test), a flag, a
+// made stretch, home; the last one in a rain of hearts
+function road2Spec(run) {
+  const d = clamp(run.d | 0, 1, ROAD2.length), st = ROAD2[d - 1], wk = st.w, rng = mulberry((run.rs ^ Math.imul(d, 2654435761)) >>> 0);
+  const df = d <= 2 ? 1 : 2, gid = () => `g${Math.floor(rng() * 1e9)}_${df}`;
+  const easy = [...new Set(LEVELS.filter(L => L.world === wk).slice(0, 2).flatMap(L => L.seq))].filter(id => POOL[wk].includes(id));
+  const pool = easy.length ? easy : POOL[wk];
+  const seq = ['start', gid(), pool[(d * 7 + 3) % pool.length], 'cp', gid(), 'goal'];
+  return road2Named(makeESpec(run, wk, seq, null, false, d === ROAD2.length ? 'hearts' : ''), d);
+}
+function road2Named(sp, d) { const st = ROAD2[d - 1]; if (st) { sp.name = `${st.when(road2Year())} · ${st.n}`; sp.road2 = d; } return sp; }
 function endlessSpec(run) {
+  if (run.anv) return road2Spec(run);
   const d = run.d, ws = run.ws && run.ws.length ? run.ws : WORLDS.map((w, k) => k);
   const order = shuffled(ws, run.rs), wk = order[(d - 1) % order.length], visit = Math.floor((d - 1) / order.length);
   const rng = mulberry((run.rs ^ Math.imul(d, 2654435761)) >>> 0);
@@ -5269,6 +5296,30 @@ html[data-theme="dark"] .cg-mode{background:rgba(255,255,255,.07);border-color:r
 .cg-mode:focus-visible{outline:3px solid #E0508F;outline-offset:2px}
 .cg-mode .ic{width:52px;height:52px;border-radius:17px;display:grid;place-items:center;font-size:26px;background:#FFE1EE}
 .cg-m-free .ic{background:#E1ECFB}
+.cg-m-road2{background:linear-gradient(135deg,#2C2152,#5A2E74);color:#FFF4FA;border-color:rgba(255,180,220,.45)}
+html[data-theme="dark"] .cg-m-road2{background:linear-gradient(135deg,#2C2152,#5A2E74)}
+.cg-m-road2 .ic{background:rgba(255,180,220,.22)!important}.cg-m-road2 small{opacity:.9}.cg-mode.cg-m-road2 .go{background:#F7C24E!important;color:#5A3A08!important}
+.cg-panel .cg-road-when{margin:0;font-weight:800;color:#E0508F;letter-spacing:.04em}
+.cg-panel .cg-road-ph{margin:0 auto;display:grid;gap:4px;justify-items:center;max-width:min(320px,100%)}
+.cg-panel .cg-road-ph img{display:block;max-width:100%;max-height:34vh;border-radius:10px;border:5px solid #fff;box-shadow:0 8px 18px -10px rgba(60,30,90,.6);transform:rotate(-1.5deg)}
+.cg-panel .cg-road-ph .cg-road-dr{display:none}.cg-panel .cg-road-ph.dead img{display:none}.cg-panel .cg-road-ph.dead .cg-road-dr{display:block}
+.cg-panel .cg-road-ph figcaption{font-size:12px;opacity:.75;font-variant-numeric:tabular-nums}
+.cg-panel .cg-road-art{display:block;width:min(240px,100%);height:auto;border-radius:10px}
+.cg-panel .cg-road-fin{display:grid;gap:8px;justify-items:center;text-align:center}
+.cg-panel .cg-road-two{font:900 64px/1 system-ui,sans-serif;color:#F7C24E;text-shadow:0 0 22px rgba(247,194,78,.6),0 3px 0 #B07414}
+.cg-panel .cg-road-days{font-size:18px;margin:0}.cg-panel .cg-road-days b{font-size:26px;color:#E0508F}
+@media (prefers-reduced-motion:reduce){.cg-panel .cg-road-ph img{transform:none}}
+/* a phone on its side: the photo on the left, the words and the buttons on the right — stacked, the buttons fell off the
+   bottom of an 844×390 screen (found by anniv2-test, 2026-12-02) */
+@media (max-height:560px) and (min-width:560px){
+  .cg-veil .cg-panel.cg-road-card{width:min(100%,660px)}
+  .cg-veil .cg-panel.cg-road-card:not(.cg-road-end),.cg-veil .cg-panel.cg-road-end .cg-road-fin{display:grid;grid-template-columns:minmax(0,44%) minmax(0,1fr);column-gap:18px;row-gap:6px;align-items:center;align-content:center;justify-items:center}
+  .cg-veil .cg-panel.cg-road-card:not(.cg-road-end)>*,.cg-veil .cg-panel.cg-road-end .cg-road-fin>*{grid-column:2;margin:0}
+  .cg-veil .cg-panel.cg-road-card .cg-road-ph{grid-column:1;grid-row:1/span 4}.cg-veil .cg-panel.cg-road-end .cg-road-ph{grid-row:1/span 7}
+  .cg-veil .cg-panel.cg-road-card .cg-road-ph img{max-height:58vh}
+  .cg-veil .cg-panel.cg-road-card .cg-pb-row{width:100%}
+  .cg-veil .cg-panel.cg-road-end .cg-road-two{font-size:46px}
+}
 html[data-theme="dark"] .cg-mode .ic{background:rgba(255,143,179,.18)}html[data-theme="dark"] .cg-m-free .ic{background:rgba(143,186,245,.18)}
 .cg-mode .tx{display:flex;flex-direction:column;gap:3px;min-width:0}
 .cg-mode b{font-size:18px;font-weight:900}
@@ -5511,7 +5562,7 @@ function startLevel(i) {
   syncHold();
   updateCamera(0, true);
   if (i === -1) {
-    G.fx.push({ kind: 'text', text: `${G.L.world.icon} 第 ${G.L.spec.endless} 段`, x: G.L.spawn[0].x + 2.6, y: G.L.spawn[0].y - 1.1, t: 2.6, max: 2.6, col: '#E0508F' });
+    G.fx.push({ kind: 'text', text: G.L.spec.road2 ? `${G.L.world.icon} ${G.L.spec.name}` : `${G.L.world.icon} 第 ${G.L.spec.endless} 段`, x: G.L.spawn[0].x + 2.6, y: G.L.spawn[0].y - 1.1, t: 2.6, max: 2.6, col: '#E0508F' });
     const nx = (G.run && G.run.nx) || {};
     for (const p of G.players) { if (nx.wings) p.wings = true; if (nx.shield) p.shield = true; }
   }
@@ -5588,7 +5639,7 @@ function showPanel(html, onClick, cls = '') {
   const first = UI.panel.querySelector('button'); if (first) setTimeout(() => first.focus({ preventScroll: true }), 30);
 }
 const lvNum = (i) => (i === -2 ? '🛠️' : i < 0 ? `♾️ ${G.espec ? G.espec.endless : 1}` : isStory(i) ? `📖 ${STORY_LV[i - SI].c + 1}-${CHAPTERS[STORY_LV[i - SI].c].lv.indexOf(i - SI) + 1}` : `${LEVELS[i].world + 1}-${IN_WORLD[LEVELS[i].world].indexOf(i) + 1}`);
-const lvName = (i) => (i === -2 ? `🛠️ ${G.uspec ? G.uspec.name : ''}` : i < 0 ? `♾️ 第 ${G.espec ? G.espec.endless : 1} 段` : `${lvNum(i)} ${specOf(i).name}`);
+const lvName = (i) => (i === -2 ? `🛠️ ${G.uspec ? G.uspec.name : ''}` : i < 0 ? (G.espec && G.espec.road2 ? `💞 ${G.espec.name}` : `♾️ 第 ${G.espec ? G.espec.endless : 1} 段`) : `${lvNum(i)} ${specOf(i).name}`);
 function tipArt(kind) {
   const c = (k, st = '') => `<span style="display:inline-block;width:58px;${st}">${fullSvg(k, 'happy')}</span>`;
   if (kind === 'stack') return `<div class="tip-art" style="height:118px;position:relative;width:70px;margin:0 auto">${c('cs', 'position:absolute;left:6px;bottom:0')}${c('yy', 'position:absolute;left:6px;bottom:52px')}</div>`;
@@ -5607,6 +5658,8 @@ function tipHtml() {
     return c.test ? tipArt('stack') + `<h3>试玩你做的关</h3><p>两个人都走进小屋才算通关。自己通关一次，就能送给 ${esc(nameOf(other(API.me)))}。</p>`
       : tipArt('stack') + `<h3>${c.by === API.me ? '你做的关' : `${esc(nameOf(c.by || other(API.me)))} 做给你的关`}</h3><p>两个人都走进小屋才算通关${c.stars ? `，路上藏着 ${c.stars} 颗星星` : ''}。</p>`;
   }
+  if (L.spec.road2) return (L.spec.road2 === 1 ? tipArt('endless') + `<h3>两年的路</h3><p>从在一起的那天走到两周年：六段路，一段一个季节。每走完一段，看一张你们那时候的照片。心用完了没关系，这一段重来就好。</p>` : '')
+    + `<p>第 ${L.spec.road2} / ${ROAD2.length} 段 · ${esc(L.spec.name)} · ❤ ${G.hp} 颗心</p>`;   // (no game over on this road)
   if (E === 1) return tipArt('endless') + `<h3>一直走下去</h3><p>一段接一段：每段换一个世界，越走越难。每走完一段回 1 颗心（最多 ${HP_MAX} 颗），心用完就结束。看你们能走多远！</p>`;
   if (E) return `<p>${L.spec.chase ? '⛈️ 暴风雨追来了，一起快跑！' : L.spec.dark ? '🌙 天黑了，靠在一起走' : '一起接着走'} · ❤ ${G.hp} 颗心</p>`;
   return t ? tipArt(t.art) + `<h3>${esc(named(t.title))}</h3><p>${esc(named(t.text))}</p>` : '<p>两个人都进小屋才算过关。路上有 3 颗藏起来的星星。</p>';
@@ -5640,7 +5693,7 @@ function showPause(fromNet) {
     (a) => { if (a === 'go') togglePause(); else if (a === 'cp') restartFrom(true); else if (a === 're') restartFrom(false); else if (a === 'end') endlessOver('quit'); else closeStage(); });
 }
 function showFail() {
-  if (G.L.i === -1) return endlessOver('fail');
+  if (G.L.i === -1 && !(G.run && G.run.anv)) return endlessOver('fail');
   G.state = 'fail'; sfx('fall');
   showPanel(`<div class="big">💔</div><h2>爱心用完了</h2><p>没关系，再来一次。${G.cpSnap ? '可以从刚才的旗子那里接着走。' : ''}</p>
     <div class="pb">${G.cpSnap ? '<button type="button" data-a="cp">从旗子那里再来</button>' : ''}<button type="button" ${G.cpSnap ? 'class="alt"' : ''} data-a="re">从头再来</button><button type="button" class="alt" data-a="menu">${G.fromEditor ? '回去编辑' : '回到选关'}</button></div>`,
@@ -5753,14 +5806,14 @@ function startRun(run) {
 }
 function endlessAgain() {
   if (ONLINE()) return netRequest('new');
-  G.run = G.run && G.run.daily === dayStr() ? dailyRun() : newRun(); G.espec = endlessSpec(G.run); startLevel(-1); showIntro();
+  G.run = G.run && G.run.anv ? road2Run() : G.run && G.run.daily === dayStr() ? dailyRun() : newRun(); G.espec = endlessSpec(G.run); startLevel(-1); showIntro();
 }
 // one phone, or the host: what starts next — the 'next' 段, a 'new' run, or this 段 again ('re' / 'cp') with the hearts as they are now.
 // 'next' goes once per 段: the host's own countdown and the partner's tap can both ask for it
 function endlessAdvance(k) {
   if (k === 'next') { if (G.segDone || G.state !== 'result') return false; G.segDone = true; G.run = nextRun(); }
-  else if (k === 'new') G.run = G.run && G.run.daily === dayStr() ? dailyRun() : newRun();
-  else G.run = Object.assign({}, G.run, { hp: G.hp });
+  else if (k === 'new') G.run = G.run && G.run.anv ? road2Run() : G.run && G.run.daily === dayStr() ? dailyRun() : newRun();
+  else G.run = Object.assign({}, G.run, { hp: G.run && G.run.anv ? HP_MAX : G.hp });   // (两年的路: a stretch again starts with every heart)
   G.espec = endlessSpec(G.run);
   return true;
 }
@@ -5771,6 +5824,7 @@ function endlessRecord(done, he, t) {
 }
 function endlessWin() {
   const d = G.run.d;
+  if (G.run.anv) { if (API.coins && !G.test) API.coins(1, `💞 两年的路 · ${G.L.spec.name}`); return; }
   endlessRecord(d, G.run.he + G.hearts, G.run.t + G.time);   // kept 段 by 段: a run left halfway still counts
   if (API.coins && !G.test) API.coins(1, `♾️ 走完第 ${d} 段`);   // 🪙 every 段 walked
   if (!E_PAY.includes(d) || !API.pay || G.test) return;
@@ -5783,6 +5837,7 @@ function endlessWin() {
 // the choice (one phone, or the host's). Every 5th 段 is a camp: a heart more, and the run is kept there for next time
 const campKey = () => `cg_camp_${API.me}`;
 function showSegment(again) {
+  if (G.run && G.run.anv) return road2Card();
   G.state = 'result';
   const d = G.run.d, camp = d % 5 === 0, host = !ONLINE() || isHost();
   if (camp && !again && G.run.cd !== d) {
@@ -5811,6 +5866,54 @@ function showSegment(again) {
     if (picked && n <= 0) { clearInterval(G.segTimer); if (host) segGo(); }
   }, 1000);
 }
+// 两年的路: a stretch walked — its date, a photo of yours from that time (or a drawing of the two of you), what comes next;
+// on by itself after a few seconds (the host's phone on two). After the sixth: home, under fireworks.
+function road2Photo(d) {
+  const st = ROAD2[d - 1], start = new Date(road2Start() + 'T00:00:00'), mon = (m) => { const x = new Date(start); x.setMonth(x.getMonth() + m); return `${x.getFullYear()}-${String(x.getMonth() + 1).padStart(2, '0')}-${String(x.getDate()).padStart(2, '0')}`; };   // a LOCAL day (§2): toISOString put every border a day early in UTC+8
+  const list = API && API.photos ? (API.photos() || []).filter(q => q && q.src).slice().sort((a, b) => String(a.date).localeCompare(String(b.date))) : [];
+  const a = mon(st.m0), b = mon(st.m1), ph = list.find(q => String(q.date) >= a && String(q.date) < b);
+  const drawn = `<svg class="cg-road-art" viewBox="0 0 220 130" role="img" aria-label="CS 和 YY"><rect width="220" height="130" rx="12" fill="${WORLDS[st.w].sky[1]}"/><rect y="96" width="220" height="34" fill="${WORLDS[st.w].cap}"/>${scChar('cs', 'happy', 58, 34, 56)}${scChar('yy', 'happy', 106, 34, 56, true)}<path d="M110 30c-6-6-14 0-8 6l8 7 8-7c6-6-2-12-8-6z" fill="#FF6F9F"/></svg>`;
+  return ph ? `<figure class="cg-road-ph"><img src="${esc(ph.src)}" alt="${esc(st.n)}" onerror="this.parentNode.classList.add('dead')"><span class="cg-road-dr">${drawn}</span><figcaption>${esc(String(ph.date).slice(0, 10))}</figcaption></figure>` : `<figure class="cg-road-ph">${drawn}</figure>`;
+}
+function road2Card() {
+  G.state = 'result';
+  const d = G.run.d, host = !ONLINE() || isHost();
+  if (d >= ROAD2.length) return road2Finale();
+  const st = ROAD2[d - 1], nx = ROAD2[d], y = road2Year();
+  let n = 7;
+  const label = () => (n > 0 || host ? `继续走 · ${Math.max(0, n)}` : `等 ${nameOf(other(API.me))} 的手机…`);
+  showPanel(`<p class="cg-road-when">${esc(st.when(y))} · 走完了</p><h2>${WORLDS[st.w].icon} ${esc(st.n)}</h2>${road2Photo(d)}
+    <p><b>下一段：${esc(nx.when(y))} · ${esc(nx.n)}</b> ${WORLDS[nx.w].icon}</p>
+    <div class="pb cg-pb-row"><button type="button" data-a="go" data-r="go">${esc(label())}</button><button type="button" class="alt" data-a="rest">先走到这里</button></div>`,
+    (a) => { if (a === 'go') segGo(); else if (a === 'rest') endlessOver('quit'); }, 'cg-seg-card cg-road-card');
+  clearInterval(G.segTimer);
+  G.segTimer = setInterval(() => {
+    if (G.state !== 'result' || !G.L || G.L.i !== -1) { clearInterval(G.segTimer); return; }
+    n--; const btn = UI.panel.querySelector('[data-r="go"]'); if (btn) btn.textContent = label();
+    if (n <= 0) { clearInterval(G.segTimer); if (host) segGo(); }
+  }, 1000);
+}
+function road2Days() {   // days together on the second anniversary, counted the app's way (the first day is day 1)
+  const [y, m, d] = road2Start().split('-').map(Number), a = Date.UTC(y, m - 1, d), b = Date.UTC(y + 2, m - 1, d);
+  return Math.round((b - a) / 864e5) + 1;
+}
+function road2Finale() {
+  G.state = 'result'; G.L.spec.final = true;   // (the night's fireworks go on behind the card)
+  const first = !G.save.road2;
+  G.save.road2 = { at: dayStr(), t: Math.round((G.run.t + G.time) * 10) / 10 }; keepSave(); syncSoon();
+  if (API.keep && !G.test) API.keep('coop');   // the gold 「2」 in the anniversary's first week
+  G.paidLine = '';
+  if (API.pay && !G.test) API.pay('coop', 'A2', '💞 两年的路 · 一起走到了两周年').then((r) => {
+    G.paidLine = r.pts ? `<p class="win">💙 第一次走完两年的路 +${r.pts} 分，记给 ${esc(nameOf(API.me))}</p>` : r.why === 'cap' ? '<p>今天的 +3 分已经拿满</p>' : '';
+    const el = UI.panel && UI.panel.querySelector('[data-r="pay"]'); if (el) el.innerHTML = G.paidLine;
+  }).catch(() => {});
+  showPanel(`<div class="cg-road-fin"><span class="cg-road-two" aria-hidden="true">2</span><h2>两周年快乐</h2><p>从 ${esc(road2Start().replace(/-/g, '.'))} 一起走到今天</p>
+    <p class="cg-road-days">在一起 <b>${road2Days()}</b> 天</p>${road2Photo(ROAD2.length)}
+    <div data-r="pay">${G.paidLine}</div>${first ? '<p>💞 这条路会一直留在这里，想走的时候再来</p>' : ''}
+    <div class="pb cg-pb-row"><button type="button" data-a="menu">回家</button><button type="button" class="alt" data-a="again">再走一次</button></div></div>`,
+    (a) => { if (a === 'again') endlessAgain(); else closeStage(); }, 'cg-seg-card cg-road-card cg-road-end');
+  for (let k = 0; k < 3; k++) setTimeout(() => { if (G.L && G.L.door) confetti(G.L.door.x, G.L.door.y - 2.5, 40); }, k * 600);
+}
 function segGo() {
   if (G.state !== 'result') return;
   clearInterval(G.segTimer);
@@ -5824,6 +5927,13 @@ function endlessOver(why, fromNet) {
   if (why === 'quit' && !fromNet) netEv('over', {});
   const rested = G.state === 'result' || G.state === 'won';   // between 段: the one just walked counts
   G.state = 'fail'; sfx(why === 'fail' ? 'fall' : 'click');
+  if (G.run && G.run.anv) {   // 两年的路: no records, just where you got to
+    const got = rested ? G.run.d : G.run.d - 1, st = ROAD2[Math.max(0, got - 1)];
+    showPanel(`<div class="big">💞</div><h2>先走到这里</h2><p>${got ? `走到了 <b>${esc(st.when(road2Year()))} · ${esc(st.n)}</b>` : '第一段还没走完'}，下次从头再走一遍。</p>
+      <div class="pb cg-pb-row"><button type="button" data-a="again">再走一次</button><button type="button" class="alt" data-a="menu">回到选关</button></div>`,
+      (a) => { if (a === 'again') endlessAgain(); else closeStage(); });
+    return;
+  }
   const done = rested ? G.run.d : G.run.d - 1, he = G.run.he + G.hearts, t = G.run.t + G.time;
   endlessRecord(done, he, t);
   const best = (G.save.endless && G.save.endless.d) || 0, nb = done > (G.endBest0 || 0);
@@ -5838,7 +5948,7 @@ function endlessOver(why, fromNet) {
 function endlessWire() {
   const r = G.run, sp = G.espec;
   return { rs: r.rs, d: r.d, hp: r.hp, he: r.he, t: Math.round(r.t * 10) / 10, ws: r.ws, w: sp.world, seq: sp.seq, ch: sp.chase ? [sp.chase.x0, sp.chase.start, sp.chase.speed] : 0, dk: sp.dark ? 1 : 0,
-    bl: r.bl || [], nx: r.nx || {}, dy: r.daily || '', ev: sp.ev || '' };
+    bl: r.bl || [], nx: r.nx || {}, dy: r.daily || '', ev: sp.ev || '', anv: r.anv ? 1 : 0 };
 }
 function endlessFromWire(e) {
   if (!e || typeof e !== 'object' || !fin(e.d) || e.d < 1 || e.d > 9999 || !fin(e.w) || e.w < 0 || e.w >= WORLDS.length || !fin(e.rs)) return null;
@@ -5848,8 +5958,10 @@ function endlessFromWire(e) {
   const bl = Array.isArray(e.bl) ? e.bl.filter(k => typeof k === 'string' && Object.prototype.hasOwnProperty.call(BLESS, k)).slice(0, 999) : [];
   const nx = e.nx && typeof e.nx === 'object' ? { wings: e.nx.wings ? 1 : 0, shield: e.nx.shield ? 1 : 0 } : {};
   const run = { rs: e.rs >>> 0, d: e.d | 0, hp: clamp(e.hp | 0, 1, HP_MAX), he: Math.max(0, e.he | 0), t: Math.max(0, +e.t || 0), ws, bl, nx, daily: typeof e.dy === 'string' && /^\d{4}-\d\d-\d\d$/.test(e.dy) ? e.dy : '' };
+  if (e.anv) { if (run.d > ROAD2.length) return null; run.anv = 1; }   // 两年的路: six stretches, no more
   const ch = Array.isArray(e.ch) && e.ch.length === 3 && e.ch.every(fin) ? { x0: clamp(e.ch[0], 0, 20), start: clamp(e.ch[1], 0, 30), speed: clamp(e.ch[2], 0.5, 4) } : null;
-  return { run, spec: makeESpec(run, e.w | 0, e.seq.slice(), ch, !!e.dk, Object.prototype.hasOwnProperty.call(EVENTS, e.ev) ? e.ev : '') };
+  const spec = makeESpec(run, e.w | 0, e.seq.slice(), ch, !!e.dk, Object.prototype.hasOwnProperty.call(EVENTS, e.ev) ? e.ev : '');
+  return { run, spec: run.anv ? road2Named(spec, run.d) : spec };
 }
 
 /* ── the loop ── */
@@ -5882,7 +5994,7 @@ function hud() {
   const E = G.L.spec.endless || 0, key = `${G.L.i}|${E}|${G.hp}|${G.hearts}|${G.stars.join()}`;
   if (key === _hudKey) return; _hudKey = key;
   const R = UI.R;
-  R('name').textContent = E ? `♾️ 第 ${E} 段 ${G.L.world.icon}` : lvName(G.L.i);
+  R('name').textContent = E ? (G.L.spec.road2 ? `💞 ${G.L.spec.name}` : `♾️ 第 ${E} 段 ${G.L.world.icon}`) : lvName(G.L.i);
   vis(R('stars'), !E);   // the endless road has no stars: how far you get is the score
   R('hp').innerHTML = Array.from({ length: HP_MAX }, (_, k) => (k < G.hp ? '♥' : '<span class="off">♥</span>')).join('');
   R('hp').setAttribute('aria-label', `我们的爱心 ${G.hp}/${HP_MAX}`);
@@ -6226,6 +6338,9 @@ function renderHome() {
       <span class="ic" aria-hidden="true">🗺️</span>
       <span class="tx"><b>自由选关</b><small>${WORLDS.length} 个世界 · ${LEVELS.length} 关 · ⭐ ${got}/${total}${STORY_LV.some(L => G.save.best[L.id]) ? ' · 故事里的关也能再玩' : ''}</small><small>还有 🛠️ 自己做一关送给 ${esc(nameOf(other(API.me)))}</small></span>
       <span class="go">选关</span></button>
+    ${API.annivOpen && API.annivOpen() ? `<button type="button" class="cg-mode cg-m-road2" data-a="road2"><span class="ic" aria-hidden="true">💞</span>
+      <span class="tx"><b>两年的路</b><small>从 ${esc(road2Start().replace(/-/g, '.'))} 走到两周年：六段路，一段一个季节，路上有你们那时候的照片${G.save.road2 ? ' · 走到过 ✓' : ''}</small></span>
+      <span class="go">出发</span></button>` : ''}
     ${endlessCard()}
     <p class="cg-pay">每一关第一次通关 +1 分（故事里的关也算）· 每天最多 +${pi.max}${pi.paid ? ` · 今天已拿 +${pi.paid}` : ''}</p>
   </div>`;
@@ -6471,6 +6586,7 @@ function sceneTo(k, mine) {
 function closeScene(quiet) { if (SC.root) { SC.root.remove(); SC.root = null; if (!quiet) SC.done = null; } }
 // the partner's phone moved the scene on (or opened one)
 function netScene(m) {
+  if (!UI.home && !UI.stage && !SC.root) return;   // closed: no comic over 我们的家 either
   if (typeof m.id !== 'string' || !SCENES[m.id] || !fin(m.p) || m.who === G.meIdx) return;
   // the partner finished it: close it here too, and whatever was waiting for it (the level about to start) goes ahead
   if (m.p < 0) { if (SC.root && SC.id === m.id) { const d = SC.done; markSeen(m.id); closeScene(); if (UI.home && !UI.home.hidden) renderHome(); if (d) d(); } return; }
@@ -6827,6 +6943,7 @@ function onHomeClick(e) {
   const b = e.target.closest('button'); if (!b) return;
   if (b.dataset.a === 'x') return closeHome();
   if (b.dataset.a === 'endless') { if (G.mode === 'online') return netPick(-1); artReady.then(() => startEndless()); return; }
+  if (b.dataset.a === 'road2') return startRun(road2Run());   // 💞 两年的路
   if (b.dataset.a === 'camp') return startRun(campRun());
   if (b.dataset.a === 'daily') return startRun(dailyRun());
   if (b.dataset.a === 'newlv') { if (!b.disabled) openEditor(null); return; }
@@ -6859,7 +6976,7 @@ function onHomeClick(e) {
    a stomp, a flag) travels as an event. Rafts follow a world clock both phones
    keep in step. Nothing is stored anywhere; it all rides the couple's private
    live channel (the one the shared fireworks use). */
-const NET_V = 9, DELAY = 110;   // 9: 故事 · 第 4–6 章 — 12 more story levels, 小火炉, 镜子屋, 糖浆 (`stk`) (2026-11-28); 8: 📖 故事模式 — story levels (lv ≥ SI), keys, balloons, timer buttons, the frame, blessings (2026-11-27); 7: 🛠️ a made level in \`go\` (2026-11-26); 6: ♾️ 一直走下去, a 段 in \`go\` (2026-11-26); 5: 50 levels, 沙漠 and 火山 before 夜, the cannon (2026-11-24); 4: 40 levels, the level numbers moved (2026-11-24); 3: the partner simulated from their buttons (2026-11-22); 2: numbered events; another version is told to reopen the app
+const NET_V = 10, DELAY = 110;   // 10: 💞 两年的路 — a run with \`anv\` (2026-12-01); 9: 故事 · 第 4–6 章 — 12 more story levels, 小火炉, 镜子屋, 糖浆 (`stk`) (2026-11-28); 8: 📖 故事模式 — story levels (lv ≥ SI), keys, balloons, timer buttons, the frame, blessings (2026-11-27); 7: 🛠️ a made level in \`go\` (2026-11-26); 6: ♾️ 一直走下去, a 段 in \`go\` (2026-11-26); 5: 50 levels, 沙漠 and 火山 before 夜, the cannon (2026-11-24); 4: 40 levels, the level numbers moved (2026-11-24); 3: the partner simulated from their buttons (2026-11-22); 2: numbered events; another version is told to reopen the app
 let verAt = 0;   // when a message from a different version last arrived
 const verOff = () => verAt && performance.now() - verAt < 5000;
 const VER_HINT = '对方手机上的 app 不是最新的：两个人都把 app 关掉重新打开一次';
@@ -6919,6 +7036,9 @@ function netStart(i, snap) {
   artReady.then(() => openStage(i, { countdown: true, snap }));
 }
 function netGo(m) {
+  // 一起回家 closed: the couple's channel can still be up (我们的家, a firework night, 卡丁车) and still deliver the
+  // partner's pick. It must not open a level over whatever is on screen (found 12-05).
+  if (!UI.home && !UI.stage) return;
   const endless = m.lv === -1, made = m.lv === -2;
   if (!fin(m.lv) || !(endless || made || (m.lv >= 0 && m.lv < LEVELS.length) || isStory(m.lv)) || !fin(m.n) || m.who === G.meIdx) return;
   // both picked in the same moment: CS's pick wins, on both phones. (This once also asked for the countdown to be
@@ -7535,6 +7655,10 @@ window.CoopGames = {
     // ♾️ the endless road: a given run and 段 (ws: which worlds; all of them by default)
     startE(rs, d = 1, mode = 'duo', ws) { G.mode = mode; if (mode !== 'online') NET.n = 0; G.run = { rs: rs >>> 0, d, hp: HP_MAX, he: 0, t: 0, ws: ws || WORLDS.map((w, k) => k) }; G.espec = endlessSpec(G.run); openStage(-1); G.test = true; begin(); },
     endless: { spec: endlessSpec, genRows, POOL, chunkFor, GEN_RE, wire: endlessWire, fromWire: endlessFromWire, E_PAY },
+    // 💞 两年的路: start a given stretch (test: true keeps it from paying), win the stretch you are on
+    startR(d = 1, mode = 'duo', test = true) { G.mode = mode; if (mode !== 'online') NET.n = 0; G.run = Object.assign(road2Run(), { d }); G.espec = endlessSpec(G.run); openStage(-1); G.test = test; begin(); },
+    winNow: () => win(),
+    road2: { ROAD2, spec: road2Spec, run: road2Run, days: road2Days, start: road2Start, photo: road2Photo },
     // 🛠️ a made level: start one directly, or drive the editor
     startU(lv, mode = 'duo', test = false) { G.mode = mode; if (mode !== 'online') NET.n = 0; G.uspec = customSpec(lv, test); G.fromEditor = false; openStage(-2); G.test = true; begin(); },
     ed: { open: openEditor, close: closeEditor, tool: edTool, paint: (c, r) => edPaint(c, r, false), width: edWidth, state: () => (ED.lv ? { lv: Object.assign({}, ED.lv), rows: ED.grid.map(r => r.join('')), tool: ED.tool, undo: ED.undo.length, cell: ED.cell } : null),

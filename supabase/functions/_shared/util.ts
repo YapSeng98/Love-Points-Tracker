@@ -65,13 +65,32 @@ export async function unsettledScore(
   matchId: string,
   charId: string,
 ): Promise<number> {
-  const { data } = await admin
+  const { data } = await allRows<{ points: number }>((from, to) => admin
     .from("entries")
     .select("points")
     .eq("match_id", matchId)
     .eq("char", charId)
-    .is("monthly_id", null);
-  return (data || []).reduce((sum, e) => sum + (e.points || 0), 0);
+    .is("monthly_id", null)
+    .order("id")
+    .range(from, to));
+  return data.reduce((sum, e) => sum + (e.points || 0), 0);
+}
+
+// PostgREST hands back at most 1000 rows (the project's max-rows) whatever
+// .limit() asks for, and says nothing when it cuts. Anything that must see
+// every row pages through with a stable order. 年度回顾 and the 两周年 film
+// count a year of entries, and this couple was past 500 a year by 12-05.
+export async function allRows<T>(
+  page: (from: number, to: number) => PromiseLike<{ data: T[] | null; error: unknown }>,
+  size = 1000,
+): Promise<{ data: T[]; error: unknown }> {
+  const out: T[] = [];
+  for (let from = 0; ; from += size) {
+    const { data, error } = await page(from, from + size - 1);
+    if (error) return { data: out, error };
+    out.push(...(data || []));
+    if (!data || data.length < size) return { data: out, error: null };
+  }
 }
 
 // Client-authoritative dates (CLAUDE.md §2): the client sends its own local

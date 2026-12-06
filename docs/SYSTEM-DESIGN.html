@@ -96,25 +96,25 @@
 <div class="wrap">
 
 <header>
-  <div class="eyebrow">System design · live on Supabase · 14 September 2026</div>
+  <div class="eyebrow">System design · live on Supabase · written 14 September 2026 · brought up to date 1 December 2026</div>
   <h1>How 恋爱积分簿 is built</h1>
-  <p class="standfirst">A two-person scoring app, end to end: a 6,000-line single-file frontend, 27 Edge Functions, 12 Postgres tables, and one rule that shapes all of it — the client may read, but only a function may write.</p>
+  <p class="standfirst">A two-person scoring app, end to end: a frontend of seven plain files with no build step, 31 Edge Functions, 16 Postgres tables, a private live channel for the moments two phones share, and one rule that shapes all of it — the client may read, but only a function may write.</p>
 </header>
 <div class="note" style="margin-bottom:30px"><strong>Public copy.</strong> Personal details — names, the pet, the shared goal and current scores — are redacted here because this repository deploys publicly. Row counts are kept, since they describe the system rather than the couple.</div>
 
 <div class="figures">
-  <div class="fig"><div class="n">12</div><div class="l">tables</div></div>
-  <div class="fig"><div class="n">27</div><div class="l">Edge Functions</div></div>
-  <div class="fig"><div class="n">605</div><div class="l">score entries</div></div>
-  <div class="fig"><div class="n">64</div><div class="l">bag rows</div></div>
-  <div class="fig"><div class="n">26</div><div class="l">letters</div></div>
-  <div class="fig"><div class="n">10</div><div class="l">photos</div></div>
-  <div class="fig"><div class="n">528K</div><div class="l">frontend, 2 files</div></div>
+  <div class="fig"><div class="n">16</div><div class="l">tables</div></div>
+  <div class="fig"><div class="n">31</div><div class="l">Edge Functions</div></div>
+  <div class="fig"><div class="n">605</div><div class="l">score entries · Sep</div></div>
+  <div class="fig"><div class="n">64</div><div class="l">bag rows · Sep</div></div>
+  <div class="fig"><div class="n">26</div><div class="l">letters · Sep</div></div>
+  <div class="fig"><div class="n">10</div><div class="l">photos · Sep</div></div>
+  <div class="fig"><div class="n">2.4M</div><div class="l">frontend, 7 files</div></div>
 </div>
 
 <section>
   <h2>The stack, in one breath</h2>
-  <p>There is no build step, no framework, and no server the couple owns. <code>index.html</code> carries every style and every screen's markup; <code>app.js</code> carries all 6,000 lines of behaviour. GitHub Pages serves both as static files. Everything dynamic happens in two places: Supabase Edge Functions (Deno) holding the business rules, and Postgres holding the data.</p>
+  <p>There is no build step, no framework, and no server the couple owns. <code>index.html</code> carries the styles and every screen's markup; <code>app.js</code> carries the behaviour, 11,000 lines of it. Five more files load the first time they are needed: <code>home.js</code> (我们的家, the shared house), <code>coop.js</code> (一起回家 and 默契拍拍), <code>kartbomb.html</code> (卡丁车 and 烟花炸弹, opened in a frame of its own so its short global class names can't collide with the app's), <code>hero3d.js</code> (the 3D CS, YY and pets every game draws) and <code>ui3d.css</code> (the default look). GitHub Pages serves them all as static files. Everything dynamic happens in two places: Supabase Edge Functions (Deno) holding the business rules, and Postgres holding the data.</p>
   <p>That shape is deliberate for a couple's app that must outlive the enthusiasm of whoever maintains it. There is nothing to keep running, nothing to patch, and no dependency that can rot: open the repo in five years, and <code>node --check app.js</code> is the entire toolchain.</p>
 </section>
 
@@ -210,7 +210,7 @@
     <li><b>Identity.</b> Inside the function, <code>getCaller()</code> validates the JWT and reads <code>profiles</code> for the caller's <code>match_id</code> and <code>char_id</code>. No <code>match_id</code> ever arrives from the client — it is derived, so a forged one is not a thing that exists.</li>
     <li><b>The insert.</b> The service-role client writes the row with <code>match_id</code> from step 5 and the date from step 1, plus a snapshot of the category's name, icon and point value. The snapshot is why deleting a category later doesn't corrupt the history.</li>
     <li><b>The response.</b> <code>{id, success:true}</code> — the identical shape the ServiceNow resource returned, which is the reason <code>app.js</code> needed no change here at all.</li>
-    <li><b>The other phone.</b> Nothing is pushed. partner B's app sees it on its next poll, and if partner B is in the pet room right now that is within four seconds.</li>
+    <li><b>The other phone.</b> Nothing is pushed. partner B's app sees it on its next poll, and if partner B is in the pet room right now that is within four seconds. (Data still travels this way. The moments two phones share live — a firework, walking round the house, a game — go over the couple's private channel instead; see <em>Live sync</em>.)</li>
   </ol>
 
   <div class="note"><strong>Step 1 is the one people get wrong.</strong> It looks like a detail and it is a class of bug: the server is in UTC, so an entry logged at 01:00 in Singapore belongs to <em>yesterday</em> as far as it's concerned. ServiceNow had the same hazard from a different timezone, and shipped purchases dated a day early before it was caught. Every date in this system is decided by the phone and merely stored by the server.</div>
@@ -328,6 +328,20 @@
     <figcaption>Everything hangs off <code>matches</code>, and RLS scopes every read to the caller's own couple. <code>bag</code> is the single table also scoped per person — your unredeemed reward is yours, not the couple's — and the only one whose foreign key points two different ways depending on what kind of thing the row is.</figcaption>
   </figure>
 
+  <h3>Four tables since September</h3>
+  <p>Each was added with RLS on and <em>no policies at all</em>: no session can read or write them directly, so the function in front of each is the whole of its rule.</p>
+  <div class="tbl">
+    <table>
+      <thead><tr><th>Table</th><th class="m">Function</th><th>What it holds, and the rule it keeps</th></tr></thead>
+      <tbody>
+        <tr><td class="nw">anniv_notes</td><td class="m">anniv-note</td><td>A line each partner seals for the next anniversary. The one place the <em>server</em> decides the date: it opens at 00:00 in the writer's time zone, because the phone's date is exactly what a curious partner would change.</td></tr>
+        <tr><td class="nw">surprises</td><td class="m">surprise</td><td>The birthday surprise a partner prepares (a letter, a coupon, photos), sealed until 00:00 on the day; opened exactly once by a conditional update, so three phones opening at once make one coupon.</td></tr>
+        <tr><td class="nw">game_saves</td><td class="m">game-save</td><td>One save per couple per game (the house and its garden), and one <code>play</code> slot per person (game progress, coins). Every write names the revision it read: compare-and-set, so two phones never overwrite each other — a refused write gets the newer save back and replays on it. The partner may read your slot, never write it. Coins from the games only grow, by at most a day's cap.</td></tr>
+        <tr><td class="nw">songs</td><td class="m">songs</td><td>The couple's own songs in a private Storage bucket (20 a couple, 10 MB each): a signed upload for one path, counted only once the file is really there.</td></tr>
+      </tbody>
+    </table>
+  </div>
+
   <h3>Shared or personal — the distinction the whole app turns on</h3>
   <p>Two people must see byte-identical numbers, or the app is lying to one of them. But a handful of things are genuinely individual, and getting that wrong in either direction is a bug: share a bag and one partner spends the other's reward; split the pet and they are no longer raising it together.</p>
 
@@ -352,9 +366,12 @@
 
 <section>
   <h2>The frontend</h2>
-  <p class="sec-note">6,063 lines of <code>app.js</code>, 4,665 of <code>index.html</code>, no build step.</p>
+  <p class="sec-note">11,118 lines of <code>app.js</code>, 5,242 of <code>index.html</code>, five more files that load when first needed (about 17,500 lines), no build step.</p>
 
   <p>All state lives in one object, <code>S</code>. All server access goes through one object, <code>Data</code>, which has a ServiceNow-era shape the migration deliberately preserved — and a localStorage twin behind the same methods, which is what Demo mode runs on. Every screen is markup already present in <code>index.html</code>, shown and hidden rather than constructed.</p>
+
+  <h3>Files that load when they are first needed</h3>
+  <p>The house and the games are large (400–540 KB each) and most opens never touch them, so each is fetched the first time it is opened, as <code>file?v=APP_VERSION</code> — the same file from the phone's cache until a deploy changes the version. Each injects its own styles under its own prefix (<code>hm-</code>, <code>cg-</code>), so a stale cached <code>index.html</code> can't leave it unstyled. While one is open, <code>html.game-cover</code> pauses and stops drawing everything behind it: some sixty animations kept running under a full-screen game before.</p>
 
   <h3>What is cached, and why that matters</h3>
   <p><code>GET /photos</code> used to return full base64 images, so pulling it on every home refresh re-downloaded megabytes on mobile data. The rule that came out of that is still in force even though photos are now signed URLs:</p>
@@ -366,12 +383,13 @@
   </ul>
 
   <h3>Two versions, because HTML caches and JS does not</h3>
+  <p><code>app.js</code> is loaded by its ETag: a HEAD asks which one is live and the script tag loads <code>app.js?e=&lt;etag&gt;</code>, so an unchanged app comes from the cache and a deploy reaches the next open. A phone keeps a home-screen app open for days, though, so since December it also checks while open — when it is looked at again and every ten minutes — and reloads itself into a new version at a moment that costs nothing (no game, sheet or typing, nothing still saving), landing back on the same page, signed in, without the start page.</p>
   <p><code>app.js</code> is always fetched fresh; <code>index.html</code> — which carries every style and all the markup — can sit in a phone's cache for days. Running new JS against old HTML produces unstyled elements and invisible layouts. So <code>HTML_V</code> in <code>app.js</code> must equal the <code>app-html-v</code> meta in <code>index.html</code>; the app compares them on boot and reloads once, cache-busted, when they differ. The retry flag is keyed by version, or one stale flag would block every future release.</p>
 </section>
 
 <section>
   <h2>Live sync between two phones</h2>
-  <p class="sec-note">There is no websocket. There is a poll that knows when to care.</p>
+  <p class="sec-note">Data travels by a poll that knows when to care. The moments two phones share travel on a private channel.</p>
 
   <p>Measured against the real backend, a config poll is small but takes about a second, so "instant" does not exist here — a couple of seconds is the floor. Rather than poll fast all the time, the gap adapts to whether anything is happening:</p>
 
@@ -388,6 +406,15 @@
   </div>
 
   <p>It is a self-rescheduling <code>setTimeout</code>, not <code>setInterval</code>, so the gap can change between ticks without tearing the timer down. Change detection is an order-independent fingerprint of the room — <code>_roomSig()</code> — rather than a timestamp, so two phones that disagree about the clock still agree about whether anything moved.</p>
+
+  <h3>The couple's live channel (since November)</h3>
+  <p>Shared fireworks, walking round the house together, and the two-phone games need tenths of a second, not seconds. They use Supabase Realtime Broadcast on a <em>private</em> channel, <code>couple:&lt;match id&gt;</code>: two policies on <code>realtime.messages</code> let a session join, hear and send only on its own couple's channel (the public door to the same topic name is a different channel anyone could use, which is why nothing uses it). Nothing on it is stored. It is opened only while a show, the house or a game is on screen, and closed in the background.</p>
+  <ul class="plain">
+    <li><strong>Never trust the wire.</strong> Every message is checked for range and shape, the same login on another device is not the partner, and a phone on a different message version is told to reopen the app rather than half-work.</li>
+    <li><strong>Each phone runs its own player.</strong> What travels is what a player presses and where they are; the other phone simulates them with the same physics, carried forward by how late the message was. The phone that started a game runs the shared world and answers for both.</li>
+    <li><strong>Messages cost money.</strong> A broadcast is billed once sent and once per receiver, so each game keeps to a budget (about 8 a second a phone) that its tests enforce.</li>
+    <li><strong>Some things don't travel at all.</strong> The house's shooting stars are worked out on each phone from the couple's id and the time, so both see the same one at the same moment with nothing sent.</li>
+  </ul>
 
   <div class="note"><strong>The bigger win was not the interval.</strong> Detecting a change used to raise a banner the user had to notice and tap, so the <em>perceived</em> delay was however long that took. It now applies silently while you are merely looking, and only asks when you could lose work — a piece selected, or the shop open. Pulling the room out from under someone mid-arrangement would be hostile; doing it while they watch is the part that feels like magic.</div>
 </section>
@@ -422,7 +449,7 @@
 
 <section>
   <h2>The endpoints</h2>
-  <p class="sec-note">27 functions. ServiceNow needed 41 resources for the same surface, because it wanted one per path <em>and</em> method.</p>
+  <p class="sec-note">31 functions (27 at the migration). ServiceNow needed 41 resources for the original surface, because it wanted one per path <em>and</em> method.</p>
 
   <div class="tbl">
     <table>
@@ -435,6 +462,9 @@
         <tr><td class="nw">Economy</td><td class="m">shop-buy · bag · bag-use<br>bag-history · bag-claim · decor-buy</td><td>Score checks, per-person ownership, and the coin ledger furniture spends from</td></tr>
         <tr><td class="nw">Settlement</td><td class="m">monthly-settle · history</td><td>Archives entries and reopens reward claims for both partners</td></tr>
         <tr><td class="nw">Content</td><td class="m">letters · letters-id<br>photos · photos-id</td><td>Photos upload to Storage and come back as signed URLs</td></tr>
+        <tr><td class="nw">Games &amp; house</td><td class="m">game-save</td><td>Compare-and-set saves: the shared house and garden, and each person's progress slot (levels, records, coins) that follows them to every device</td></tr>
+        <tr><td class="nw">Songs</td><td class="m">songs</td><td>The couple's own songs: a signed upload, a check that the file arrived, downloads for both, delete by the uploader only</td></tr>
+        <tr><td class="nw">Sealed for a day</td><td class="m">anniv-note · surprise</td><td>Content that opens at 00:00 on its day, decided by the server in the writer's time zone</td></tr>
       </tbody>
     </table>
   </div>
@@ -454,9 +484,9 @@
 </section>
 
 <footer>
-  恋爱积分簿 · Supabase · Postgres 17 · 27 Edge Functions · 12 tables<br>
-  frontend: app.js 6,063 lines · index.html 4,665 lines · no build step<br>
-  figures read live from the database, 14 September 2026<br>
+  恋爱积分簿 · Supabase · Postgres 17 · 31 Edge Functions · 16 tables · a private Realtime channel<br>
+  frontend: index.html 5,242 · app.js 11,118 · home.js 4,663 · coop.js 7,660 · kartbomb.html 5,010 · hero3d.js 228 · ui3d.css 607 lines · no build step<br>
+  row counts read live from the database on 14 September 2026; the rest brought up to date 1 December 2026<br>
   figures redacted for the public repo
 </footer>
 

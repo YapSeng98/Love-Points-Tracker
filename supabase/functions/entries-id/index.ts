@@ -40,15 +40,24 @@ serve(async (req) => {
       patch.date = body.date;
       patch.month = body.date.slice(0, 7);
     }
-    if (body.charId !== undefined) patch.char = body.charId;
-    const { error } = await admin.from("entries").update(patch).eq("id", id);
+    if (body.charId !== undefined) {
+      if (body.charId !== "char1" && body.charId !== "char2") return json({ error: "bad char" }, 400);
+      patch.char = body.charId;
+    }
+    // Only while still unsettled: a settle landing between the read above and
+    // this write would otherwise change a row its history total already counts.
+    const { data: done, error } = await admin.from("entries").update(patch)
+      .eq("id", id).eq("match_id", matchId).is("monthly_id", null).select("id");
     if (error) return json({ error: error.message }, 500);
+    if (!done || done.length === 0) return json({ error: "settled" }, 409);
     return json({ success: true });
   }
 
   if (req.method === "DELETE") {
-    const { error } = await admin.from("entries").delete().eq("id", id);
+    const { data: done, error } = await admin.from("entries").delete()
+      .eq("id", id).eq("match_id", matchId).is("monthly_id", null).select("id");
     if (error) return json({ error: error.message }, 500);
+    if (!done || done.length === 0) return json({ error: "settled" }, 409);
     return json({ success: true });
   }
 

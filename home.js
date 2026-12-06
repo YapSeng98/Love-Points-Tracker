@@ -25,7 +25,7 @@ const dnum = (d) => { const [y, m, dd] = d.split('-').map(Number); return Date.U
 const dayDiff = (a, b) => Math.round(dnum(b) - dnum(a));
 const addDays = (d, n) => { const t = new Date((dnum(d) + n) * 86400000); return t.toISOString().slice(0, 10); };
 
-const HOME_V = 6;            // the live messages' version: a phone on another one is asked to reopen the app (2: depth too; 3: 🎨 布置; 4: 🔊 the music, 📺, 🎹; 5: the house's own furniture moves, 跳舞 until you stop; 6: a video taken off — 'gone')
+const HOME_V = 7;            // the live messages' version: a phone on another one is asked to reopen the app (2: depth too; 3: 🎨 布置; 4: 🔊 the music, 📺, 🎹; 5: the house's own furniture moves, 跳舞 until you stop; 6: a video taken off — 'gone'; 7: the bed — its two spots are seats, so seat numbers moved; who sits where rides the heartbeat)
 // 2026-11-26 (「make it can move up and down also and make it more 3D」): each floor is a strip with depth, drawn in
 // perspective — `back` is where the back wall meets it, `front` its front edge (in % of the scene's height) — and you
 // walk anywhere on it, a little smaller the further back. G0 / G1 are the middle of the ground floor and of upstairs:
@@ -58,30 +58,135 @@ function charSvg(k) {
     <g class="hm-cheek"><ellipse cx="24" cy="60" rx="8" ry="5" fill="#FF9CB8"/><ellipse cx="76" cy="60" rx="8" ry="5" fill="#FF9CB8"/></g>
     <g class="hm-eyes"><circle cx="34" cy="50" r="3.6" fill="#3A2F3C"/><circle cx="66" cy="50" r="3.6" fill="#3A2F3C"/><circle cx="35.2" cy="48.8" r="1.2" fill="#fff"/><circle cx="67.2" cy="48.8" r="1.2" fill="#fff"/></g>
     <path class="hm-joyeyes" d="M29 51.5Q34 45.5 39 51.5M61 51.5Q66 45.5 71 51.5" fill="none" stroke="#3A2F3C" stroke-width="2.6" stroke-linecap="round"/>
+    <path class="hm-zeyes" d="M29 49.5Q34 54 39 49.5M61 49.5Q66 54 71 49.5" fill="none" stroke="#3A2F3C" stroke-width="2.6" stroke-linecap="round"/>
     <path d="M45 57Q47.5 60 50 57Q52.5 60 55 57" fill="none" stroke="#3A2F3C" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/>
     ${cs ? '' : '<path d="M62 14L47 6L49 23Z M62 14L77 7L74 24Z" fill="#FF8FB3" stroke="#D9558C" stroke-width="2" stroke-linejoin="round"/><circle cx="62" cy="14.5" r="5" fill="#FFB3CB" stroke="#D9558C" stroke-width="2"/>'}
     </g></g></svg>`;
 }
 
 /* ── the house's own furniture. The 客厅 has its own since 2026-11-30 (before, it copied 呆呆的小窝 piece for piece) ── */
-const SH = '<ellipse cx="50" cy="94" rx="42" ry="5.5" fill="rgba(60,30,20,.2)"/>';
+// The house's own furniture, drawn to look real (2026-12-05: 「for the 我们的家 really need design more real」).
+// One light, from the upper RIGHT (where the sun is, as in 一起回家): tops lightest, right faces lit, left faces and
+// undersides in shade; thin outlines in the piece's own hue instead of the 3px sticker line; a tight contact shadow
+// where it meets the floor and a soft cast shadow falling to the LEFT. Each piece has its own proportions (VB): a
+// floor lamp is tall and thin, a tree taller than the house's eaves.
+const SHG = '<radialGradient id="hmRsh"><stop offset="0" stop-color="#2A1A10" stop-opacity=".34"/><stop offset=".6" stop-color="#2A1A10" stop-opacity=".14"/><stop offset="1" stop-color="#2A1A10" stop-opacity="0"/></radialGradient>';
+// cast shadow to the left + contact shadow under the feet (cx, the floor line y, half-width)
+const SHD = (cx, y, rx, cast = 1) => `<defs>${SHG}</defs>${cast ? `<ellipse cx="${(cx - rx * .16).toFixed(1)}" cy="${y}" rx="${(rx * 1.12).toFixed(1)}" ry="${(rx * .16 + 2).toFixed(1)}" fill="url(#hmRsh)"/>` : ''}<ellipse cx="${cx}" cy="${y - .4}" rx="${(rx * .92).toFixed(1)}" ry="1.8" fill="#2A1A10" opacity=".3"/>`;
+const SH = SHD(50, 94, 42);
+const LG = (id, stops, x2 = 0, y2 = 1) => `<linearGradient id="${id}" x1="0" y1="0" x2="${x2}" y2="${y2}">${stops.map(([o, c]) => `<stop offset="${o}" stop-color="${c}"/>`).join('')}</linearGradient>`;
+const VB = { lamp: '0 0 40 100', shelf: '0 0 100 130', plant: '0 0 100 140', tree: '0 0 100 170', fridge: '0 0 100 140' };
 const ART = {
-  sofa2: `${SH}<rect x="11" y="30" width="78" height="34" rx="13" fill="#A8D2B1" stroke="#5E9A6C" stroke-width="3"/><path d="M20 36q30-6 60 0" stroke="#fff" stroke-width="3" stroke-linecap="round" opacity=".55" fill="none"/><rect x="8" y="56" width="84" height="24" rx="9" fill="#B9DDBF" stroke="#5E9A6C" stroke-width="3"/><path d="M50 58v20" stroke="#5E9A6C" stroke-width="2.4"/><rect x="2" y="44" width="17" height="38" rx="8" fill="#93C49E" stroke="#5E9A6C" stroke-width="3"/><rect x="81" y="44" width="17" height="38" rx="8" fill="#93C49E" stroke="#5E9A6C" stroke-width="3"/><rect x="24" y="40" width="20" height="17" rx="7" fill="#FFD3DF" stroke="#E58AAB" stroke-width="2.6"/><path d="M34 52c-4-3-6-5-5-7.5 1-2 3.5-1.7 5 .3 1.5-2 4-2.3 5-.3 1 2.5-1 4.5-5 7.5z" fill="#F07CA2"/><rect x="57" y="40" width="20" height="17" rx="7" fill="#FFF3D2" stroke="#D9B45C" stroke-width="2.6"/><rect x="13" y="80" width="6" height="10" rx="2" fill="#9A6F4A"/><rect x="81" y="80" width="6" height="10" rx="2" fill="#9A6F4A"/>`,
-  ctable: `<ellipse cx="50" cy="94" rx="40" ry="5" fill="rgba(60,30,20,.2)"/><path d="M14 64v6a36 9 0 0 0 72 0v-6" fill="#C2935F" stroke="#8E6338" stroke-width="3" stroke-linejoin="round"/><ellipse cx="50" cy="64" rx="36" ry="9" fill="#DDB389" stroke="#8E6338" stroke-width="3"/><path d="M26 76v14M74 76v14" stroke="#8E6338" stroke-width="5" stroke-linecap="round"/><rect x="28" y="49" width="11" height="12" rx="2.5" fill="#fff" stroke="#C9A98A" stroke-width="2.4"/><path d="M39 52q5 0 5 3.5T39 59" fill="none" stroke="#C9A98A" stroke-width="2.4"/><path d="M31 46q1.5-3 0-6M35 46q1.5-3 0-6" stroke="#E6D7C8" stroke-width="2" fill="none" stroke-linecap="round"/><rect x="54" y="55" width="20" height="5" rx="1.5" fill="#7FB2EC" stroke="#5F8CC8" stroke-width="2"/><rect x="56" y="50" width="17" height="5" rx="1.5" fill="#FF9EC0" stroke="#D9558C" stroke-width="2"/>`,
-  tv: `${SH}<rect x="8" y="60" width="84" height="28" rx="5" fill="#EAD3B5" stroke="#A9825C" stroke-width="3"/><path d="M50 62v24M18 74h24M58 74h24" stroke="#A9825C" stroke-width="2.4" stroke-linecap="round"/><rect x="14" y="88" width="6" height="5" fill="#A9825C"/><rect x="80" y="88" width="6" height="5" fill="#A9825C"/><rect x="20" y="14" width="60" height="40" rx="5" fill="#3A3550" stroke="#24203A" stroke-width="3"/><rect x="25" y="19" width="50" height="30" rx="3" fill="#8FB5E8"/><path d="M25 41q12-9 22-3t28-6v17H25z" fill="#7BC28A" opacity=".9"/><circle cx="64" cy="27" r="5" fill="#FFE27A"/><rect x="44" y="54" width="12" height="6" fill="#24203A"/>`,
-  bed: `${SH}<rect x="6" y="26" width="16" height="62" rx="6" fill="#C99B74" stroke="#9A6F4A" stroke-width="3"/><rect x="12" y="52" width="82" height="32" rx="8" fill="#FFF6EC" stroke="#C9A98A" stroke-width="3"/><path d="M40 52H86Q94 52 94 60V84H40Z" fill="#F8B7CC" stroke="#E58AAB" stroke-width="3" stroke-linejoin="round"/><rect x="18" y="44" width="24" height="16" rx="7" fill="#fff" stroke="#C9A98A" stroke-width="3"/>`,
-  bear: `<ellipse cx="50" cy="94" rx="24" ry="4.5" fill="rgba(60,30,20,.2)"/><circle cx="30" cy="28" r="10" fill="#C99466" stroke="#96663E" stroke-width="3"/><circle cx="70" cy="28" r="10" fill="#C99466" stroke="#96663E" stroke-width="3"/><ellipse cx="50" cy="72" rx="24" ry="22" fill="#D2A074" stroke="#96663E" stroke-width="3"/><circle cx="50" cy="40" r="23" fill="#D2A074" stroke="#96663E" stroke-width="3"/><ellipse cx="50" cy="47" rx="9" ry="7" fill="#F3DDC4"/><circle cx="41" cy="37" r="3" fill="#3A2A20"/><circle cx="59" cy="37" r="3" fill="#3A2A20"/>`,
-  lamp: `<ellipse cx="50" cy="94" rx="18" ry="4" fill="rgba(60,30,20,.2)"/><rect x="47" y="34" width="6" height="54" fill="#B98A5E"/><ellipse cx="50" cy="90" rx="15" ry="4.5" fill="#B98A5E"/><path d="M34 8H66L74 38H26Z" fill="#FFE9A8" stroke="#D9B45C" stroke-width="3" stroke-linejoin="round"/>`,
-  tree: `${SH}<rect x="43" y="56" width="14" height="36" rx="4" fill="#B07F56" stroke="#84593A" stroke-width="3"/><circle class="hm-leaf" cx="32" cy="46" r="20" fill="#6FBF73" stroke="#3F8F4F" stroke-width="3"/><circle class="hm-leaf" cx="68" cy="46" r="20" fill="#6FBF73" stroke="#3F8F4F" stroke-width="3"/><circle class="hm-leaf hm-leaf-top" cx="50" cy="28" r="24" fill="#84CC84" stroke="#3F8F4F" stroke-width="3"/><circle class="hm-fruit" cx="40" cy="48" r="3.5" fill="#FF8FA8"/><circle class="hm-fruit" cx="62" cy="38" r="3.5" fill="#FF8FA8"/><circle class="hm-fruit" cx="30" cy="34" r="3" fill="#FF8FA8"/>`,
-  stove: `${SH}<rect x="14" y="40" width="72" height="50" rx="6" fill="#EEF2F7" stroke="#9AA6B8" stroke-width="3"/><rect x="22" y="58" width="56" height="26" rx="4" fill="#C9D3E2" stroke="#9AA6B8" stroke-width="2.5"/><ellipse cx="50" cy="36" rx="20" ry="6" fill="#E07A5F" stroke="#B5523A" stroke-width="2.5"/><path d="M42 26q4-8 0-14M52 26q4-8 0-14" stroke="#C9D3E2" stroke-width="3" fill="none" stroke-linecap="round"/>`,
-  table: `${SH}<rect x="10" y="50" width="80" height="10" rx="4" fill="#D6AE86" stroke="#9A6F4A" stroke-width="3"/><rect x="18" y="58" width="7" height="32" fill="#B98A5E"/><rect x="75" y="58" width="7" height="32" fill="#B98A5E"/><path d="M44 50h12l-2-16h-8z" fill="#BFE3F5" stroke="#8FB9D0" stroke-width="2"/><circle cx="50" cy="28" r="7" fill="#FF8FB3"/><circle cx="50" cy="28" r="3" fill="#FFE27A"/>`,
-  pethouse: `${SH}<rect x="16" y="44" width="68" height="46" rx="4" fill="#F2C08E" stroke="#B98A5E" stroke-width="3"/><path d="M8 48L50 14L92 48Z" fill="#7FB2EC" stroke="#5F8CC8" stroke-width="3" stroke-linejoin="round"/><path d="M38 90V70a12 12 0 0124 0V90Z" fill="#6B4A3A"/>`,
-  fridge: `${SH}<rect x="24" y="8" width="52" height="84" rx="8" fill="#EEF4F8" stroke="#9FB3C3" stroke-width="3"/><path d="M24 40H76" stroke="#9FB3C3" stroke-width="3"/><rect x="65" y="15" width="4" height="17" rx="2" fill="#9FB3C3"/><rect x="65" y="47" width="4" height="24" rx="2" fill="#9FB3C3"/><circle cx="37" cy="25" r="4.5" fill="#FF8FB3"/><rect x="33" y="52" width="15" height="10" rx="2" fill="#FFD75E"/><path d="M31 14V33" stroke="#fff" stroke-width="3" stroke-linecap="round" opacity=".85"/>`,
-  shelf: `${SH}<rect x="14" y="12" width="72" height="80" rx="4" fill="#C99B74" stroke="#9A6F4A" stroke-width="3"/><rect x="20" y="18" width="60" height="21" fill="#A97A50"/><rect x="20" y="45" width="60" height="21" fill="#A97A50"/><rect x="20" y="72" width="60" height="14" fill="#A97A50"/><rect x="23" y="22" width="6" height="17" fill="#7FB2EC"/><rect x="30" y="20" width="6" height="19" fill="#FF8FB3"/><rect x="37" y="24" width="5" height="15" fill="#FFD75E"/><rect x="45" y="21" width="7" height="18" fill="#8FD19E" transform="rotate(8 48 30)"/><rect x="24" y="49" width="7" height="17" fill="#C69CFF"/><rect x="32" y="51" width="6" height="15" fill="#FF9E6B"/><circle cx="64" cy="58" r="7" fill="#6FBF73"/><rect x="60" y="58" width="8" height="8" fill="#E58A5C"/><rect x="40" y="76" width="22" height="10" rx="2" fill="#FFF6EA"/><path d="M18 16V88" stroke="#fff" stroke-width="2.5" stroke-linecap="round" opacity=".55"/>`,
-  plant: `${SH}<ellipse cx="38" cy="40" rx="9" ry="20" fill="#5DB565" stroke="#3F8F4F" stroke-width="3" transform="rotate(-24 38 40)"/><ellipse cx="62" cy="38" rx="9" ry="22" fill="#6CC274" stroke="#3F8F4F" stroke-width="3" transform="rotate(20 62 38)"/><ellipse cx="50" cy="32" rx="9" ry="24" fill="#84CC84" stroke="#3F8F4F" stroke-width="3"/><path d="M34 62H66L61 92H39Z" fill="#E58A5C" stroke="#B9653C" stroke-width="3" stroke-linejoin="round"/><rect x="31" y="58" width="38" height="8" rx="3" fill="#F2A275" stroke="#B9653C" stroke-width="3"/><path d="M45 26q3 -10 6 0" stroke="#fff" stroke-width="2.5" fill="none" opacity=".7"/>`,
-  bench: `${SH}<rect x="8" y="46" width="84" height="10" rx="4" fill="#D6AE86" stroke="#9A6F4A" stroke-width="3"/><rect x="8" y="30" width="84" height="9" rx="4" fill="#D6AE86" stroke="#9A6F4A" stroke-width="3"/><rect x="16" y="54" width="7" height="36" fill="#9A6F4A"/><rect x="77" y="54" width="7" height="36" fill="#9A6F4A"/>`,
+  sofa2: `${SHD(50, 94, 46)}<defs>${LG('hmRsb', [[0, '#9DBF9F'], [1, '#7E9F82']])}${LG('hmRsc', [[0, '#C6DEC4'], [1, '#A2C5A6']])}${LG('hmRsd', [[0, '#D3E7D0'], [1, '#BCD8BD']])}${LG('hmRsf', [[0, '#8FB394'], [1, '#6E9274']])}${LG('hmRsa', [[0, '#7F9F84'], [.55, '#97B99B'], [1, '#B4D3B5']], 1, 0)}</defs>
+<path d="M16 87l1.4 7h3.2l1-7zM79 87l1 7h3.2l1.4-7z" fill="#6B4A31"/>
+<path d="M10 60V37q0-9 10-9h60q10 0 10 9v23z" fill="url(#hmRsb)" stroke="#5E8064" stroke-width="1.2"/>
+<rect x="15" y="31" width="34.5" height="30" rx="7" fill="url(#hmRsc)" stroke="#6F9374" stroke-width="1"/><rect x="50.5" y="31" width="34.5" height="30" rx="7" fill="url(#hmRsc)" stroke="#6F9374" stroke-width="1"/>
+<path d="M22 34q12-2.4 22 0M58 34q12-2.4 22 0" stroke="#fff" stroke-width="2" stroke-linecap="round" opacity=".45" fill="none"/>
+<path d="M14 70l2-8.4h33.5V70zM50.5 61.6H84l2 8.4H50.5z" fill="url(#hmRsd)" stroke="#6F9374" stroke-width="1"/>
+<rect x="9" y="70" width="82" height="17.5" rx="4" fill="url(#hmRsf)" stroke="#5E8064" stroke-width="1.2"/><path d="M50 70v17.5" stroke="#5E8064" stroke-width="1" opacity=".6"/>
+<path d="M14 70.6h72" stroke="#E6F2E4" stroke-width="1.2" opacity=".6"/>
+<path d="M3.5 49q0-6 7-6t7 6v38.5h-14z" fill="url(#hmRsf)" stroke="#5E8064" stroke-width="1.2"/><ellipse cx="10.5" cy="48" rx="6.6" ry="4.2" fill="#A4C6A7"/>
+<path d="M82.5 49q0-6 7-6t7 6v38.5h-14z" fill="url(#hmRsa)" stroke="#5E8064" stroke-width="1.2"/><ellipse cx="89.5" cy="48" rx="6.6" ry="4.2" fill="#C2DCC1"/>
+<g transform="rotate(-9 26 54)"><rect x="18" y="45" width="17" height="16" rx="4" fill="#E9C46E" stroke="#B8923F" stroke-width="1"/><path d="M20 47.5q6.5-1.6 13 0" stroke="#FFF3CF" stroke-width="1.4" fill="none" opacity=".7"/><circle cx="26.5" cy="53" r="1.2" fill="#B8923F"/></g>
+<path d="M84 44q6-3 12 1l.5 23q-1 3-4 3l-1.5 9q-4 1-7-1z" fill="#F3E9DA" stroke="#C9B89E" stroke-width="1"/><path d="M85 49q5-2 10.5 0M85 55q5-2 10.5 0M85 61q5-2 10.5 0M85.5 67q4-1.6 8 0M86 73q3-1 5.5 0" stroke="#D8C8AE" stroke-width="1" fill="none"/>`,
+  ctable: `${SHD(50, 94, 44)}<defs>${LG('hmRct', [[0, '#C79A6B'], [.5, '#D8B288'], [1, '#E6C59E']], 1, 0)}</defs>
+<path d="M12 75l2.6 18h3l1.8-18zM80.6 75l1.8 18h3l2.6-18z" fill="#8A6040"/><path d="M20 75l1.4 10h2.4l1-10zM75.2 75l1 10h2.4l1.4-10z" fill="#6E4B30"/>
+<rect x="15" y="84" width="70" height="3" rx="1" fill="#A47A50"/>
+<path d="M13 60h74l8 10H5z" fill="url(#hmRct)" stroke="#9A6E45" stroke-width="1.1" stroke-linejoin="round"/>
+<path d="M20 63h30M44 66.5h34M14 67.5h18" stroke="#B48659" stroke-width=".8" opacity=".55"/>
+<rect x="5" y="70" width="90" height="5.2" rx="1.4" fill="#A97B4F" stroke="#8A6040" stroke-width="1"/><path d="M6 70.8h88" stroke="#E2BE93" stroke-width=".9" opacity=".7"/>
+<path d="M22 52.5h9.5v8q0 2-2 2h-5.5q-2 0-2-2z" fill="#FBF8F2" stroke="#BEB5A6" stroke-width="1"/><path d="M31.5 55q4 0 4 3t-4 3" fill="none" stroke="#BEB5A6" stroke-width="1.4"/><ellipse cx="26.7" cy="52.6" rx="4.7" ry="1.2" fill="#8A5A3A"/>
+<path d="M53 58.5h22l1.2 2.6H51.8z" fill="#5C7FA8"/><path d="M54.4 56h20l1 2.5H53.4z" fill="#D9A15A"/><path d="M55 53.6h18.4l.8 2.4H54.2z" fill="#E7E1D6" stroke="#BEB5A6" stroke-width=".6"/>
+<path d="M82 61.5l-1-5h6l-1 5z" fill="#C9D6DE" stroke="#93A8B5" stroke-width=".8"/><path d="M84 56.5v-5" stroke="#5E9F5A" stroke-width="1.1"/><circle cx="84" cy="50.6" r="2" fill="#F08FA8"/>`,
+  tv: `${SHD(50, 94, 46)}<defs>${LG('hmRtv', [[0, '#2E3644'], [1, '#141820']])}${LG('hmRtc', [[0, '#9C6E48'], [.6, '#B7865B'], [1, '#C99A6D']], 1, 0)}</defs>
+<path d="M12 88l-2 6M88 88l2 6M18 88l1 6M82 88l-1 6" stroke="#3A3A3A" stroke-width="1.3" stroke-linecap="round"/>
+<path d="M7 62h86l3 4H4z" fill="#D2A57A" stroke="#9A6E45" stroke-width="1" stroke-linejoin="round"/>
+<rect x="4" y="66" width="92" height="22.5" rx="1.6" fill="url(#hmRtc)" stroke="#8A6040" stroke-width="1.1"/>
+<rect x="7" y="68.5" width="26" height="17.5" rx="1" fill="#A67650" stroke="#8A6040" stroke-width=".8"/><rect x="67" y="68.5" width="26" height="17.5" rx="1" fill="#C1906A" stroke="#8A6040" stroke-width=".8"/>
+<rect x="36" y="68.5" width="28" height="17.5" fill="#5E4330"/><rect x="38" y="78" width="13" height="7" rx="1" fill="#2E3036"/><rect x="39.2" y="79.4" width="3" height="1" fill="#6BD48A"/><path d="M54 85.5v-12h2.4v12zM57 85.5v-10h2.6v10zM60.2 85.5v-11h2.2v11z" fill="#B85C4E"/><path d="M57 75.5h2.6v10H57z" fill="#5C7FA8"/>
+<path d="M29.6 77.3h2M68.4 77.3h2" stroke="#E9CFA6" stroke-width="1.8" stroke-linecap="round"/>
+<path d="M44 62l3-4h6l3 4z" fill="#22262E"/><rect x="48.4" y="54" width="3.2" height="5" fill="#2B2F38"/>
+<rect x="11" y="13" width="78" height="42" rx="2.2" fill="#15181E" stroke="#0B0D11" stroke-width="1"/><rect x="13" y="15" width="74" height="38" rx="1" fill="url(#hmRtv)"/>
+<path d="M58 15h16L50 53H34z" fill="#fff" opacity=".07"/><path d="M78 15h5L59 53h-5z" fill="#fff" opacity=".05"/><circle cx="84.5" cy="53.7" r=".7" fill="#E05D5D"/>`,
+  bed: `${SHD(50, 95, 48)}<defs>${LG('hmRbh', [[0, '#E3D6C9'], [1, '#CBBBAA']])}${LG('hmRbd', [[0, '#F6CBD5'], [.6, '#EDB0C0'], [1, '#E39DB0']])}${LG('hmRbf', [[0, '#D68FA3'], [1, '#C27A8F']])}${LG('hmRbp', [[0, '#FFFFFF'], [1, '#E9E4DE']])}</defs>
+<path d="M12 91l-1 4h3l1-4zM88 91l1 4h-3l-1-4z" fill="#6E4B30"/>
+<path d="M11 52V20q0-12 13-12h52q13 0 13 12v32z" fill="#A87C56" stroke="#7E5A3C" stroke-width="1.1"/>
+<path d="M15 52V22q0-9.5 10-9.5h50q10 0 10 9.5v30z" fill="url(#hmRbh)" stroke="#AE9C88" stroke-width=".9"/>
+<g fill="#A8957F">${[[30, 22], [50, 21], [70, 22], [24, 33], [40, 32], [60, 32], [76, 33]].map(([x, y]) => `<circle cx="${x}" cy="${y}" r="1.1"/>`).join('')}</g>
+<path d="M30 22l10 10 10-11 10 11 10-10M24 33l6-11M76 33l-6-11" stroke="#BBA995" stroke-width=".7" fill="none"/>
+<path d="M17 50q-1-11 4-13t23 0q5 2 4 13z" fill="url(#hmRbp)" stroke="#C9C0B4" stroke-width="1"/><path d="M52 50q-1-11 4-13t23 0q5 2 4 13z" fill="url(#hmRbp)" stroke="#C9C0B4" stroke-width="1"/>
+<path d="M22 41q10-2.6 20 0M57 41q10-2.6 20 0" stroke="#fff" stroke-width="1.6" fill="none" opacity=".8"/>
+<path d="M9 52.5h82l1.4 5H7.6z" fill="#FBF7F1" stroke="#D7CEC2" stroke-width=".9"/>
+<path d="M7.6 57.5h84.8L98 79H2z" fill="url(#hmRbd)" stroke="#C98497" stroke-width="1" stroke-linejoin="round"/>
+<path d="M20 61q12 5 26 1.5M55 63q14 4 30-1M14 72q18-4 34 0" stroke="#D88DA1" stroke-width="1" fill="none" opacity=".6"/><path d="M60 60q12 1.4 24-1" stroke="#fff" stroke-width="1.4" fill="none" opacity=".5"/>
+<path d="M4.6 69h90.8l1.8 7.4H2.8z" fill="#E8C77A" stroke="#BC9A4E" stroke-width=".8"/><path d="M8 72.6h84" stroke="#CDAA5C" stroke-width=".8" stroke-dasharray="2.4 1.6"/>
+<path d="M2 79h96l-1 9.5q-48 2.6-94 0z" fill="url(#hmRbf)" stroke="#B26E83" stroke-width="1"/>
+<rect x="6" y="87" width="88" height="4.6" rx="1.4" fill="#A87C56" stroke="#7E5A3C" stroke-width="1"/><path d="M7 87.8h86" stroke="#D2A983" stroke-width=".8"/>`,
+  bear: `${SHD(50, 94, 26)}<defs><radialGradient id="hmRbr" cx=".62" cy=".3" r=".8"><stop offset="0" stop-color="#E2B98E"/><stop offset=".6" stop-color="#C99466"/><stop offset="1" stop-color="#A87449"/></radialGradient></defs>
+<circle cx="31" cy="27" r="9.5" fill="url(#hmRbr)" stroke="#94643C" stroke-width="1.2"/><circle cx="69" cy="27" r="9.5" fill="url(#hmRbr)" stroke="#94643C" stroke-width="1.2"/><circle cx="31" cy="27" r="4.6" fill="#E9C9A6"/><circle cx="69" cy="27" r="4.6" fill="#E9C9A6"/>
+<ellipse cx="50" cy="73" rx="24" ry="21" fill="url(#hmRbr)" stroke="#94643C" stroke-width="1.2"/><ellipse cx="50" cy="76" rx="13" ry="12" fill="#E9C9A6" opacity=".8"/>
+<ellipse cx="29" cy="88" rx="10" ry="6.4" fill="url(#hmRbr)" stroke="#94643C" stroke-width="1.2"/><ellipse cx="71" cy="88" rx="10" ry="6.4" fill="url(#hmRbr)" stroke="#94643C" stroke-width="1.2"/>
+<circle cx="50" cy="41" r="22" fill="url(#hmRbr)" stroke="#94643C" stroke-width="1.2"/><ellipse cx="50" cy="48" rx="9" ry="7" fill="#F1DCC2"/><ellipse cx="50" cy="45.6" rx="3" ry="2.2" fill="#3A2A20"/>
+<circle cx="41" cy="37" r="2.6" fill="#2A1E16"/><circle cx="59" cy="37" r="2.6" fill="#2A1E16"/><circle cx="41.8" cy="36.2" r=".8" fill="#fff"/><circle cx="59.8" cy="36.2" r=".8" fill="#fff"/>
+<path d="M40 62q10 6 20 0l-2 5q-8 3-16 0z" fill="#D9637A"/>`,
+  lamp: `${SHD(20, 97, 13)}<defs>${LG('hmRls', [[0, '#E6D8BE'], [.6, '#F2E8D6'], [1, '#FBF5EA']], 1, 0)}${LG('hmRlp', [[0, '#8C6A3E'], [1, '#C9A46A']], 1, 0)}</defs>
+<ellipse cx="20" cy="95.4" rx="9" ry="2.2" fill="#6E5432"/><rect x="18.9" y="30" width="2.2" height="65" fill="url(#hmRlp)"/>
+<path d="M8 9h24l4.4 22H3.6z" fill="url(#hmRls)" stroke="#C9B48F" stroke-width=".9" stroke-linejoin="round"/><ellipse cx="20" cy="9" rx="12" ry="1.6" fill="#FBF6EC" stroke="#C9B48F" stroke-width=".7"/>
+<path d="M4.4 27h31.2" stroke="#D9C7A4" stroke-width=".8"/>`,
+  tree: `<defs>${SHG}${LG('hmRtk', [[0, '#6E4A2E'], [.55, '#8E6440'], [1, '#A77B53']], 1, 0)}<radialGradient id="hmRtl" cx=".66" cy=".28" r=".85"><stop offset="0" stop-color="#9FD08C"/><stop offset=".55" stop-color="#68AE5F"/><stop offset="1" stop-color="#3F7E45"/></radialGradient><radialGradient id="hmRtlSp" cx=".66" cy=".28" r=".85"><stop offset="0" stop-color="#D2F0BE"/><stop offset=".55" stop-color="#9FD39A"/><stop offset="1" stop-color="#5E9F5A"/></radialGradient><radialGradient id="hmRtlAu" cx=".66" cy=".28" r=".85"><stop offset="0" stop-color="#FFD887"/><stop offset=".55" stop-color="#EE9A45"/><stop offset="1" stop-color="#B0602A"/></radialGradient><radialGradient id="hmRtlWi" cx=".6" cy=".08" r=".95"><stop offset="0" stop-color="#FFFFFF"/><stop offset=".32" stop-color="#EEF4F3"/><stop offset=".6" stop-color="#A8C1AE"/><stop offset="1" stop-color="#6A8A72"/></radialGradient></defs>
+<ellipse cx="38" cy="166" rx="46" ry="7" fill="url(#hmRsh)"/><ellipse cx="50" cy="165.6" rx="13" ry="2.2" fill="#2A1A10" opacity=".3"/>
+<path d="M44 166q2-30 0-58q-4-8-14-14l3-3q8 4 12 9q1-12-4-22l4-1q5 9 5 20q4-10 14-15l2 3q-11 7-12 18q-1 33 2 63z" fill="url(#hmRtk)" stroke="#5A3C24" stroke-width="1.1" stroke-linejoin="round"/>
+<path d="M50 160q-1-20 1-44" stroke="#C49A70" stroke-width="1.2" opacity=".5" fill="none"/>
+<g class="hm-leaf" fill="url(#hmRtl)" stroke="#3B7341" stroke-width="2.4"><circle cx="27" cy="84" r="20"/><circle cx="73" cy="82" r="21"/><circle cx="50" cy="90" r="19"/><circle cx="20" cy="60" r="18"/><circle cx="80" cy="58" r="19"/><circle cx="36" cy="40" r="22"/><circle cx="66" cy="38" r="23"/><circle cx="50" cy="20" r="18"/><circle cx="50" cy="62" r="24"/></g><g class="hm-leaf hm-leaf-in" fill="url(#hmRtl)"><circle cx="27" cy="84" r="20"/><circle cx="73" cy="82" r="21"/><circle cx="50" cy="90" r="19"/><circle cx="20" cy="60" r="18"/><circle cx="80" cy="58" r="19"/><circle cx="36" cy="40" r="22"/><circle cx="66" cy="38" r="23"/><circle cx="50" cy="20" r="18"/><circle cx="50" cy="62" r="24"/></g>
+<path d="M4 66Q10 98 50 106Q86 100 96 70Q84 94 50 96Q16 94 4 66Z" fill="#12361C" opacity=".2"/><path d="M8 58Q14 76 30 80Q16 70 14 52Z" fill="#12361C" opacity=".12"/>
+<g fill="#FFFFFF" opacity=".17"><circle cx="70" cy="30" r="11"/><circle cx="84" cy="52" r="8"/><circle cx="55" cy="13" r="7"/><circle cx="62" cy="52" r="6"/></g>`,
+  stove: `${SH}<defs>${LG('hmRsv', [[0, '#D9DFE6'], [.6, '#EEF2F6'], [1, '#FAFBFC']], 1, 0)}</defs>
+<path d="M14 36h72l4 6H10z" fill="#F7F9FB" stroke="#9AA6B8" stroke-width="1"/><rect x="10" y="42" width="80" height="50" rx="2" fill="url(#hmRsv)" stroke="#8E9AAC" stroke-width="1.1"/>
+<rect x="18" y="56" width="64" height="30" rx="2" fill="#2E343E" stroke="#59616E" stroke-width="1"/><path d="M58 58h18L60 84H42z" fill="#fff" opacity=".07"/><rect x="30" y="52" width="40" height="2.2" rx="1" fill="#B9C2CE"/>
+<g fill="#59616E">${[22, 34, 66, 78].map(x => `<circle cx="${x}" cy="47" r="2"/>`).join('')}</g>
+<ellipse cx="34" cy="34" rx="13" ry="3.4" fill="#2E343E"/><path d="M22 34v-7h24v7z" fill="#E07A5F" stroke="#B5523A" stroke-width="1"/><ellipse cx="34" cy="27" rx="12" ry="3" fill="#EE9277" stroke="#B5523A" stroke-width="1"/><path d="M46 29h6" stroke="#5A4234" stroke-width="2" stroke-linecap="round"/>`,
+  table: `${SH}<defs>${LG('hmRtb', [[0, '#C69A6C'], [.6, '#D9B287'], [1, '#E7C59D']], 1, 0)}</defs>
+<path d="M17 60l2 34h3l1-34zM77 60l1 34h3l2-34z" fill="#8A6040"/><path d="M24 60l1 26h2.4l.6-26zM72 60l.6 26H75l1-26z" fill="#6E4B30"/>
+<path d="M12 52h76l5 6H7z" fill="url(#hmRtb)" stroke="#9A6E45" stroke-width="1"/><rect x="7" y="58" width="86" height="4" rx="1" fill="#A97B4F" stroke="#8A6040" stroke-width="1"/>
+<path d="M38 52l-2-12h12l-2 12z" fill="#D6EEF7" stroke="#8FB9D0" stroke-width="1"/><path d="M42 40c-3-8 4-10 2-16M44 40c3-7 9-6 8-12" stroke="#5E9F5A" stroke-width="1.2" fill="none"/><circle cx="44" cy="24" r="2.6" fill="#F6C453"/><circle cx="52" cy="28" r="2.4" fill="#F08FA8"/>
+<ellipse cx="66" cy="51" rx="9" ry="2" fill="#FBF8F2" stroke="#BEB5A6" stroke-width=".9"/><circle cx="64" cy="49" r="2.2" fill="#E96A5B"/><circle cx="68" cy="49.4" r="2" fill="#F2B33D"/>`,
+  pethouse: `${SH}<rect x="16" y="44" width="68" height="46" rx="4" fill="#F2C08E" stroke="#B98A5E" stroke-width="2"/><path d="M8 48L50 14L92 48Z" fill="#7FB2EC" stroke="#5F8CC8" stroke-width="2" stroke-linejoin="round"/><path d="M50 14L92 48H80L50 24Z" fill="#9DC4F2"/><path d="M38 90V70a12 12 0 0124 0V90Z" fill="#6B4A3A"/><path d="M17 50h66" stroke="#D9A574" stroke-width="1.2"/>`,
+  fridge: `${SHD(50, 135, 30)}<defs>${LG('hmRfr', [[0, '#D3DCE3'], [.55, '#EEF3F6'], [1, '#FBFCFD']], 1, 0)}</defs>
+<rect x="20" y="8" width="60" height="126" rx="5" fill="url(#hmRfr)" stroke="#8FA3B3" stroke-width="1.1"/><path d="M21 9h58" stroke="#fff" stroke-width="1.4"/>
+<path d="M20 50h60" stroke="#8FA3B3" stroke-width="1.1"/><rect x="70" y="20" width="3" height="22" rx="1.5" fill="#A9B8C4"/><rect x="70" y="58" width="3" height="34" rx="1.5" fill="#A9B8C4"/>
+<rect x="30" y="24" width="10" height="8" rx="1" fill="#F6C453"/><circle cx="50" cy="30" r="3.2" fill="#E96A5B"/><rect x="34" y="62" width="14" height="10" rx="1" fill="#fff" stroke="#C9D3DC" stroke-width=".8"/><path d="M36 65h10M36 68h7" stroke="#9BB0C0" stroke-width=".8"/>
+<rect x="24" y="130" width="6" height="5" fill="#59616E"/><rect x="70" y="130" width="6" height="5" fill="#59616E"/>`,
+  shelf: `${SHD(50, 125, 44)}<defs>${LG('hmRsh2', [[0, '#9A7350'], [.6, '#B58C64'], [1, '#C9A27A']], 1, 0)}${LG('hmRsi', [[0, '#5E4330'], [1, '#7A5A40']])}</defs>
+<rect x="10" y="8" width="80" height="116" rx="1.6" fill="url(#hmRsh2)" stroke="#7E5A3C" stroke-width="1.1"/><path d="M11 9h78" stroke="#E3C29C" stroke-width="1.2"/>
+${[[14, 36], [43, 66], [73, 96]].map(([a, b]) => `<rect x="15" y="${a}" width="70" height="${b - a}" fill="url(#hmRsi)"/><rect x="15" y="${a}" width="70" height="3" fill="#2E2016" opacity=".35"/>`).join('')}
+<rect x="15" y="103" width="70" height="15" fill="url(#hmRsi)"/>
+${[36, 66, 96].map(y => `<rect x="12" y="${y}" width="76" height="3.6" fill="#B58C64" stroke="#7E5A3C" stroke-width=".7"/>`).join('')}
+<g stroke="#2E2016" stroke-width=".5">
+<rect x="18" y="19" width="5" height="17" fill="#8E5A4A"/><rect x="23" y="16" width="4.4" height="20" fill="#4E6E8E"/><rect x="27.4" y="21" width="5.6" height="15" fill="#D9C38A"/><rect x="33" y="18" width="4" height="18" fill="#6E8E6A"/><rect x="37" y="22" width="5" height="14" fill="#C9A65A"/><path d="M44 36l7.6-14 3.4 1.6-7.4 14.4z" fill="#B46A6A"/>
+<rect x="62" y="22" width="14" height="14" rx=".8" fill="#E9DFCD"/><rect x="64" y="24" width="10" height="10" fill="#9FC6DE"/><path d="M64 34l4-5 3 3 3-4v6z" fill="#6EA36A"/>
+<rect x="18" y="52" width="16" height="14" rx="1" fill="#D2B48C"/><rect x="36" y="48" width="5" height="18" fill="#5C7FA8"/><rect x="41" y="50" width="4.4" height="16" fill="#E9DFCD"/><rect x="45.4" y="46" width="5" height="20" fill="#8E5A4A"/><rect x="50.4" y="51" width="4" height="15" fill="#C9A65A"/>
+<path d="M68 66l-1-8h12l-1 8z" fill="#E9E4DC"/><path d="M73 58q-6-10-11-8q4 4 9 8M73 58q2-12 8-12q-2 6-6 12M73 58q8-6 12-3q-5 2-10 3" fill="#5E9F5A" stroke="none"/>
+<rect x="18" y="80" width="4.6" height="16" fill="#6E8E6A"/><rect x="22.6" y="78" width="5" height="18" fill="#D9C38A"/><rect x="27.6" y="82" width="4" height="14" fill="#B46A6A"/><rect x="31.6" y="79" width="5" height="17" fill="#4E6E8E"/><rect x="36.6" y="83" width="4.4" height="13" fill="#E9DFCD"/>
+<rect x="58" y="84" width="24" height="12" rx="1" fill="#B9A586"/><rect x="58" y="106" width="22" height="12" rx="1" fill="#9C8B70"/><rect x="20" y="108" width="28" height="10" rx="1" fill="#C9B497"/></g>
+<rect x="10" y="118" width="80" height="6" fill="#8A6444" stroke="#7E5A3C" stroke-width="1"/>`,
+  plant: `${SHD(50, 135, 22)}<defs>${LG('hmRpp', [[0, '#C9C2B6'], [.55, '#EEEAE3'], [1, '#FBF9F5']], 1, 0)}<radialGradient id="hmRpl" cx=".7" cy=".3" r=".9"><stop offset="0" stop-color="#8CCB7E"/><stop offset=".6" stop-color="#559A55"/><stop offset="1" stop-color="#36703C"/></radialGradient></defs>
+<path d="M50 104q-2-30-14-56M50 104q2-34 18-62M50 104q-6-22-26-34M50 104q8-24 30-30M50 104q0-40 0-80" stroke="#4A7A44" stroke-width="2" fill="none"/>
+<g fill="url(#hmRpl)" stroke="#2F6235" stroke-width="1">
+<path d="M36 48q-14-6-18 6q8 10 18-6z"/><path d="M68 42q14-8 20 4q-8 12-20-4z"/><path d="M24 70q-14-2-16 10q10 6 16-10z"/><path d="M80 74q14 0 16 12q-10 4-16-12z"/><path d="M50 24q-10-16 0-22q10 6 0 22z"/><path d="M42 66q-14-6-16 4q8 8 16-4z"/><path d="M60 60q12-8 18 2q-8 8-18-2z"/></g>
+<path d="M28 52q4-1 8-4M74 46q5-2 10-1M50 20v-14" stroke="#B9E4A8" stroke-width="1" fill="none" opacity=".7"/>
+<ellipse cx="50" cy="104" rx="21" ry="3.6" fill="#5A4234"/><path d="M28 104h44l-4.6 30q-.4 2-2.4 2H35q-2 0-2.4-2z" fill="url(#hmRpp)" stroke="#AFA696" stroke-width="1"/><path d="M27 103.4h46v3.6H27z" fill="#F7F4EF" stroke="#AFA696" stroke-width=".8"/>`,
+  bench: `${SH}<rect x="8" y="46" width="84" height="10" rx="3" fill="#D9A56E" stroke="#9A6F4A" stroke-width="1.2"/><rect x="6" y="64" width="88" height="10" rx="3" fill="#E8B985" stroke="#9A6F4A" stroke-width="1.2"/><path d="M8 66h84" stroke="#F7D8B0" stroke-width="1.2"/><rect x="14" y="74" width="5" height="18" fill="#9A6F4A"/><rect x="81" y="74" width="5" height="18" fill="#9A6F4A"/><rect x="14" y="40" width="5" height="26" fill="#9A6F4A"/><rect x="81" y="40" width="5" height="26" fill="#9A6F4A"/>`,
+  nstand: `${SHD(50, 94, 34)}<defs>${LG('hmRns', [[0, '#9C6E48'], [.6, '#B7865B'], [1, '#C99A6D']], 1, 0)}<radialGradient id="hmRng"><stop offset="0" stop-color="#FFE3A6" stop-opacity=".9"/><stop offset="1" stop-color="#FFE3A6" stop-opacity="0"/></radialGradient></defs>
+<path d="M22 86l-1.6 8M78 86l1.6 8" stroke="#6E4B30" stroke-width="2.4" stroke-linecap="round"/>
+<path d="M18 56h64l4 5H14z" fill="#D2A57A" stroke="#9A6E45" stroke-width="1"/><rect x="14" y="61" width="72" height="26" rx="1.4" fill="url(#hmRns)" stroke="#8A6040" stroke-width="1"/><path d="M14 74h72" stroke="#8A6040" stroke-width=".9"/><path d="M46 67.5h8M46 80.5h8" stroke="#E9CFA6" stroke-width="1.8" stroke-linecap="round"/>
+<path d="M44 57l2-8h8l2 8z" fill="#DCCFB8"/><rect x="49" y="40" width="2" height="9" fill="#8C6A3E"/><path d="M38 40l3-14h18l3 14z" fill="#F4EAD6" stroke="#C9B48F" stroke-width=".8"/>`,
 };
-const art = (k) => `<svg viewBox="0 0 100 100" aria-hidden="true">${ART[k]}</svg>`;
+// What changes after dark: lamps on (their glow is the brightest thing in a room at night)
+const ART_N = {
+  lamp: ART.lamp.replace('url(#hmRls)', '#FFE7AE').replace('#FBF6EC', '#FFF4D2') + '<circle cx="20" cy="22" r="19" fill="url(#hmRnl)"/><defs><radialGradient id="hmRnl"><stop offset="0" stop-color="#FFE3A6" stop-opacity=".75"/><stop offset="1" stop-color="#FFE3A6" stop-opacity="0"/></radialGradient></defs><path d="M3.6 31h32.8l9 66H-5.4z" fill="#FFE3A6" opacity=".12"/>',
+  nstand: ART.nstand.replace('#F4EAD6', '#FFE7AE') + '<circle cx="50" cy="34" r="24" fill="url(#hmRng)"/>',
+};
+const art = (k) => `<svg viewBox="${VB[k] || '0 0 100 100'}" aria-hidden="true">${(G && G.night && !G.lightsOff && ART_N[k]) || ART[k]}</svg>`;
 
 /* ── what the festivals bring ── */
 const LANTERN = '<svg viewBox="0 0 40 70" aria-hidden="true"><path d="M20 0V10" stroke="#9C6A16" stroke-width="2"/><rect x="13" y="9" width="14" height="5" rx="2" fill="#E8B04B"/><ellipse cx="20" cy="30" rx="15" ry="17" fill="#E5402E" stroke="#B5281C" stroke-width="2"/><path d="M14 16Q10 30 14 44M26 16Q30 30 26 44M20 13V47" stroke="#B5281C" stroke-width="1.5" fill="none"/><rect x="13" y="46" width="14" height="4" rx="2" fill="#E8B04B"/><path d="M17 50L15 64M20 50V66M23 50L25 64" stroke="#E8B04B" stroke-width="2" stroke-linecap="round"/></svg>';
@@ -415,16 +520,16 @@ const FEST_ORDER = Object.keys(FEST_PIECES);
 // `things`, ids by kind and by which one of that kind (hm_b_lamp, hm_b_lamp_2) — the same id from level to level, so a sofa
 // you moved stays where you put it after an upgrade (clamped into the new rooms). Never bought and never put away:
 // ↶ 放回原处 sends it back to where the house had it.
-const BUILTIN_N = { sofa2: '双人沙发', ctable: '茶几', tv: '电视柜', lamp: '落地灯', plant: '盆栽', shelf: '书架', bed: '双人床', bear: '小熊', stove: '灶台', table: '餐桌', fridge: '冰箱', bench: '长椅' };
+const BUILTIN_N = { nstand: '床头柜', sofa2: '双人沙发', ctable: '茶几', tv: '电视柜', lamp: '落地灯', plant: '盆栽', shelf: '书架', bed: '双人床', bear: '小熊', stove: '灶台', table: '餐桌', fridge: '冰箱', bench: '长椅' };
 function builtins() {
   const seen = {};
   return (LVS[G.lv] || LVS[1]).things.map(([k, x, y, w]) => { const n = seen[k] = (seen[k] || 0) + 1; return { id: 'hm_b_' + k + (n > 1 ? '_' + n : ''), k, x, y, w }; });
 }
 // how high each drawing reaches in its 100 × 100 box (the top of what is drawn; the feet are at ~90) — measured from the
 // drawings on 2026-11-30. It is how deep the floor behind a piece is that you can't stand on (drawnH).
-const ART_TOP = { sofa2: 30, ctable: 40, tv: 14, bed: 26, bear: 17, lamp: 8, tree: 4, stove: 12, table: 21, pethouse: 14, fridge: 8, shelf: 12, plant: 8, bench: 30 };
+const ART_TOP = { sofa2: 28, ctable: 50, tv: 13, bed: 8, bear: 17, lamp: 9, tree: 1, stove: 26, table: 24, pethouse: 14, fridge: 6, shelf: 6, plant: 2, bench: 40, nstand: 26 };
 const DECO_TOP = { beanbag: 40, piano: 18, fireplace: 14, wardrobe: 10, dresser: 6, desk: 26, speaker: 12, computer: 10, rocker: 30, cattree: 16, monstera: 5, aquarium: 18, cafe: 26 };
-const drawnH = (def, s) => def.w * s * 4 / 3 * (100 - (def.top != null ? def.top : 20)) / 100;   // in the scene's height units
+const drawnH = (def, s) => def.w * s * 4 / 3 * (def.ar || 1) * (100 - (def.top != null ? def.top : 20)) / 100;   // in the scene's height units
 const WALKWAY = 2.6;   // the front of every floor stays clear of indoor pieces: it is the way from room to room
 const arOf = (svg) => { const m = /viewBox="0 0 ([\d.]+) ([\d.]+)"/.exec(svg); return m ? +m[2] / +m[1] : 1; };   // how tall it stands for its width
 const dzId = (key, copy) => DZ + key + (copy > 1 ? '_' + copy : '');
@@ -450,7 +555,7 @@ function builtinDef(id) {
   const key = G.lv + '|' + id;
   if (dzCache.has(key)) return dzCache.get(key);
   const b = builtins().find(q => q.id === id);
-  const d = b ? { id, n: BUILTIN_N[b.k] || b.k, cat: 'room', w: b.w, glow: false, flat: false, walk: false, cls: '', foot: THING_FOOT[b.k] || [.4, 1], svg: art(b.k), ar: 1, fest: '', own: '', builtin: b.k, home: [b.x, b.y], top: ART_TOP[b.k] } : null;
+  const d = b ? { id, n: BUILTIN_N[b.k] || b.k, cat: 'room', w: b.w, glow: false, flat: false, walk: false, cls: '', foot: THING_FOOT[b.k] || [.4, 1], svg: art(b.k), ar: arOf(art(b.k)), fest: '', own: '', builtin: b.k, home: [b.x, b.y], top: ART_TOP[b.k] } : null;
   dzCache.set(key, d);
   return d;
 }
@@ -595,7 +700,7 @@ function dzHtml(p) {
     tool = `<div class="hm-dz-tool${below ? ' hm-dz-below' : ''}"><button type="button" data-a="arr-flip">↔ 翻转</button><button type="button" data-a="arr-stow">${FEST_PIECES[p.id] || def.builtin ? '↶ 放回原处' : '↶ 收起'}</button></div>`;
   }
   const av = avKind(p.id);
-  return `<div class="hm-abs hm-thing hm-dz-item${def.glow ? ' hm-glows' : ''}${def.cls ? ' ' + def.cls : ''}${sel ? ' hm-dz-sel' : ''}" data-dz="${p.id}"${av ? ` data-av="${av}"` : ''} style="left:${x}%;top:${y}%;width:${(def.w * s).toFixed(2)}%;z-index:${z}">${p.fl ? `<div class="hm-dz-fl">${def.svg}</div>` : def.svg}${tool}</div>`;
+  return `<div class="hm-abs hm-thing hm-dz-item${def.cat === 'room' || def.cat === 'wall' ? ' hm-in' : ''}${def.glow ? ' hm-glows' : ''}${def.cls ? ' ' + def.cls : ''}${sel ? ' hm-dz-sel' : ''}" data-dz="${p.id}"${av ? ` data-av="${av}"` : ''} style="left:${x}%;top:${y}%;width:${(def.w * s).toFixed(2)}%;z-index:${z}">${p.fl ? `<div class="hm-dz-fl">${def.svg}</div>` : def.svg}${tool}</div>`;
 }
 function renderDeco() {
   if (!UI.props) return;
@@ -605,7 +710,11 @@ function renderDeco() {
   UI.props.insertAdjacentHTML('beforeend', pcs.map(p => (D && D.moved && p.id === D.id ? { ...p, x: D.x, y: D.y } : p)).map(dzHtml).join(''));
   G.dzSig = dzSig();
   // the 客厅's sofa is a piece now: its two seats go where it stands, and moving it from under someone stands them up
-  const sofas = pcs.filter(p => p.def.builtin === 'sofa2').map(p => ({ x: p.x, y: p.y, w: p.def.w })), sig = JSON.stringify(sofas);
+  const sofas = pcs.filter(p => p.def.builtin === 'sofa2').map(p => ({ x: p.x, y: p.y, w: p.def.w }));
+  // 😴 the bed's two spots are seats too (after the sofas'), so walking there, the partner's phone and standing up come for free
+  const beds = pcs.filter(p => p.def.builtin === 'bed').map(p => ({ x: p.x, y: p.y, w: p.def.w }));
+  const benches = pcs.filter(p => p.def.builtin === 'bench').map(p => ({ x: p.x, y: p.y, w: p.def.w })), sig = JSON.stringify([sofas, beds, benches]);
+  G.beds = beds; G.benches = benches;
   if (G.sofaSig && G.sofaSig !== sig) for (const k of ['cs', 'yy']) if (P[k] && (P[k].sit >= 0 || P[k].sitWant >= 0)) standUp(P[k]);
   G.sofas = sofas;
   if (G.sofaSig !== sig && G.W) seatsUpdate();   // (only the seats: re-setting the room's size restyles the whole house)
@@ -815,13 +924,13 @@ const LVS = {
        floors: [{ back: 76, front: 92 }],
        rooms: [{ id: 'living', n: '客厅', x0: 40, x1: 92, top: 46, f: 0, win: [.62, 7, 7.5] }],
        roof: [36, 96, 22, 46], chim: [80, 4, 9],
-       things: [['lamp', 44, 79.4, 4], ['tv', 81, 79.6, 13], ['sofa2', 55, 84.2, 19], ['ctable', 57, 88.2, 11], ['plant', 89, 88.6, 5]], pots: [[13, G0], [26, G0]], garden_things: [['tree', 6, 80, 9], ['pethouse', 35.4, 80.5, 6]] },
+       things: [['lamp', 44, 79.4, 4], ['tv', 81, 79.6, 13], ['sofa2', 55, 84.2, 19], ['ctable', 57, 88.2, 11], ['plant', 89, 88.6, 6]], pots: [[13, G0], [26, G0]], garden_things: [['tree', 6, 80, 14], ['pethouse', 35.4, 80.5, 6]] },
   2: { name: '小平房', world: 132, garden: 40,
        floors: [{ back: 76, front: 92 }],
        rooms: [{ id: 'living', n: '客厅', x0: 40, x1: 92, top: 46, f: 0, win: [.62, 7, 7.5] }, { id: 'bed', n: '卧室', x0: 92, x1: 128, top: 46, f: 0, win: [.5, 7, 8], clock: .84 }],
        roof: [36, 132, 20, 46], chim: [118, 4, 9],
-       things: [['lamp', 44, 79.4, 4], ['tv', 81, 79.6, 13], ['sofa2', 55, 84.2, 19], ['ctable', 57, 88.2, 11], ['shelf', 101, 79.2, 10], ['bed', 113, 81, 15], ['bear', 121.2, 81.6, 4], ['lamp', 124, 80, 4], ['plant', 98.6, 88.4, 5]],
-       pots: [[9, G0], [20, G0], [31, G0]], garden_things: [['tree', 4, 80, 7.5], ['pethouse', 35.4, 80.5, 6]] },
+       things: [['lamp', 44, 79.4, 4], ['tv', 81, 79.6, 13], ['sofa2', 55, 84.2, 19], ['ctable', 57, 88.2, 11], ['shelf', 96.8, 78.8, 7.4], ['nstand', 103.4, 79.4, 5.6], ['bed', 113.6, 81.6, 18.4], ['nstand', 123.8, 79.4, 5.6], ['bear', 98.6, 88.6, 3.6], ['plant', 125.4, 88.6, 5.4]],
+       pots: [[9, G0], [20, G0], [31, G0]], garden_things: [['tree', 4, 80, 14], ['pethouse', 35.4, 80.5, 6]] },
   3: { name: '两层小楼', world: 142, garden: 40,
        floors: [{ back: 78, front: 92 }, { back: 45.5, front: 56 }],
        rooms: [
@@ -830,9 +939,9 @@ const LVS = {
          { id: 'bed', n: '二楼卧室', x0: 40, x1: 92, top: 24, f: 1, win: [.36, 7, 7.5] }, { id: 'hall2', n: '楼梯', x0: 92, x1: 104, top: 24, f: 1, clock: .4 },
          { id: 'balcony', n: '阳台', x0: 104, x1: 140, top: 24, f: 1, open: true }],
        roof: [36, 144, 6, 24], chim: [128, 4, 8],
-       things: [['lamp', 44, 81.4, 4], ['tv', 81, 81.6, 13], ['sofa2', 55, 85.2, 19], ['ctable', 57, 88.6, 11], ['stove', 112, 82, 9], ['table', 124, 86, 11], ['fridge', 133, 81, 10.5], ['shelf', 49.6, 48.2, 10], ['bed', 67, 49.5, 15], ['bear', 56.6, 49.6, 4], ['lamp', 87, 48.5, 4], ['bench', 133, 48.8, 8]],
+       things: [['lamp', 44, 81.4, 4], ['tv', 81, 81.6, 13], ['sofa2', 55, 85.2, 19], ['ctable', 57, 88.6, 11], ['stove', 112, 82, 9], ['table', 124, 86, 11], ['fridge', 134, 81, 8], ['shelf', 46.6, 47.8, 7.4], ['nstand', 56.2, 48.4, 5.6], ['bed', 66.6, 50.6, 18.4], ['nstand', 77, 48.4, 5.6], ['bear', 86.4, 54.6, 3.6], ['bench', 133, 48.8, 8]],
        pots: [[8, G0], [16, G0], [24, G0], [32, G0], [111, G1], [121, G1]],
-       garden_things: [['tree', 4, 80, 7.5], ['pethouse', 35.4, 80.5, 5.6]],
+       garden_things: [['tree', 4, 80, 14], ['pethouse', 35.4, 80.5, 5.6]],
        stairs: { bx: 94.2, by: 86.5, tx: 101.6, ty: 50.5 }, pond: [3, 93.6, 24, 5], balcony: [104, 140] },
 };
 
@@ -845,7 +954,8 @@ function norm(d) {
   if (!d || typeof d !== 'object') return b;
   return { ...b, ...d, pots: Array.isArray(d.pots) ? d.pots.slice(0, 6) : [], album: d.album && typeof d.album === 'object' ? d.album : {},
     log: Array.isArray(d.log) ? d.log : [], pos: d.pos && typeof d.pos === 'object' ? d.pos : {}, picked: Number.isInteger(d.picked) && d.picked >= 0 ? d.picked : 0, deco: dzNorm(d.deco),
-    tv: Array.isArray(d.tv) ? d.tv.filter(q => q && /^[A-Za-z0-9_-]{11}$/.test(q.v || '')).slice(-30) : [], pl: plNorm(d.pl) };
+    tv: Array.isArray(d.tv) ? d.tv.filter(q => q && /^[A-Za-z0-9_-]{11}$/.test(q.v || '')).slice(-30) : [], pl: plNorm(d.pl),
+    notes: Array.isArray(d.notes) ? d.notes.filter(n => n && typeof n.id === 'string' && BIT[n.to] && BIT[n.by]).slice(-4) : [] };
 }
 // 🎵 我们的歌单: { off: [song ids not on the list], n: { song id: the name you gave it } }
 function plNorm(p) {
@@ -899,7 +1009,21 @@ function apply(data, op) {
   }
   if (op.t === 'pos') {
     if (!BIT[op.who]) return null;
-    d.pos[op.who] = { x: Math.round(op.x * 10) / 10, ...(typeof op.y === 'number' && isFinite(op.y) ? { y: Math.round(op.y * 10) / 10 } : {}), f: op.f ? 1 : 0, at: op.at };
+    d.pos[op.who] = { x: Math.round(op.x * 10) / 10, ...(typeof op.y === 'number' && isFinite(op.y) ? { y: Math.round(op.y * 10) / 10 } : {}), f: op.f ? 1 : 0, at: op.at,
+      ...(op.z ? { z: 1, zt: typeof op.zt === 'number' && op.zt <= op.at ? op.zt : op.at } : {}) };
+    return d;
+  }
+  // 🌙 something left for the partner to find (盖被子): four at most; read, it goes
+  if (op.t === 'note') {
+    if (!BIT[op.who] || !BIT[op.to] || op.who === op.to || op.k !== 'tuck' || typeof op.id !== 'string' || !/^n[a-z0-9]{4,24}$/.test(op.id) || !(op.at > 0)) return null;
+    if (d.notes.some(n => n.id === op.id)) return null;
+    d.notes = [...d.notes, { id: op.id, by: op.who, to: op.to, k: op.k, at: op.at }].slice(-4);
+    return d;
+  }
+  if (op.t === 'noteseen') {
+    const n = d.notes.find(q => q.id === op.id);
+    if (!n || n.to !== op.who) return null;
+    d.notes = d.notes.filter(q => q.id !== op.id);
     return d;
   }
   // 🎨 布置: put a piece somewhere (or move it, or turn it round), or put it away
@@ -1103,10 +1227,13 @@ const depthT = (y, fi) => { const [b, f] = band(fi < 0 ? 0 : fi); return clamp((
 const depthS = (y, fi) => .8 + .2 * depthT(y, fi);
 const floorOfY = (y) => (floorsOf().length > 1 && y < floorsOf()[1].front + 2.5 ? 1 : 0);
 // the walls across a floor that have a doorway: between rooms, and the front door onto the garden
+// (kept per level: a walk asks this thousands of times — read it, never change it)
+const WALLS_C = {};
 function walls(fi) {
+  const key = G.lv + ':' + fi; if (WALLS_C[key]) return WALLS_C[key];
   const L = LVS[G.lv], rs = L.rooms.filter(r => r.f === fi), xs = [];
   rs.forEach((r, k) => { if (k > 0 || (fi === 0 && L.garden)) xs.push(r.x0); });
-  return xs.sort((a, b) => a - b);
+  return (WALLS_C[key] = xs.sort((a, b) => a - b));
 }
 // how far along a floor you can go
 function xRange(fi) {
@@ -1153,7 +1280,10 @@ function addObst(x, y, halfW, depth, fi, what, back = 0, kind = '') {
   G.obst.push({ x0: x - halfW - BODY_X, x1: x + halfW + BODY_X, y0: y - depth - BODY_Y, y1: y + .25 + BODY_Y, fi, what, kind });
   if (back > depth) G.obst.push({ x0: x - halfW - CHAR_HALF, x1: x + halfW + CHAR_HALF, y0: y - back - BODY_Y, y1: y - depth, fi, what, kind, behind: 1 });
 }
-const blocked = (x, y, fi) => { for (const o of G.obst || []) if (o.fi === fi && x > o.x0 && x < o.x1 && y > o.y0 && y < o.y1) return true; return false; };
+// what stands on one floor, sorted out once per change of G.obst (a walk asks `blocked` tens of thousands of times)
+let OBF = { a: null, n: -1, f: [] };
+const obstOf = (fi) => { const a = G.obst || []; if (OBF.a !== a || OBF.n !== a.length) OBF = { a, n: a.length, f: [0, 1].map(k => a.filter(o => o.fi === k)) }; return OBF.f[fi] || []; };
+const blocked = (x, y, fi) => { for (const o of obstOf(fi)) if (x > o.x0 && x < o.x1 && y > o.y0 && y < o.y1) return true; return false; };
 const wallAt = (fi, x, y) => fi >= 0 && y < passY(fi) && walls(fi).some(b => Math.abs(x - b) < WALL_W);
 // the nearest place you can stand to (x, y) on floor fi — beside a piece rather than right in front of it (a person is as
 // wide as the 茶几: in front, they hid it), and in front rather than behind it
@@ -1274,6 +1404,11 @@ function wallPt(r, side, u, v) {
 }
 const hexRgb = (h) => { const n = parseInt(String(h).replace('#', '').slice(0, 6), 16); return [n >> 16, (n >> 8) & 255, n & 255]; };
 // a colour a little darker (k < 0) or lighter (k > 0); anything that is not #rrggbb is left alone
+function mixC(a, b, t) {
+  if (!/^#[0-9a-f]{6}$/i.test(String(a)) || !/^#[0-9a-f]{6}$/i.test(String(b))) return a;
+  const x = hexRgb(a), y = hexRgb(b);
+  return '#' + x.map((v, i) => clamp(Math.round(v + (y[i] - v) * t), 0, 255).toString(16).padStart(2, '0')).join('');
+}
 function tone(c, k) {
   if (!/^#[0-9a-f]{6}$/i.test(String(c))) return c;
   const [r, g, b] = hexRgb(c), f = (v) => Math.round(k < 0 ? v * (1 + k) : v + (255 - v) * k);
@@ -1315,9 +1450,12 @@ function houseSvg(L, room) {
   const lb = F0.back - 3;
   grad('hm3lawn', [[0, tone(lawn[0], night(-.55) || (D ? -.08 : 0))], [1, tone(lawn[1], night(-.5) || (D ? -.04 : 0))]]);
   g.push(`<rect x="-90" y="${lb}" width="${W + 180}" height="${106 - lb}" fill="url(#hm3lawn)"/>`);
+  if (UI.ground) UI.ground.style.background = tone(lawn[1], night(-.5) || (D ? -.04 : 0));   // below the drawing, the lawn goes on in its own colour
   const vx = W / 2, vy = -260, ta = (lb - vy) / (106 - vy);
   for (let k = -26; k <= 26; k++) { const xa = vx + k * 9, xb = xa + 4.5; add(`fill="rgba(255,255,255,${N ? .03 : .07})"`, shape([[vx + (xa - vx) * ta, lb], [vx + (xb - vx) * ta, lb], [xb, 106], [xa, 106]])); }
   flush();
+  rgrad('hm3pl', [[0, `rgba(255,255,230,${N ? .05 : .2})`], [1, 'rgba(255,255,230,0)']]); rgrad('hm3pd', [[0, `rgba(25,55,20,${N ? .08 : .06})`], [1, 'rgba(25,55,20,0)']]);
+  { let t = 5; const rnd = () => { t = (t * 9301 + 49297) % 233280; return t / 233280; }; for (let k = 0; k < 16; k++) { const x = -30 + rnd() * (W + 60), y = lb + 4 + rnd() * (102 - lb), rx = 7 + rnd() * 12; g.push(`<ellipse cx="${x.toFixed(1)}" cy="${y.toFixed(1)}" rx="${rx.toFixed(1)}" ry="${(rx * .16).toFixed(1)}" fill="url(#${k % 2 ? 'hm3pl' : 'hm3pd'})"/>`); } }
   grad('hm3edge', [[0, 'rgba(40,70,30,.22)'], [1, 'rgba(40,70,30,0)']]);
   g.push(`<rect x="-90" y="${lb}" width="${W + 180}" height="2.4" fill="url(#hm3edge)"/>`);
   // tufts of grass on the lawn in front of the house (seeded, so the same tufts every time)
@@ -1333,6 +1471,7 @@ function houseSvg(L, room) {
     if (!xmas) {
       const blob = (x, y, rx, ry) => `M${(x - rx).toFixed(2)},${y.toFixed(2)}a${rx},${ry} 0 1,0 ${2 * rx},0a${rx},${ry} 0 1,0 ${-2 * rx},0`;
       const leaf = [S === 'winter' ? '#5E8C62' : '#4F9A55', S === 'winter' ? '#76A178' : '#67B46B'].map(c => tone(c, night(-.5)));
+      g.push(`<rect x="1" y="${fy + .6}" width="${L.garden - 2}" height="2" fill="url(#hm3edge)"/>`);
       for (let x = 1.6, k = 0; x < L.garden - 1.6; x += 1.15, k++) add(`fill="${leaf[k % 2]}"`, blob(x, fy + .35 + (k % 2) * .18, .95, 1.05));
       flush();
       if (S !== 'winter') {
@@ -1344,19 +1483,29 @@ function houseSvg(L, room) {
       }
     }
     const r0 = L.rooms[0];
-    for (const [sx, sy, s] of [[r0.x0 - 3, F0.front - 3.6, 1], [r0.x0 - 7.5, F0.front - 1.9, .92], [r0.x0 - 12.2, F0.front - .4, .86]]) g.push(`<ellipse cx="${sx}" cy="${sy}" rx="${(1.9 * s).toFixed(2)}" ry="${(1.1 * s).toFixed(2)}" fill="${N ? '#7B7D8C' : '#D9D2C6'}"/><ellipse cx="${sx - .2}" cy="${sy - .25}" rx="${(1.3 * s).toFixed(2)}" ry="${(.55 * s).toFixed(2)}" fill="rgba(255,255,255,${N ? .12 : .45})"/>`);
+    for (const [sx, sy, s] of [[r0.x0 - 3, F0.front - 3.6, 1], [r0.x0 - 7.5, F0.front - 1.9, .92], [r0.x0 - 12.2, F0.front - .4, .86]]) g.push(`<ellipse cx="${sx + .15}" cy="${sy + .45}" rx="${(1.9 * s).toFixed(2)}" ry="${(1.1 * s).toFixed(2)}" fill="rgba(30,45,20,.22)"/><ellipse cx="${sx}" cy="${sy}" rx="${(1.9 * s).toFixed(2)}" ry="${(1.1 * s).toFixed(2)}" fill="${N ? '#7B7D8C' : '#D9D2C6'}"/><ellipse cx="${sx - .2}" cy="${sy - .25}" rx="${(1.3 * s).toFixed(2)}" ry="${(.55 * s).toFixed(2)}" fill="rgba(255,255,255,${N ? .12 : .45})"/>`);
   }
   if (L.pond) {
     const [px, py, pw, ph] = L.pond, cx = px + pw / 2, cy = py + ph / 2;
     rgrad('hm3pond', [[0, N ? '#3C5A8C' : '#B8E2FF'], [.7, N ? '#2C4672' : '#86C8F0'], [1, N ? '#24395E' : '#6AB3E2']], .45, .4, .6);
-    g.push(`<ellipse cx="${cx}" cy="${cy + .5}" rx="${pw / 2 + .9}" ry="${ph / 2 + .7}" fill="${N ? '#5E6070' : '#C9C0B2'}"/><ellipse cx="${cx}" cy="${cy}" rx="${pw / 2}" ry="${ph / 2}" fill="url(#hm3pond)"/>`
+    g.push(`<ellipse cx="${cx + .3}" cy="${cy + 1.3}" rx="${pw / 2 + 1.6}" ry="${ph / 2 + 1}" fill="rgba(30,45,20,.2)"/>`);
+    for (let k = 0; k < 22; k++) { const an = k / 22 * Math.PI * 2, sz = .85 + ((k * 7) % 5) * .1, sx = cx + Math.cos(an) * (pw / 2 + .35), sy = cy + Math.sin(an) * (ph / 2 + .3); add(`fill="${tone(k % 3 ? '#B9B2A6' : '#A59D90', night(-.45))}"`, `M${(sx - 1.3 * sz).toFixed(2)},${sy.toFixed(2)}a${(1.3 * sz).toFixed(2)},${(.8 * sz).toFixed(2)} 0 1,0 ${(2.6 * sz).toFixed(2)},0a${(1.3 * sz).toFixed(2)},${(.8 * sz).toFixed(2)} 0 1,0 ${(-2.6 * sz).toFixed(2)},0`); add(`fill="rgba(255,255,255,${N ? .1 : .35})"`, `M${(sx - .7 * sz).toFixed(2)},${(sy - .3).toFixed(2)}a${(.7 * sz).toFixed(2)},.28 0 1,0 ${(1.4 * sz).toFixed(2)},0a${(.7 * sz).toFixed(2)},.28 0 1,0 ${(-1.4 * sz).toFixed(2)},0`); }
+    flush();
+    g.push(`<ellipse cx="${cx}" cy="${cy}" rx="${pw / 2}" ry="${ph / 2}" fill="url(#hm3pond)"/><ellipse cx="${cx}" cy="${cy - ph * .06}" rx="${pw / 2 - .4}" ry="${ph / 2 - .5}" fill="none" stroke="rgba(20,40,70,.25)" stroke-width="1.6" vector-effect="non-scaling-stroke"/>`
+      + `<path d="M${cx + pw * .22},${cy + ph * .12}m-${pw * .07},0a${pw * .07},${ph * .16} 0 1,0 ${pw * .14},0a${pw * .07},${ph * .16} 0 0,0 -${pw * .07},-${ph * .16}l0,${ph * .16}z" fill="${N ? '#3E7A4A' : '#4FA85A'}"/>`
+      + `<g stroke="${N ? '#3F6A44' : '#5E9A4E'}" stroke-width="1.6" fill="none">${[0, .6, 1.3, 1.8].map(o => `<path vector-effect="non-scaling-stroke" d="M${px + pw - 1.6 + o},${cy + .4}l${(o - .8) * .4},-${3.4 + o * .5}"/>`).join('')}</g><rect x="${px + pw - 1.1}" y="${cy - 3.3}" width=".55" height="1.4" rx=".27" fill="#7A5236"/>`);
+    g.push(``
       + `<ellipse cx="${cx - pw * .18}" cy="${cy - ph * .18}" rx="${pw * .16}" ry="${ph * .1}" fill="rgba(255,255,255,${N ? .18 : .5})"/><ellipse cx="${cx + pw * .22}" cy="${cy + ph * .12}" rx="${pw * .07}" ry="${ph * .16}" fill="#5DB565"/><ellipse cx="${cx + pw * .08}" cy="${cy + ph * .2}" rx="${pw * .05}" ry="${ph * .12}" fill="#6CC274"/>`);
   }
   // ── the rooms
   grad('hm3ao', [[0, 'rgba(50,30,20,.26)'], [1, 'rgba(50,30,20,0)']]);
   grad('hm3ceil', [[0, N ? '#BDB1A4' : '#FFFBF6'], [1, N ? '#9C9083' : '#EADFD2']]);
-  rgrad('hm3glow', [[0, 'rgba(255,214,150,.42)'], [.6, 'rgba(255,190,120,.12)'], [1, 'rgba(30,20,60,.18)']], .5, .22, .75);
-  if (N) rgrad('hm3pool', [[0, 'rgba(255,224,170,.34)'], [1, 'rgba(255,224,170,0)']]);
+  rgrad('hm3glow', [[0, 'rgba(255,220,160,.5)'], [.45, 'rgba(255,196,130,.16)'], [1, 'rgba(20,15,45,.34)']], .5, .2, .8);
+  if (N) rgrad('hm3pool', [[0, 'rgba(255,226,170,.5)'], [1, 'rgba(255,226,170,0)']]);
+  rgrad('hm3wglow', [[0, N ? 'rgba(255,214,150,0)' : 'rgba(255,252,236,.55)'], [1, 'rgba(255,252,236,0)']]);
+  grad('hm3cornL', [[0, 'rgba(60,35,20,.16)'], [1, 'rgba(60,35,20,0)']], false);
+  grad('hm3cornR', [[0, 'rgba(60,35,20,0)'], [1, 'rgba(60,35,20,.2)']], false);
+  grad('hm3shaft', [[0, 'rgba(255,250,225,.5)'], [1, 'rgba(255,250,225,0)']]);
   const doorTo = (r, side) => {   // a doorway in this side wall: another room, or the garden through the front door
     const x = side < 0 ? r.x0 : r.x1;
     return L.rooms.some(q => q !== r && q.f === r.f && (side < 0 ? q.x1 === x : q.x0 === x)) || (side < 0 && r.f === 0 && r === L.rooms[0] && L.garden);
@@ -1365,7 +1514,9 @@ function houseSvg(L, room) {
     const F = L.floors[r.f], look = lookOf(r, room), dx = dxOf(r), id = r.id;
     const A = [r.x0, r.top], B = [r.x1, r.top], C = [r.x1, F.front], Dd = [r.x0, F.front];
     const a = [r.x0 + dx, r.top + DC], b = [r.x1 - dx, r.top + DC], c = [r.x1 - dx, F.back], d = [r.x0 + dx, F.back];
-    const fl0 = tone(look.floor, night(-.32)), wl = look.wall.map(w => tone(w, night(-.3)));
+    // at night a lit room is the warmest, brightest thing on the screen: a little darker, a lot warmer
+    const warm = (c) => (N ? mixC(tone(c, -.1), '#FFC98A', .16) : D ? mixC(c, '#FFB27A', .1) : c);
+    const fl0 = warm(look.floor), wl = look.wall.map(warm);
     if (r.open) {   // the balcony: a deck in the open air, a low rail along its back
       grad('hm3deck', [[0, tone('#C99B74', night(-.4) - .1)], [1, tone('#DDB48C', night(-.38))]]);
       g.push(poly([d, c, C, Dd], 'fill="url(#hm3deck)"'));
@@ -1380,17 +1531,32 @@ function houseSvg(L, room) {
     grad('hm3f_' + id, [[0, tone(fl0, -.16)], [1, tone(fl0, .06)]]);
     // ceiling, back wall (with a picture rail, faint stripes and a skirting board), floor
     g.push(poly([A, B, b, a], 'fill="url(#hm3ceil)"') + poly([a, b, c, d], `fill="url(#hm3w_${id})"`));
-    const wh = F.back - a[1];
-    add('fill="rgba(255,255,255,.55)"', box(a[0], a[1] + wh * .2, b[0] - a[0], .35));
-    for (let x = a[0] + 1.6; x < b[0]; x += 3.2) add(`fill="rgba(255,255,255,${N ? .03 : .09})"`, box(x, a[1] + wh * .2 + .35, 1.6, wh * .8 - 1.5));
-    add(`fill="${tone(wl[1], -.12)}"`, box(a[0], F.back - 1.4, b[0] - a[0], 1.4));
+    const wh = F.back - a[1], dado = F.back - wh * .3;
+    // crown moulding under the ceiling
+    add(`fill="${tone(wl[0], .35)}"`, box(a[0], a[1], b[0] - a[0], .7)); add('fill="rgba(60,35,20,.12)"', box(a[0], a[1] + .7, b[0] - a[0], .45));
+    // wallpaper: a small repeating motif, faint
+    for (let x = a[0] + 1.2, k = 0; x < b[0] - .6; x += 2.4, k++) for (let y = a[1] + 2.2 + (k % 2) * 1.6; y < dado - .8; y += 3.2) add(`fill="${tone(wl[1], -.07)}" fill-opacity=".55"`, shape([[x, y - .5], [x + .32, y], [x, y + .5], [x - .32, y]]));
+    // the dado: panels below a rail, a little darker
+    add(`fill="${tone(wl[1], -.06)}"`, box(a[0], dado, b[0] - a[0], F.back - dado));
+    add(`fill="${tone(wl[0], .4)}"`, box(a[0], dado - .5, b[0] - a[0], .5)); add('fill="rgba(60,35,20,.16)"', box(a[0], dado, b[0] - a[0], .35));
+    const pw = Math.max(3.4, (b[0] - a[0]) / Math.round((b[0] - a[0]) / 4.6));
+    for (let x = a[0] + .7; x + pw - 1 < b[0]; x += pw) { add(stroke('rgba(255,255,255,.55)', 1), seg([x, F.back - 2], [x, dado + 1]) + seg([x, dado + 1], [x + pw - 1.4, dado + 1])); add(stroke('rgba(60,35,20,.18)', 1), seg([x + pw - 1.4, dado + 1], [x + pw - 1.4, F.back - 2]) + seg([x, F.back - 2], [x + pw - 1.4, F.back - 2])); }
+    add(`fill="${tone(wl[1], -.2)}"`, box(a[0], F.back - 1.4, b[0] - a[0], 1.4));
     flush();
+    // light round the window, shade in the corners
+    if (r.win && !N) { const cxw = a[0] + (b[0] - a[0]) * r.win[0]; g.push(`<ellipse cx="${cxw}" cy="${a[1] + wh * .36}" rx="${r.win[1] * 1.5}" ry="${wh * .55}" fill="url(#hm3wglow)"/>`); }
+    g.push(`<rect x="${a[0]}" y="${a[1]}" width="2.6" height="${wh}" fill="url(#hm3cornL)"/><rect x="${b[0] - 2.6}" y="${a[1]}" width="2.6" height="${wh}" fill="url(#hm3cornR)"/>`);
     g.push(`<rect x="${a[0]}" y="${F.back - 1.4}" width="${b[0] - a[0]}" height=".3" fill="rgba(255,255,255,.5)"/>` + poly([d, c, C, Dd], `fill="url(#hm3f_${id})"`));
     if (look.tiles) {   // a tiled floor: lines back to front and across, closer together further back
       for (let k = 1; k < 8; k++) add(stroke('rgba(120,110,95,.28)'), seg([d[0] + (c[0] - d[0]) * k / 8, F.back], [Dd[0] + (C[0] - Dd[0]) * k / 8, F.front]));
       for (let k = 1; k < 5; k++) { const t = 1 - Math.pow(1 - k / 5, 1.35), y = F.back + (F.front - F.back) * t; add(stroke('rgba(120,110,95,.28)'), seg([d[0] + (Dd[0] - d[0]) * t, y], [c[0] + (C[0] - c[0]) * t, y])); }
     } else {           // wooden boards, running back toward the middle of the room, and where one ends and the next begins
       const n = Math.max(4, Math.round((r.x1 - r.x0) / 4.4)), line = stroke(tone(fl0, -.3), 1, .55), joint = stroke(tone(fl0, -.3), 1, .4);
+      for (let k = 0; k < n; k++) {   // every board a shade of its own, as real boards are
+        const v = [0, .05, -.04, .03, -.06, .02, -.02][(k * 5 + r.x0) % 7];
+        if (v) add(`fill="${v > 0 ? '#FFFFFF' : '#3A2210'}" fill-opacity="${Math.abs(v).toFixed(2)}"`, shape([[d[0] + (c[0] - d[0]) * k / n, F.back], [d[0] + (c[0] - d[0]) * (k + 1) / n, F.back], [Dd[0] + (C[0] - Dd[0]) * (k + 1) / n, F.front], [Dd[0] + (C[0] - Dd[0]) * k / n, F.front]]));
+      }
+      flush();
       for (let k = 1; k < n; k++) add(line, seg([d[0] + (c[0] - d[0]) * k / n, F.back], [Dd[0] + (C[0] - Dd[0]) * k / n, F.front]));
       for (let k = 0; k < n; k++) for (const t of [k % 2 ? .3 : .62, k % 3 ? .82 : .14]) {
         const x0 = d[0] + (c[0] - d[0]) * k / n, x1 = d[0] + (c[0] - d[0]) * (k + 1) / n, X0 = Dd[0] + (C[0] - Dd[0]) * k / n, X1 = Dd[0] + (C[0] - Dd[0]) * (k + 1) / n, y = F.back + (F.front - F.back) * t;
@@ -1402,8 +1568,28 @@ function houseSvg(L, room) {
       const cx = (r.x0 + r.x1) / 2, cy = F.back + (F.front - F.back) * .55, rx = (r.x1 - r.x0) * .26, ry = (F.front - F.back) * .26;
       grad('hm3mat', [[0, look.mat[0]], [1, look.mat[1] || look.mat[0]]]);
       g.push(`<ellipse cx="${cx}" cy="${cy}" rx="${rx}" ry="${ry}" fill="url(#hm3mat)" opacity="${N ? .75 : .92}"/>`);
+    } else if (id === 'living') {
+      const cx = r.x0 + (r.x1 - r.x0) * .34, cy = F.back + (F.front - F.back) * .66, rx = (r.x1 - r.x0) * .25, ry = (F.front - F.back) * .2;
+      g.push(`<rect x="${cx - rx}" y="${cy - ry}" width="${2 * rx}" height="${2 * ry}" rx="1" fill="${N ? '#8C6E62' : '#C9A28C'}"/><rect x="${cx - rx + .8}" y="${cy - ry + .7}" width="${2 * rx - 1.6}" height="${2 * ry - 1.4}" rx=".6" fill="none" stroke="${N ? '#E9D9C2' : '#F4E8D4'}" stroke-width="1.4" vector-effect="non-scaling-stroke"/><rect x="${cx - rx + 2}" y="${cy - ry + 1.7}" width="${2 * rx - 4}" height="${2 * ry - 3.4}" rx=".4" fill="none" stroke="${N ? '#A4867A' : '#B88E78'}" stroke-width="1" vector-effect="non-scaling-stroke"/>`);
+      // a picture over the sofa
+      const px = r.x0 + (r.x1 - r.x0) * .29, py = a[1] + wh * .3, pw2 = 8, ph2 = wh * .26;
+      g.push(`<rect x="${px - pw2 / 2 - .5}" y="${py - .5}" width="${pw2 + 1}" height="${ph2 + 1}" fill="#9A6E45"/><rect x="${px - pw2 / 2}" y="${py}" width="${pw2}" height="${ph2}" fill="#F7F1E6"/><path d="${shape([[px - pw2 / 2 + .8, py + ph2 - .8], [px - 1.2, py + ph2 * .4], [px + .8, py + ph2 * .65], [px + 2.2, py + ph2 * .5], [px + pw2 / 2 - .8, py + ph2 - .8]])}" fill="#8FB89A"/><circle cx="${px + 2}" cy="${py + ph2 * .3}" r=".7" fill="#F2B33D"/><rect x="${px - pw2 / 2 - .5}" y="${py + ph2 + .5}" width="${pw2 + 1}" height=".5" fill="rgba(40,25,15,.18)"/>`);
     } else if (look.rug) g.push(`<ellipse cx="${(r.x0 + r.x1) / 2}" cy="${F.back + (F.front - F.back) * .58}" rx="${(r.x1 - r.x0) * .22}" ry="${(F.front - F.back) * .22}" fill="${tone(look.rug, night(-.3))}" opacity=".9"/>`);
-    if (look.tiles) g.push(`<rect x="${a[0]}" y="${(F.back - wh * .34).toFixed(2)}" width="${b[0] - a[0]}" height="${(wh * .34 - 1.4).toFixed(2)}" fill="rgba(255,255,255,.35)"/>`);   // kitchen tiles behind the stove
+    if (look.tiles) {   // the kitchen: tiles behind the worktop, cupboards either side of the window
+      const ty0 = F.back - wh * .34, cxw = r.win ? a[0] + (b[0] - a[0]) * r.win[0] : -99, hw2 = r.win ? r.win[1] / 2 + 1.6 : 0;
+      g.push(`<rect x="${a[0]}" y="${ty0.toFixed(2)}" width="${b[0] - a[0]}" height="${(wh * .34 - 1.4).toFixed(2)}" fill="${N ? 'rgba(255,240,215,.2)' : 'rgba(255,255,255,.55)'}"/>`);
+      for (let x = a[0] + 1.6; x < b[0]; x += 1.6) add(stroke('rgba(110,135,120,.25)'), seg([x, ty0], [x, F.back - 1.4]));
+      for (let y = ty0 + 1.2; y < F.back - 1.4; y += 1.2) add(stroke('rgba(110,135,120,.25)'), seg([a[0], y], [b[0], y]));
+      flush();
+      const cy0 = a[1] + wh * .12, ch = wh * .25, cab = N ? '#B7C7BA' : '#F6FBF7', cabE = N ? '#7E9283' : '#9DB8A4';
+      for (const [x0, x1] of [[a[0] + 1, cxw - hw2], [cxw + hw2, b[0] - 1]]) {
+        if (x1 - x0 < 3) continue;
+        const nd = Math.max(1, Math.round((x1 - x0) / 4.2)), dw = (x1 - x0) / nd;
+        g.push(`<rect x="${x0}" y="${(cy0 + ch).toFixed(2)}" width="${(x1 - x0).toFixed(2)}" height="1" fill="rgba(40,60,45,.16)"/>`);
+        for (let k = 0; k < nd; k++) { const xx = x0 + k * dw; add(`fill="${cab}" stroke="${cabE}" stroke-width="1" vector-effect="non-scaling-stroke"`, box(xx + .15, cy0, dw - .3, ch)); add(`fill="${tone(cab, -.05)}"`, box(xx + .9, cy0 + 1, dw - 1.8, ch - 2)); add(`fill="${N ? '#E9D9B0' : '#C9A46A'}"`, box(k % 2 ? xx + 1 : xx + dw - 1.4, cy0 + ch - 2.6, .4, 1.6)); }
+      }
+      flush();
+    }
     // the window on the back wall, and its light on the floor
     if (r.win) {
       const [cxf, ww, whh] = r.win, cx = a[0] + (b[0] - a[0]) * cxf, wy = a[1] + wh * .22, frame = '#FFF8EE', drape = tone(look.rug || '#F6C6D8', night(-.35));
@@ -1411,9 +1597,12 @@ function houseSvg(L, room) {
       grad('hm3g_' + id, [[0, glass[0]], [1, glass[1]]]);
       g.push(`<rect x="${cx - ww / 2 - .5}" y="${wy - .6}" width="${ww + 1}" height="${whh + 1.2}" rx=".6" fill="${frame}"/><rect x="${cx - ww / 2}" y="${wy}" width="${ww}" height="${whh}" fill="url(#hm3g_${id})"/>`
         + `<path d="${box(cx - .2, wy, .4, whh) + box(cx - ww / 2, wy + whh / 2 - .25, ww, .5)}" fill="${frame}"/><rect x="${cx - ww / 2 - 1.2}" y="${wy + whh + .5}" width="${ww + 2.4}" height=".8" rx=".3" fill="${tone(wl[1], -.18)}"/>`
-        + `<path d="${shape([[cx - ww / 2 - 1.6, wy - 1], [cx - ww / 2 + 1.2, wy - 1], [cx - ww / 2 + .5, wy + whh + 1.4], [cx - ww / 2 - 1.9, wy + whh + 1.4]]) + shape([[cx + ww / 2 - 1.2, wy - 1], [cx + ww / 2 + 1.6, wy - 1], [cx + ww / 2 + 1.9, wy + whh + 1.4], [cx + ww / 2 - .5, wy + whh + 1.4]])}" fill="${drape}" opacity=".85"/>`);
+        + `<path d="${shape([[cx - ww / 2 - 2.2, wy - 1.4], [cx - ww / 2 + 1, wy - 1.4], [cx - ww / 2 + .2, F.back - .2], [cx - ww / 2 - 2.8, F.back - .2]]) + shape([[cx + ww / 2 - 1, wy - 1.4], [cx + ww / 2 + 2.2, wy - 1.4], [cx + ww / 2 + 2.8, F.back - .2], [cx + ww / 2 - .2, F.back - .2]])}" fill="${drape}" opacity=".92"/>`
+        + `<path d="${[0, 1].map(sd => [.25, .55, .8].map(t => { const x0 = sd ? cx + ww / 2 - 1 + 3.2 * t : cx - ww / 2 - 2.2 + 3.2 * t; return seg([x0, wy - 1], [x0 + (sd ? .6 : -.6) * t, F.back - .4]); }).join('')).join('')}" ${stroke(tone(drape, -.18), 1, .7)}/>`
+        + `<rect x="${cx - ww / 2 - 3.4}" y="${wy - 1.9}" width="${ww + 6.8}" height=".5" rx=".2" fill="#9A6E45"/>`);
       if (N) g.push(`<path d="${[[.25, .3], [.7, .2], [.55, .65]].map(([sx, sy]) => box(cx - ww / 2 + ww * sx - .15, wy + whh * sy - .2, .3, .4)).join('')}" fill="#FFF8DC"/>`);
-      else g.push(poly([[cx - ww / 2, F.back], [cx + ww / 2, F.back], [cx + ww / 2 + 4, F.back + (F.front - F.back) * .72], [cx - ww / 2 + 1.5, F.back + (F.front - F.back) * .72]], `fill="rgba(255,250,225,${D ? .2 : .26})"`));
+      else g.push(poly([[cx - ww / 2, F.back], [cx + ww / 2, F.back], [cx + ww / 2 - 1.6, F.back + (F.front - F.back) * .78], [cx - ww / 2 - 4.4, F.back + (F.front - F.back) * .78]], `fill="${D ? 'rgba(255,190,140,.34)' : 'rgba(255,250,225,.36)'}"`)
+        + poly([[cx - ww / 2, wy + whh], [cx + ww / 2, wy + whh], [cx + ww / 2 - 1.6, F.back + (F.front - F.back) * .78], [cx - ww / 2 - 4.4, F.back + (F.front - F.back) * .78]], 'fill="url(#hm3shaft)" opacity=".35"'));
     }
     // shade where the floor meets the back wall
     g.push(poly([d, c, [c[0] + .6, F.back + 2.6], [d[0] - .6, F.back + 2.6]], 'fill="url(#hm3ao)"'));
@@ -1429,23 +1618,33 @@ function houseSvg(L, room) {
     }
     // the light: a lamp under the ceiling, lit at night, its pool of light on the floor
     const lx = (r.x0 + r.x1) / 2, ly = r.top + DC * .5;
-    add(stroke('rgba(90,70,60,.6)'), seg([lx, ly], [lx, ly + 2.2]));
+    add(stroke('rgba(60,45,40,.7)'), seg([lx, ly], [lx, ly + 3]));
     flush();
-    g.push(poly([[lx - 1.5, ly + 4.1], [lx + 1.5, ly + 4.1], [lx + .8, ly + 2.2], [lx - .8, ly + 2.2]], `fill="${N ? '#FFE6A8' : '#F3D9A8'}" stroke="rgba(150,110,60,.5)" stroke-width="1" vector-effect="non-scaling-stroke"`));
-    if (N) g.push(poly([A, B, C, Dd], 'fill="url(#hm3glow)"') + `<ellipse cx="${lx}" cy="${F.back + (F.front - F.back) * .5}" rx="${(r.x1 - r.x0) * .32}" ry="${(F.front - F.back) * .36}" fill="url(#hm3pool)"/>`);
+    if (N) g.push(`<ellipse cx="${lx}" cy="${ly + 4.4}" rx="5" ry="${5 / .75}" fill="url(#hm3pool)"/>`);
+    g.push(`<path d="M${lx - 2.2},${ly + 5.2}Q${lx - 2.2},${ly + 3} ${lx},${ly + 3}Q${lx + 2.2},${ly + 3} ${lx + 2.2},${ly + 5.2}Z" fill="${N ? '#FFE9B0' : '#E8DCC8'}" stroke="${N ? '#D9B66A' : '#B9A88E'}" stroke-width="1" vector-effect="non-scaling-stroke"/>`
+      + `<ellipse cx="${lx}" cy="${ly + 5.2}" rx="2.2" ry=".5" fill="${N ? '#FFF6D8' : '#CDBFA8'}"/>`);
+    if (N) g.push(poly([A, B, C, Dd], 'fill="url(#hm3glow)"') + `<ellipse cx="${lx}" cy="${F.back + (F.front - F.back) * .5}" rx="${(r.x1 - r.x0) * .36}" ry="${(F.front - F.back) * .42}" fill="url(#hm3pool)"/>`);
   }
   // ── the stairs: from the hall's floor up through the ceiling to the floor above
   if (L.stairs) {
-    const s = L.stairs, n = 9, F1 = L.floors[1];
-    g.push(poly([[s.tx - 3.2, F1.back + 1.4], [s.tx + 1.4, F1.back + 1.4], [s.tx + 2.6, F1.front - 1.2], [s.tx - 1.6, F1.front - 1.2]], `fill="${N ? '#2C2236' : '#5A4234'}" opacity=".85"`));   // the opening in the floor above
-    for (let k = 0; k < n; k++) {
-      const t0 = k / n, t1 = (k + 1) / n, x0 = s.bx - 2 + (s.tx - s.bx) * t0, x1 = s.bx - 2 + (s.tx - s.bx) * t1, y0 = s.by + 1.4 + (s.ty - s.by) * t0, y1 = s.by + 1.4 + (s.ty - s.by) * t1;
-      add(`fill="${tone('#B98A5E', night(-.35))}"`, shape([[x0, y0], [x0 + 4.2, y0], [x0 + 4.2, y1], [x0, y1]]));
-      add(`fill="${tone('#E3BE94', night(-.35))}" stroke="${tone('#9A6F4A', night(-.3))}" stroke-width="1" vector-effect="non-scaling-stroke"`, shape([[x0, y1], [x0 + 4.2, y1], [x1 + 4.2, y1], [x1, y1]]));
+    const s = L.stairs, n = 9, F1 = L.floors[1], cx0 = 97.2, cx1 = 99.4, hw0 = 4.4, hw1 = 3.4;
+    const Y = (t) => s.by + 1.4 + (s.ty - s.by) * t, CX = (t) => cx0 + (cx1 - cx0) * t, HW = (t) => hw0 + (hw1 - hw0) * t;
+    g.push(poly([[cx1 - hw1 - .8, F1.back + 1.4], [cx1 + hw1 + .8, F1.back + 1.4], [cx1 + hw1 + 1.6, F1.front - 1.2], [cx1 - hw1 - 1.6, F1.front - 1.2]], `fill="${N ? '#2C2236' : '#5A4234'}" opacity=".85"`));   // the opening in the floor above
+    const tread = tone('#E6C29A', night(-.35)), riser = tone('#B98A5E', night(-.35)), str = tone('#8A5E3B', night(-.3));
+    // (each step's four strips lie inside its own band of the flight, so all treads go in one shape, all risers in
+    // another… — the same picture as 36 rectangles, in 4)
+    const st4 = ['', '', '', ''], R4 = (x, y, w, h) => `M${x.toFixed(2)},${y.toFixed(2)}h${w.toFixed(2)}v${h.toFixed(2)}h${(-w).toFixed(2)}Z`;
+    for (let k = n - 1; k >= 0; k--) {   // back (top) step first, the nearer ones over it
+      const t0 = k / n, t1 = (k + 1) / n, yb = Y(t0), yt = Y(t1), th = (yb - yt) * .36, c = CX(t1), w = HW(t1);
+      st4[0] += R4(c - w, yt, 2 * w, th); st4[1] += R4(c - w, yt + th, 2 * w, yb - yt - th); st4[2] += R4(c - w, yt + th, 2 * w, .45); st4[3] += R4(c - w, yt, 2 * w, .3);
     }
-    add(stroke(tone('#8A5E3B', night(-.3)), 2.4), seg([s.bx + 2.4, s.by - 5.2], [s.tx + 2.4, s.ty - 5.2]));
-    for (let k = 0; k <= 4; k++) { const t = k / 4, x = s.bx + 2.4 + (s.tx - s.bx) * t, y = s.by - 5.2 + (s.ty - s.by) * t; add(stroke(tone('#A77A53', night(-.3)), 1.4), seg([x, y], [x, y + 5])); }
+    g.push([tread, riser, 'rgba(40,20,10,.28)', 'rgba(255,255,255,.45)'].map((f, i) => `<path d="${st4[i]}" fill="${f}"/>`).join(''));
+    for (const sd of [-1, 1]) g.push(poly([[CX(0) + sd * HW(0), Y(0)], [CX(0) + sd * (HW(0) + .9), Y(0)], [CX(1) + sd * (HW(1) + .9), Y(1)], [CX(1) + sd * HW(1), Y(1)]], `fill="${str}"`));
+    // a rail on the open side, a post every other step, a newel at the foot
+    for (let k = 0; k <= n; k += 2) { const t = k / n, x = CX(t) + HW(t) + .45, y = Y(t); add(stroke(tone('#A77A53', night(-.3)), 1.4), seg([x, y], [x, y - 5])); }
+    add(stroke(str, 2.6), seg([CX(0) + HW(0) + .45, Y(0) - 5], [CX(1) + HW(1) + .45, Y(1) - 5]));
     flush();
+    g.push(`<rect x="${(CX(0) + HW(0) - .2).toFixed(2)}" y="${(Y(0) - 6).toFixed(2)}" width="1.3" height="6" rx=".3" fill="${str}"/><circle cx="${(CX(0) + HW(0) + .45).toFixed(2)}" cy="${(Y(0) - 6.2).toFixed(2)}" r=".75" fill="${tone('#C9A27A', night(-.3))}"/>`);
   }
   // ── the house's front edges: the walls and floors cut through, a door where one leads on
   const wallC = N ? '#9F8F7E' : '#F8EAD8', edgeC = N ? '#6E5E4E' : '#C99B74', edge = `fill="${wallC}" stroke="${edgeC}" stroke-width="1" vector-effect="non-scaling-stroke"`;
@@ -1454,7 +1653,12 @@ function houseSvg(L, room) {
     if (!rs.length) continue;
     const top = Math.min(...rs.map(r => r.top)), x0 = Math.min(...rs.map(r => r.x0)), x1 = Math.max(...rs.map(r => r.x1)), slab = fi === 0 ? 3.4 : 3;
     // the floor's front edge (the ground floor's is its foundation)
-    if (fi === 0) g.push(`<rect x="${x0 - 1.6}" y="${F.front}" width="${x1 - x0 + 3.2}" height="${slab}" fill="${N ? '#6E5848' : '#B98A5E'}" stroke="${edgeC}" stroke-width="1" vector-effect="non-scaling-stroke"/><rect x="${x0 - 1.6}" y="${F.front}" width="${x1 - x0 + 3.2}" height=".5" fill="rgba(255,255,255,.3)"/>`);
+    if (fi === 0) {
+      const fx = x0 - 1.6, fw = x1 - x0 + 3.2, fy = F.front, j = stroke(N ? 'rgba(15,10,8,.4)' : 'rgba(90,70,50,.38)');
+      g.push(`<rect x="${fx}" y="${fy}" width="${fw}" height="${slab}" fill="${N ? '#5C524D' : '#BCAB98'}"/><rect x="${fx}" y="${fy}" width="${fw}" height="1" fill="${N ? '#7A6150' : '#C99B74'}"/><rect x="${fx}" y="${fy}" width="${fw}" height=".3" fill="rgba(255,255,255,.35)"/><rect x="${fx}" y="${fy + 1}" width="${fw}" height=".35" fill="rgba(40,25,15,.25)"/>`);
+      for (let row = 0; row < 2; row++) { const y0 = fy + 1.25 + row * 1.08; if (!row) add(j, seg([fx, y0 + 1.08], [fx + fw, y0 + 1.08])); for (let x = fx + (row ? 1.7 : .3); x < fx + fw; x += 3.4) add(j, seg([x, y0], [x, y0 + 1.08])); }
+      g.push(`<rect x="${fx}" y="${fy}" width="${fw}" height="${slab}" fill="none" stroke="${edgeC}" stroke-width="1" vector-effect="non-scaling-stroke"/>`);
+    }
     else add(edge, box(x0 - 1.6, F.front, x1 - x0 + 3.2, slab));
     // each wall's cut edge: the outer walls thick, the inner ones thin, open from the floor up where a doorway is
     const xs = [...new Set(rs.flatMap(r => [r.x0, r.x1]))].sort((p, q) => p - q), doorH = (F.front - top) * DOOR_V;
@@ -1498,6 +1702,11 @@ function houseSvg(L, room) {
   }
   // ── dusk and night over everything outdoors
   if (D || N) g.push(`<rect x="-90" y="${lb}" width="${W + 180}" height="${106 - lb}" fill="${N ? 'rgba(14,18,56,.12)' : 'rgba(255,150,90,.08)'}"/>`);
+  if (D) g.push(`<rect x="-90" y="0" width="${W + 180}" height="${lb}" fill="rgba(255,140,80,.07)"/>`);
+  if (N) {
+    rgrad('hm3spill', [[0, 'rgba(255,214,150,.34)'], [1, 'rgba(255,214,150,0)']], .5, 0, .9);
+    for (const r of L.rooms.filter(q => q.f === 0 && !q.open)) g.push(`<rect x="${r.x0 - 2}" y="${F0.front + 3.4}" width="${r.x1 - r.x0 + 4}" height="7" fill="url(#hm3spill)"/>`);
+  }
   return `<svg class="hm-svg" viewBox="0 0 ${W} 100" preserveAspectRatio="none" style="width:${W}%" aria-hidden="true"><defs>${defs.join('')}</defs>${g.join('')}</svg>`;
 }
 
@@ -1541,7 +1750,7 @@ function photoWall() {
 }
 // what stands on a floor (the house's own furniture, the garden's things): smaller further back, ordered by where it stands
 const propSvg = (svg, x, y, w, cls = '') => `<div class="hm-abs hm-thing${cls ? ' ' + cls : ''}" style="left:${x}%;top:${y}%;width:${(w * depthS(y, floorOfY(y))).toFixed(2)}%;z-index:${Math.round(y * 10)}">${svg}</div>`;
-const THING_FOOT = { sofa2: [.44, 2.2], ctable: [.4, 1.4], tv: [.44, 1.2], bed: [.44, 2.4], table: [.42, 1.6], stove: [.42, 1.8], bench: [.44, 1.2], bear: [.3, .7], lamp: [.18, .5], pethouse: [.42, 1.6], tree: [.12, 1], fridge: [.42, 1.6], shelf: [.44, 1], plant: [.3, .7] };
+const THING_FOOT = { nstand: [.4, 1], sofa2: [.44, 2.2], ctable: [.4, 1.4], tv: [.44, 1.2], bed: [.44, 2.4], table: [.42, 1.6], stove: [.42, 1.8], bench: [.44, 1.2], bear: [.3, .7], lamp: [.18, .5], pethouse: [.42, 1.6], tree: [.12, 1], fridge: [.42, 1.6], shelf: [.44, 1], plant: [.3, .7] };
 const propThing = (k, x, y, w, cls = '') => {
   const f = THING_FOOT[k];
   if (f && G.obst) addObst(x, y, w * depthS(y, floorOfY(y)) * f[0], f[1], floorOfY(y), k);
@@ -1754,7 +1963,9 @@ function renderSky() {
   const on = (id) => G.fests.has(id);
   const moon = moonHtml();
   let h = `<div class="hm-sun${moon ? ' hm-moon' : ''}">${moon}</div>` + starsHtml();
-  h += '<i class="hm-cloud" style="left:6%;top:20%;width:24%"></i><i class="hm-cloud" style="left:58%;top:10%;width:18%"></i><i class="hm-cloud" style="left:72%;top:44%;width:20%"></i>';
+  const CL = ['M22 86C6 86 2 64 20 60C16 40 42 30 58 42C62 18 96 10 112 30C122 8 160 6 172 32C190 22 214 34 212 54C234 56 238 86 216 86Z', 'M18 86C4 84 6 66 22 64C22 48 40 42 52 50C58 30 86 24 98 40C110 26 132 30 136 46C150 36 172 42 172 58C190 54 200 70 192 86Z'];
+  h += '<svg width="0" height="0" style="position:absolute" aria-hidden="true"><defs><linearGradient id="hmCl" x1="0" y1="0" x2="0" y2="1"><stop offset="0" style="stop-color:var(--hm-cl1)"/><stop offset=".62" style="stop-color:var(--hm-cl2)"/><stop offset="1" style="stop-color:var(--hm-cl3)"/></linearGradient></defs></svg>';
+  for (const [x, y, w, k] of [[4, 18, 26, 0], [58, 9, 19, 1], [70, 40, 22, 0]]) h += `<svg class="hm-cloud" style="left:${x}%;top:${y}%;width:${w}%" viewBox="0 0 240 96" aria-hidden="true"><path d="${CL[k]}" fill="url(#hmCl)"/><path d="M30 80Q120 92 210 80Q120 88 30 80Z" fill="var(--hm-cl3)" opacity=".5"/></svg>`;
   // birds now and then across the day sky (never at night, never with reduced motion)
   if (!REDUCE && !G.night) h += '<i class="hm-bird" style="top:22%;animation-delay:-3s"></i><i class="hm-bird" style="top:27%;animation-delay:-4.2s"></i><i class="hm-bird hm-bird2" style="top:16%;animation-delay:-14s"></i>';
   UI.sky.innerHTML = h;
@@ -1790,17 +2001,91 @@ function seatsUpdate() {
     const fi = floorOfY(f.y), wpx = f.w ? f.w * depthS(f.y, fi) / 100 * G.W : f.size * mh, half = wpx / 4 / G.W * 100;
     G.seats.push({ x: f.x - half, y: f.y + .35, fi, lift: .4 * wpx }, { x: f.x + half, y: f.y + .35, fi, lift: .4 * wpx });
   }
+  // a bed seen from its foot: the two pillows are 17.5% either side of the middle, 56% up the drawing. Lying down you are a
+  // little smaller (ZS) and lifted until your eyes are on the pillow; the duvet (duvets()) covers you from the chin down.
+  (G.beds || []).forEach((b, bi) => {
+    const fi = floorOfY(b.y), ds = depthS(b.y, fi), bw = b.w * ds, bpx = bw / 100 * G.W, y = b.y + .3, sa = depthS(y, fi), chPx = .09 * G.W * 1.12 * sa;
+    const lift = .56 * bpx + .3 / 100 * G.H - .554 * ZS * chPx;
+    for (const side of [-1, 1]) G.seats.push({ x: b.x + side * bw * .2, y, fi, bed: bi, side, lift });
+  });
+  // the bench upstairs: its seat is 36% up the drawing (bench art: the seat board at y 64)
+  for (const b of G.benches || []) {
+    const fi = floorOfY(b.y), wpx = b.w * depthS(b.y, fi) / 100 * G.W, half = wpx / 4 / G.W * 100;
+    G.seats.push({ x: b.x - half, y: b.y + .35, fi, lift: .3 * wpx }, { x: b.x + half, y: b.y + .35, fi, lift: .3 * wpx });
+  }
+  bedRestore();
   for (const k of ['cs', 'yy']) if (P[k]) poseSit(P[k]);
   if (UI.sit) UI.sit.hidden = !G.seats.length;
+  sitLabel();
+}
+const ZS = .8;   // how much smaller you are lying down: two heads fit on the two pillows
+const isBed = (i) => !!(G.seats && G.seats[i] && G.seats[i].bed != null);
+// the seat your partner is on — sitting, asleep in front of you, or asleep since they left (they are not here, but the spot is)
+const peerSeat = () => { const b = P[peerK()]; return b && (G.partner.on || b.zAway) ? b.sit : -1; };
+const Z_KEEP = 12 * 3600e3;   // left from bed less than this long ago: still asleep there (on both phones)
+// the save remembers who left from bed; once the seats are known, put them back in it — your partner asleep, you waking up
+function bedRestore() {
+  if (!G.seats || !G.seats.some(s => s.bed != null)) return;
+  const near = (p) => { let best = -1, bd = Infinity; G.seats.forEach((s, i) => { if (s.bed == null) return; const d = Math.hypot(s.x - p.x, s.y - (p.y || 0)); if (d < bd) { bd = d; best = i; } }); return bd < 12 ? best : -1; };
+  const b = P[peerK()], zb = b && b.zPend;
+  if (zb) { b.zPend = null; const i = near(zb); if (i >= 0 && !G.partner.on) { b.sit = i; b.zAway = zb; b.zAt = zb.zt || zb.at; b.x = G.seats[i].x; b.y = G.seats[i].y; b.fi = G.seats[i].fi; b.path = []; b.el.classList.add('hm-zaway'); status(); } }
+  const a = P[meK()], za = a && a.zPend;
+  if (za) {
+    a.zPend = null; const i = near(za), t = peerSeat();
+    if (i >= 0 && i !== t) {
+      a.sit = i; a.x = G.seats[i].x; a.y = G.seats[i].y; a.fi = G.seats[i].fi; a.path = []; a.zAt = za.zt || za.at;
+      if (pet) { pet.fi = a.fi; [pet.x, pet.y] = nearFree(a.fi, a.x + 6, a.y + 1.6); }
+      // good morning: a stretch, eyes open, still in bed until you get up
+      later(() => { if (a.sit !== i) return; a.awake = true; poseSit(a); a.el.classList.add('hm-stretch'); later(() => a.el.classList.remove('hm-stretch'), 1300); bubble(a, G.night ? '醒啦 🌙' : '早安 ☀️'); send('sit', { s: i, x: r1(a.x) }); }, 1300);
+    }
+  }
 }
 // sitting is a pose where you stand: nothing about walking, stairs or saving changes
 function poseSit(a) {
-  const s = a.sit >= 0 && G.seats ? G.seats[a.sit] : null;
-  a.el.classList.toggle('hm-sit', !!s);
+  const s = a.sit >= 0 && G.seats ? G.seats[a.sit] : null, bed = !!(s && s.bed != null);
+  a.el.classList.toggle('hm-sit', !!s && !bed);
+  a.el.classList.toggle('hm-inbed', bed);
+  a.el.classList.toggle('hm-sleep', bed && !a.awake);
+  if (bed && !a.zAt) a.zAt = Date.now();
+  if (!bed) { a.zAt = 0; a.awake = false; if (a.zAway) { a.zAway = null; a.el.classList.remove('hm-zaway'); } }
+  duvets();
   // the lift is inside the drawing, which is drawn smaller further back
   if (s) a.el.style.setProperty('--hm-lift', (s.lift / depthS(s.y, s.fi || 0)).toFixed(1) + 'px');
-  if (a.k === meK() && UI.sit) UI.sit.innerHTML = s ? '<i>🧍</i><span>站起来</span>' : '<i>🛋️</i><span>坐下</span>';
+  if (a.k === meK()) sitLabel();
 }
+// the 坐下 button says what it will do: get up, or sit / lie down on whatever is nearest
+function sitLabel() {
+  if (!UI.sit || !P.cs) return;
+  const a = P[meK()], s = a.sit >= 0 && G.seats ? G.seats[a.sit] : null, n = s ? null : nearestSeat(a);
+  const h = s ? (s.bed != null ? '<i>☀️</i><span>起床</span>' : '<i>🧍</i><span>站起来</span>')
+    : n >= 0 && isBed(n) ? (G.night ? '<i>😴</i><span>睡觉</span>' : '<i>🛌</i><span>躺会儿</span>') : '<i>🛋️</i><span>坐下</span>';
+  if (UI.sit.dataset.h !== h) { UI.sit.dataset.h = h; UI.sit.innerHTML = h; }
+}
+function nearestSeat(a) {
+  const t = peerSeat(); let best = -1, bd = Infinity;
+  (G.seats || []).forEach((s, i) => { if (i === t) return; const d = Math.abs(s.x - a.x) + Math.abs(s.y - a.y) + ((s.fi || 0) === Math.max(0, a.fi) ? 0 : 60); if (d < bd) { bd = d; best = i; } });
+  return best;
+}
+// one duvet over each bed someone is in: drawn in front of the sleepers (the bed itself is behind them, as all furniture is)
+function duvets() {
+  if (!UI.props) return;
+  const used = new Set();
+  for (const k of ['cs', 'yy']) { const a = P[k], s = a && a.sit >= 0 && G.seats ? G.seats[a.sit] : null; if (s && s.bed != null) used.add(s.bed); }
+  for (const el of $$('.hm-duvet', UI.props)) if (!used.has(+el.dataset.bed)) el.remove();
+  for (const bi of used) {
+    const b = (G.beds || [])[bi]; if (!b) continue;
+    const fi = floorOfY(b.y), st = `left:${b.x}%;top:${b.y}%;width:${(b.w * depthS(b.y, fi)).toFixed(2)}%;z-index:${ACTOR_Z + Math.round((b.y + .3) * 10) + 3}`;
+    let el = $(`.hm-duvet[data-bed="${bi}"]`, UI.props);
+    if (!el) { el = document.createElement('div'); el.className = 'hm-abs hm-thing hm-in hm-duvet'; el.dataset.bed = bi; el.innerHTML = DUVET; UI.props.appendChild(el); }
+    if (el.getAttribute('style') !== st) el.setAttribute('style', st);
+  }
+}
+// the bed's turned-down sheet and duvet again, over whoever lies in it (the same shapes as ART.bed, in its 100×100 box)
+const DUVET = `<svg viewBox="0 0 100 100" aria-hidden="true"><path d="M8.6 51.2Q30 48.6 50 50.6Q70 48.6 91.4 51.2l1.2 6.3H7.4z" fill="#FBF7F1" stroke="#D7CEC2" stroke-width=".9" vector-effect="non-scaling-stroke"/>
+  <path d="M7.4 57.5h85.2L98 79H2z" fill="url(#hmRbd)" stroke="#C98497" stroke-width="1" stroke-linejoin="round" vector-effect="non-scaling-stroke"/>
+  <path d="M20 61q12 5 26 1.5M55 63q14 4 30-1M14 72q18-4 34 0" stroke="#D88DA1" stroke-width="1" fill="none" opacity=".6"/>
+  <path d="M4.6 69h90.8l1.8 7.4H2.8z" fill="#E8C77A" stroke="#BC9A4E" stroke-width=".8"/><path d="M8 72.6h84" stroke="#CDAA5C" stroke-width=".8" stroke-dasharray="2.4 1.6"/>
+  <path d="M2 79h96l-1 9.5q-48 2.6-94 0z" fill="url(#hmRbf)" stroke="#B26E83" stroke-width="1"/></svg>`;
 function standUp(a) {
   if (a.sit < 0 && a.sitWant < 0) return;
   a.sit = -1; a.sitWant = -1; poseSit(a);
@@ -1814,11 +2099,11 @@ function standUp(a) {
 }
 function sitDown() {
   if (!G.seats || !G.seats.length) return;
-  const a = P[meK()], b = P[peerK()], taken = G.partner.on ? b.sit : -1;
+  const a = P[meK()], taken = peerSeat();
   if (a.sit >= 0) { standUp(a); send('up', {}); return; }
-  // the seat nearest you that your partner isn't on; next to them if they are sitting
-  let best = -1, bd = Infinity;
-  G.seats.forEach((s, i) => { if (i === taken) return; const d = taken >= 0 ? Math.abs(i - taken) * 100 + Math.abs(s.x - a.x) : Math.abs(s.x - a.x); if (d < bd) { bd = d; best = i; } });
+  // the seat nearest you; next to your partner when they are sitting or asleep (seats come in pairs: a sofa, a bed)
+  let best = nearestSeat(a);
+  if (taken >= 0 && G.seats[taken ^ 1] && (best < 0 || isBed(best) === isBed(taken))) best = taken ^ 1;
   if (best < 0) return;
   walkMe(G.seats[best].x, G.seats[best].y, G.seats[best].fi || 0, { sit: best });
 }
@@ -1833,14 +2118,131 @@ function sofaSeatAt(tx, ty) {
     if (Math.abs(tx - p.x) > w * .46 || ty < p.y - h || ty > p.y + .4) continue;
     if (!top || p.y > top.y) top = p;
   }
-  if (!top || top.def.builtin !== 'sofa2') return -1;
+  if (!top || (top.def.builtin !== 'sofa2' && top.def.builtin !== 'bench')) return -1;
   let best = -1, bd = Infinity;
   G.seats.forEach((q, i) => { const d = Math.abs(q.x - tx); if (Math.abs(q.y - .35 - top.y) < .05 && d < bd) { bd = d; best = i; } });
   return best;
 }
+// the lamp under a tap (a floor lamp or a bedside lamp, the house's own), and the room it lights
+function lampAt(tx, ty) {
+  for (const p of dzPieces()) {
+    if (p.def.builtin !== 'lamp' && p.def.builtin !== 'nstand') continue;
+    const s = dzScale(p.def, p.y), w = p.def.w * s, h = drawnH(p.def, s);
+    if (Math.abs(tx - p.x) > Math.max(w * .6, 1.6) || ty < p.y - h - 1 || ty > p.y + .6) continue;
+    const r = roomAt(p.x, p.y); if (r) return { x: p.x, y: p.y, room: r.id };
+  }
+  return null;
+}
+function roomAt(x, y) { const fi = floorOfY(y); return LVS[G.lv].rooms.find(q => q.f === fi && x >= q.x0 && x <= q.x1) || null; }
+function lightFlip(id, quiet) {
+  G.lights = G.lights || {};
+  const off = !G.lights[id];
+  if (off) G.lights[id] = 1; else delete G.lights[id];
+  lightsRender();
+  if (!quiet) { send('lt', { r: id, off: off ? 1 : 0 }); bubble(P[meK()], off ? '💡 关灯' : '💡 开灯'); }
+}
+// a room with its light off at night: dark, the moon at its window (the same darkness as lights-out in bed)
+function lightsRender() {
+  if (!UI.props) return;
+  const L = LVS[G.lv], F = floorsOf(), offs = G.night ? Object.keys(G.lights || {}) : [];
+  for (const el of $$('.hm-rdark', UI.props)) if (!offs.includes(el.dataset.room)) el.remove();
+  for (const id of offs) {
+    const r = L.rooms.find(q => q.id === id); if (!r) continue;
+    let el = $(`.hm-rdark[data-room="${id}"]`, UI.props);
+    if (!el) { el = document.createElement('div'); el.className = 'hm-abs hm-bdim hm-rdark'; el.dataset.room = id; UI.props.appendChild(el); requestAnimationFrame(() => el.classList.add('hm-on2')); }
+    const wx = (r.win ? r.win[0] : .5) * 100, m = `radial-gradient(ellipse 13% 15% at ${wx}% 27%,rgba(0,0,0,.25),#000 100%)`;
+    el.style.cssText = `left:${r.x0}%;top:${r.top}%;width:${r.x1 - r.x0}%;height:${F[r.f].front - r.top}%;z-index:8400;` + (r.win ? `-webkit-mask:${m};mask:${m}` : '');
+  }
+}
+// which bed spot a tap on a bed means (-1: not on a bed): the nearer pillow; only where the bed is the nearest thing drawn
+function bedSpotAt(tx, ty) {
+  if (!G.seats || !G.beds || !G.beds.length) return -1;
+  let top = null;
+  for (const p of dzPieces()) {
+    if (p.def.cat === 'wall' || p.def.flat) continue;
+    const s = dzScale(p.def, p.y), w = p.def.w * s, h = drawnH(p.def, s);
+    if (Math.abs(tx - p.x) > w * .48 || ty < p.y - h || ty > p.y + .4) continue;
+    if (!top || p.y > top.y) top = p;
+  }
+  if (!top || top.def.builtin !== 'bed') return -1;
+  let best = -1, bd = Infinity;
+  G.seats.forEach((q, i) => { if (q.bed == null || Math.abs(q.y - .3 - top.y) > .05) return; const d = Math.abs(q.x - tx); if (d < bd) { bd = d; best = i; } });
+  return best;
+}
+// your partner asleep: 盖被子 (a note they find), 晚安吻, or lie down beside them
+function zMenu(i) {
+  zMenuClose();
+  const b = P[peerK()], n = esc(nameOf(peerK()));
+  const el = document.createElement('div');
+  el.className = 'hm-zmenu'; el.setAttribute('role', 'dialog'); el.setAttribute('aria-label', `${nameOf(peerK())} 在睡觉`);
+  el.innerHTML = `<div class="hm-zm-t">🌙 ${n} 在睡觉${b.zAt ? ` · ${hhmm(b.zAt)} 睡下的` : ''}</div>
+    <div class="hm-zm-b"><button type="button" data-z="tuck"><i>🌙</i><span>盖被子</span></button><button type="button" data-z="kiss"><i>😘</i><span>晚安吻</span></button><button type="button" data-z="lie"><i>😴</i><span>一起睡</span></button></div>
+    <button type="button" class="hm-zm-x" data-z="x" aria-label="关闭">✕</button>`;
+  el.addEventListener('click', (e) => {
+    const z = e.target.closest('[data-z]')?.dataset.z; if (!z) return;
+    e.stopPropagation(); zMenuClose();
+    if (z === 'lie') return sitAt(i ^ 1);
+    if (z === 'tuck' || z === 'kiss') { const s = G.seats[i], fi = s.fi || 0, [x, y] = nearFree(fi, s.x + s.side * 3, s.y + 2.2); walkMe(x, y, fi, { zz: z, seat: i }); }
+  });
+  UI.root.appendChild(el); G.zMenu = el;
+  el.querySelector('button')?.focus();
+}
+function zMenuClose() { if (G.zMenu) { G.zMenu.remove(); G.zMenu = null; } }
+const hhmm = (t) => { const d = new Date(t); return `${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`; };
+// done beside the bed (or heard from the partner's phone): the duvet settles, a heart; 盖被子 leaves a note in the save
+function zDo(z, by) {
+  const sleeper = P[by === meK() ? peerK() : meK()], doer = P[by];
+  const du = $$('.hm-duvet', UI.props || document)[0];
+  if (z === 'tuck') {
+    if (du) { du.classList.remove('hm-tuck'); void du.offsetWidth; du.classList.add('hm-tuck'); }
+    bubble(doer, '🌙'); if (by === meK()) say(`给 ${nameOf(peerK())} 盖好被子了 🌙`);
+  } else { bubble(doer, '晚安 😘'); later(() => bubble(sleeper, '💗'), 500); }
+}
+// 🌙 at night, in bed: alone, the bedroom dims after 8 s; both of you in the same bed, after 6 s the light goes out, 「晚安」, and
+// 呆呆 curls up at the foot of the bed. The same sum on both phones (who lies where is shared), so nothing is sent.
+function bedTick() {
+  if (!G.open || !G.seats) return;
+  if (!G.night && G.lights && Object.keys(G.lights).length) { G.lights = {}; lightsRender(); }   // morning: the switches don't matter
+  const me = P[meK()], pe = P[peerK()], sm = isBed(me.sit) ? G.seats[me.sit] : null, sp = isBed(pe.sit) && (G.partner.on || pe.zAway) ? G.seats[pe.sit] : null;
+  const both = !!(sm && sp && sm.bed === sp.bed) && !me.awake && !pe.awake, want = !G.night || !sm || me.awake ? 0 : both ? 2 : 1;
+  if (want !== G.bedWant) { G.bedWant = want; G.bedSince = Date.now(); }
+  const lvl = want && Date.now() - G.bedSince >= (want === 2 ? 6000 : 8000) ? want : 0;
+  if (lvl === G.bedLvl) return;
+  const was = G.bedLvl; G.bedLvl = lvl;
+  const b = sm && G.beds[sm.bed], L = LVS[G.lv], F = floorsOf();
+  let el = UI.props && $('.hm-bdim', UI.props);
+  if (lvl && b) {
+    const fi = floorOfY(b.y), r = L.rooms.find(q => q.f === fi && b.x >= q.x0 && b.x <= q.x1);
+    if (r) {
+      if (!el) { el = document.createElement('div'); el.className = 'hm-abs hm-bdim'; UI.props.appendChild(el); }
+      // darkness, but the moon still comes in through the window: a soft hole where it is, and its light on the floor
+      const wx = (r.win ? r.win[0] : .5) * 100;
+      el.style.cssText = `left:${r.x0}%;top:${r.top}%;width:${r.x1 - r.x0}%;height:${F[fi].front - r.top}%;z-index:8500;` +
+        `-webkit-mask:radial-gradient(ellipse 13% 15% at ${wx}% 27%,rgba(0,0,0,.25),#000 100%);mask:radial-gradient(ellipse 13% 15% at ${wx}% 27%,rgba(0,0,0,.25),#000 100%)`;
+      requestAnimationFrame(() => { el.classList.toggle('hm-on1', lvl === 1); el.classList.toggle('hm-on2', lvl === 2); });
+    }
+  } else if (el) { el.classList.toggle('hm-on1', false); el.classList.toggle('hm-on2', false); }
+  if (lvl === 2 && was !== 2 && b) {
+    for (const a of [me, pe]) if (a === me || G.partner.on) bubble(a, '晚安 🌙');
+    const fi = floorOfY(b.y), [x, y] = nearFree(fi, b.x + b.w * .32, b.y + 1.4); G.petBed = { x, y, fi };
+  } else if (lvl !== 2) G.petBed = null;
+}
+// 盖被子 left for you while you were away: said once, then gone from the save (on every phone)
+function noteCheck() {
+  if (!G.open || !G.view || !Array.isArray(G.view.notes)) return;
+  const mine = G.view.notes.filter(n => n.to === CHAR[meK()]);
+  if (!mine.length) return;
+  G.notesSeen = G.notesSeen || new Set();
+  const n = mine.find(q => !G.notesSeen.has(q.id)); if (!n) return;
+  G.notesSeen.add(n.id);
+  const by = n.by === CHAR.cs ? 'cs' : 'yy', today = new Date(n.at).toDateString() === new Date().toDateString();
+  say(`🌙 ${nameOf(by)} ${today ? '' : '昨晚 '}${hhmm(n.at)} 来看过你，给你盖了被子`);
+  later(() => act({ t: 'noteseen', who: CHAR[meK()], id: n.id }), 2500);
+  if (mine.length > 1) later(noteCheck, 5200);
+}
 // sit there — or on the other seat when your partner is on it; tapped where you already sit, you stand up
 function sitAt(i) {
-  const a = P[meK()], b = P[peerK()], taken = G.partner.on ? b.sit : -1;
+  const a = P[meK()], taken = peerSeat();
   if (a.sit === i) { standUp(a); send('up', {}); return; }
   if (i === taken) { const j = G.seats.findIndex((q, k) => k !== taken && Math.floor(k / 2) === Math.floor(i / 2)); if (j < 0 || j === a.sit) { say(`${nameOf(peerK())} 坐在那里了`); return; } i = j; }
   walkMe(G.seats[i].x, G.seats[i].y, G.seats[i].fi || 0, { sit: i });
@@ -1854,7 +2256,7 @@ function together() {
 function makeActor(k) {
   const el = document.createElement('div');
   el.className = 'hm-ch'; el.dataset.k = k;
-  el.innerHTML = `<div class="hm-cin"><span class="hm-you" aria-hidden="true">▼</span><span class="hm-tag"></span>${charSvg(k)}</div>`;
+  el.innerHTML = `<div class="hm-cin"><span class="hm-you" aria-hidden="true">▼</span><span class="hm-tag"></span><span class="hm-zz" aria-hidden="true"><i>z</i><i>z</i><i>Z</i></span>${charSvg(k)}</div>`;
   UI.actors.appendChild(el);
   return { k, el, x: k === 'cs' ? 54 : 70, y: G0 + (k === 'cs' ? 1 : -1), fi: 0, vx: 0, vy: 0, path: [], after: null, flip: false, hv: null, sit: -1, sitWant: -1 };
 }
@@ -1938,6 +2340,7 @@ function recompute() {
   G.remote = G.remote.filter(r => { const n = apply(v, r.op); if (n) { v = n; return true; } return false; });
   for (const op of G.pending) v = apply(v, op) || v;
   G.view = v;
+  if (G.open) noteCheck();
   renderPots();
   if (dzSig() !== G.dzSig) renderDeco();
   if (v.picked !== before) renderPanel();
@@ -2013,6 +2416,14 @@ async function loadSave(quiet) {
   try {
     const r = await API.save.get();
     if (!G.open) return;
+    // while the house is still coming in (its frames, then the app behind going still), the save waits: one that was
+    // already on the phone used to be laid out in the same frame as the buttons — the slowest frame of the opening
+    if (G.houseRaf || G.propsRaf) {
+      const api0 = API, nf = () => new Promise(res => requestAnimationFrame(() => res()));
+      while (G.houseRaf || G.propsRaf) await nf();
+      await nf(); await nf();
+      if (!G.open || API !== api0) return;
+    }
     if (r.rev !== G.srv.rev || !G.srv.loaded) setSrv(r.data, r.rev);
     recompute(); renderPanel(); status();
     if (G.pending.length) flush();
@@ -2091,6 +2502,11 @@ function onScenePointer(e) {
   // a tap on the sofa sits you on it; anything else walks you to where you tapped — up to a piece of furniture, not onto it
   const seat = sofaSeatAt(tx, ty);
   if (seat >= 0) { e.preventDefault(); sitAt(seat); return; }
+  const lamp = G.night ? lampAt(tx, ty) : null;
+  if (lamp) { e.preventDefault(); const a = P[meK()], fi = floorOfY(lamp.y), [x, y] = nearFree(fi, lamp.x + (a.x < lamp.x ? -2.5 : 2.5), lamp.y + 2);
+    if (a.fi === fi && Math.hypot(a.x - x, a.y - y) < 4) lightFlip(lamp.room); else walkMe(x, y, fi, { lamp: lamp.room }); return; }
+  const bs = bedSpotAt(tx, ty);
+  if (bs >= 0) { e.preventDefault(); if (bs === peerSeat() && !P[peerK()].awake) zMenu(bs); else sitAt(bs === peerSeat() ? bs ^ 1 : bs); return; }
   const fi = floorOfY(ty), [b0, f0] = band(fi);
   let [mx, my] = clampPos(tx, clamp(ty, b0, f0), fi);
   [mx, my] = nearFree(fi, mx, my);
@@ -3270,7 +3686,7 @@ function avUse(k) {
 
 /* ── the live channel: where the partner is, and what they just did ───────────────────────────── */
 function send(t, data) { if (!API || !API.online || !G.open) return false; try { return API.live.send('hm', { v: HOME_V, t, who: CHAR[meK()], ...data }); } catch (e) { return false; } }
-function beat() { const a = P[meK()]; if (!a) return; const t = a.path[a.path.length - 1]; send('st', { x: r1(a.x), y: r1(a.y), f: a.fi, tx: t ? r1(t.x) : undefined, ty: t ? r1(t.y) : undefined, tf: t ? t.fi : undefined, dx: a.hv ? a.hv.x : 0, dy: a.hv ? a.hv.y : 0, lv: G.lv, mr: (G.mu && G.mu.rev) || 0, tr: (G.tv && G.tv.rev) || 0 }); }
+function beat() { const a = P[meK()]; if (!a) return; const t = a.path[a.path.length - 1]; send('st', { s: a.sit, w: a.awake ? 1 : 0, x: r1(a.x), y: r1(a.y), f: a.fi, tx: t ? r1(t.x) : undefined, ty: t ? r1(t.y) : undefined, tf: t ? t.fi : undefined, dx: a.hv ? a.hv.x : 0, dy: a.hv ? a.hv.y : 0, lv: G.lv, mr: (G.mu && G.mu.rev) || 0, tr: (G.tv && G.tv.rev) || 0 }); }
 const okX = (x) => typeof x === 'number' && isFinite(x) && x >= -5 && x <= 160;
 const okY = (y) => typeof y === 'number' && isFinite(y) && y >= 0 && y <= 100;
 const dir1 = (v) => (v === 1 || v === -1 ? v : 0);
@@ -3289,13 +3705,17 @@ function onLive(m) {
   const jump = (q) => { b.x = q.x; b.y = q.y; b.fi = q.fi; b.path = []; };
   const toward = (q) => { b.path = route(b, q.x, q.y, q.fi); };
   switch (m.t) {
-    case 'hi': avHello(); if (okX(m.x)) { const q = at(m.x, m.y, m.f); if (!wasOn) jump(q); else if (off(q) > 7) toward(q); } beat(); if (m.lv && m.lv !== G.lv) refreshOwned(); break;
-    case 'st': if (b.hv && !m.dx && !m.dy) b.hv = null; if (!b.path.length && !b.hv && okX(m.x)) { const q = at(m.x, m.y, m.f); if (off(q) > 7) toward(q); } if (m.lv && m.lv > G.lv) refreshOwned(); avBehind(m); break;
+    case 'hi': avHello(); if (b.zAway) standUp(b);
+      if (Array.isArray(m.lt) && !Object.keys(G.lights || {}).length && m.lt.length) { G.lights = {}; for (const id of m.lt) if (typeof id === 'string' && LVS[G.lv].rooms.some(q => q.id === id)) G.lights[id] = 1; lightsRender(); } if (okX(m.x)) { const q = at(m.x, m.y, m.f); if (!wasOn) jump(q); else if (off(q) > 7) toward(q); } seatFrom(b, m); beat(); if (m.lv && m.lv !== G.lv) refreshOwned(); break;
+    case 'st': if (b.hv && !m.dx && !m.dy) b.hv = null; if (!b.path.length && !b.hv && b.sit < 0 && okX(m.x)) { const q = at(m.x, m.y, m.f); if (off(q) > 7) toward(q); } seatFrom(b, m); if (m.lv && m.lv > G.lv) refreshOwned(); avBehind(m); break;
+    case 'zz': if ((m.k === 'tuck' || m.k === 'kiss') && peerSeat() < 0) { if (okX(m.x)) { const q = at(m.x, m.y, m.f); b.x = q.x; b.y = q.y; b.fi = q.fi; b.path = []; } zDo(m.k, peerK()); } break;
     case 'go': standUp(b); if (G.dance) stopDance(false); if (okX(m.tx)) { if (okX(m.x)) { const q = at(m.x, m.y, m.f); if (off(q) > 10) jump(q); } b.hv = null; toward(at(m.tx, m.ty, m.tf)); G.lead = 'peer'; } break;
     case 'hold': { standUp(b); if (G.dance && (m.dx || m.dy)) stopDance(false); const v = { x: dir1(m.dx), y: dir1(m.dy) }; if (okX(m.x)) { const q = at(m.x, m.y, m.f); if (off(q) > 4) jump(q); } b.path = []; b.hv = v.x || v.y ? v : null; G.lead = 'peer'; break; }
     case 'stop': b.hv = null; if (okX(m.x)) toward(at(m.x, m.y, m.f)); break;
     case 'sit': if (Number.isInteger(m.s) && G.seats && G.seats[m.s]) { const q = G.seats[m.s]; if (G.dance) stopDance(false); b.hv = null; b.path = route(b, q.x, q.y, q.fi || 0); b.sitWant = m.s; } break;
     case 'up': standUp(b); break;
+    case 'wake': if (b.sit >= 0) { b.awake = true; poseSit(b); bubble(b, '早安 ☀️'); } break;
+    case 'lt': if (typeof m.r === 'string' && LVS[G.lv].rooms.some(q => q.id === m.r) && !!(G.lights || {})[m.r] !== !!m.off) lightFlip(m.r, true); break;
     case 'act': if (typeof m.k === 'string' && Object.prototype.hasOwnProperty.call(ACTS, m.k)) {
         // they walked up to you: put them where they say (a moment's walk at most), then play it here too
         if (okX(m.x)) { const q = at(m.x, m.y, m.f); if (off(q) > .6) { b.x = q.x; b.y = q.y; b.fi = q.fi; } b.path = []; b.hv = null; }
@@ -3483,6 +3903,11 @@ function frame(t) {
       if (af.op) act(af.op);
       if (af.sit != null && G.seats && G.seats[af.sit]) { a.sit = af.sit; poseSit(a); send('sit', { s: af.sit, x: r1(a.x) }); together(); }
       if (af.act && near()) { playAct(af.act, meK()); send('act', { k: af.act, x: r1(a.x), y: r1(a.y), f: a.fi }); }
+      if (af.lamp) lightFlip(af.lamp);
+      if (af.zz && af.seat === peerSeat()) {
+        zDo(af.zz, meK()); send('zz', { k: af.zz, x: r1(a.x), y: r1(a.y), f: a.fi });
+        if (af.zz === 'tuck') act({ t: 'note', who: CHAR[meK()], to: CHAR[peerK()], k: 'tuck', at: Date.now(), id: 'n' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6) });
+      }
       if (af.av) avUse(af.av);
       if (af.door === 'nest') goNest();
     }
@@ -3495,14 +3920,16 @@ function frame(t) {
   // the pet follows whoever moved last (the same rule on both phones, so it is in the same place on both)
   if (pet) {
     const lead = G.lead === 'peer' && G.partner.on ? P[peerK()] : P[meK()];
-    const end = lead.path.length ? lead.path[lead.path.length - 1] : lead, lf = end.fi >= 0 ? end.fi : Math.max(0, lead.fi);
-    const [b0, f0] = band(lf), bx = lead.x + (lead.flip ? 5.5 : -5.5), by = clamp(lead.y - 1.4, b0, f0);   // a little behind you
+    const end = lead.path.length ? lead.path[lead.path.length - 1] : lead; let lf = end.fi >= 0 ? end.fi : Math.max(0, lead.fi);
+    let [b0, f0] = band(lf), bx = lead.x + (lead.flip ? 5.5 : -5.5), by = clamp(lead.y - 1.4, b0, f0);   // a little behind you
+    if (G.petBed) { bx = G.petBed.x; by = G.petBed.y; lf = G.petBed.fi; }   // lights out: curled up at the foot of the bed
     const tgt = pet.path.length ? pet.path[pet.path.length - 1] : pet;
     if (pet.fi !== -1 && (Math.abs(tgt.x - bx) > 3 || Math.abs(tgt.y - by) > 2.5 || (tgt.fi != null ? tgt.fi : pet.fi) !== lf)) pet.path = route(pet, bx, by, lf);
     const pm = stepActor(pet, dt, 40);
     pet.el.classList.toggle('hm-walk', pm && Math.hypot(pet.vx, pet.vy) > 3);
     if (Math.abs(pet.vx) > 2) { const f = pet.vx < 0; if (f !== pet.flip) { pet.flip = f; pet.el.classList.toggle('hm-flip', f); } }
     place(pet);
+    const curl = !!G.petBed && !pm && !pet.path.length; if (curl !== !!pet.curl) { pet.curl = curl; pet.el.classList.toggle('hm-pcurl', curl); }
   }
   camera(dt);
   edges();
@@ -3543,13 +3970,16 @@ function edges() {
     }
   }
 }
+const ago = (t) => { const h = (Date.now() - t) / 3600e3; return h < 24 ? `${Math.max(1, Math.round(h))} 小时前` : `${Math.round(h / 24)} 天前`; };
 function status() {
   if (!UI.status) return;
+  sitLabel();
   const o = peerK(), a = P[meK()], b = P[o];
   const same = where(a) === where(b);
   let s;
   if (!API.online) s = `你在${where(a)} · 登录后 ${esc(nameOf(o))} 才会一起来`;
-  else if (!G.partner.on) { const saved = (G.view.pos || {})[CHAR[o]], heard = G.partner.last, pos = heard && (!saved || heard.at >= saved.at) ? heard : saved; s = `${esc(nameOf(o))} 不在家${pos && pos.at ? ` · 上次在${where({ x: pos.x, fi: pos.f ? 1 : 0 })}` : ''} · 你在${where(a)}`; }
+  else if (!G.partner.on && b.zAway) s = `🌙 ${esc(nameOf(o))} 在睡觉 · ${hhmm(b.zAway.zt || b.zAway.at)} 睡下的 · 你在${where(a)}`;
+  else if (!G.partner.on) { const saved = (G.view.pos || {})[CHAR[o]], heard = G.partner.last, pos = heard && (!saved || heard.at >= saved.at) ? heard : saved; s = `${esc(nameOf(o))} 不在家${pos && pos.at ? ` · 上次在${pos.z ? `床上 · ${ago(pos.at)}` : where({ x: pos.x, fi: pos.f ? 1 : 0 })}` : ''} · 你在${where(a)}`; }
   else s = same ? `和 ${esc(nameOf(o))} 都在${where(a)} 💞` : `你在${where(a)} · ${esc(nameOf(o))} 在${where(b)}`;
   UI.status.innerHTML = `<i class="hm-dot${G.partner.on ? ' on' : ''}"></i><span>${s}</span>`;
   // 💞 互动 shows up when you are next to your partner — it is the thing to do then, and one less button otherwise
@@ -3749,15 +4179,15 @@ html[data-theme="dark"] .hm-root{--hm-ink:#F0EAF8;--hm-sub:#CFC5E6;--hm-line:rgb
 .hm-lay{position:absolute;inset:0;will-change:transform}
 .hm-abs{position:absolute}
 .hm-unsized .hm-band,.hm-unsized .hm-ground,.hm-unsized .hm-sky{display:none}
-.hm-sun{position:absolute;right:8%;top:10%;width:clamp(34px,10vmin,64px);aspect-ratio:1;border-radius:50%;background:#FFE58F;box-shadow:0 0 0 10px rgba(255,229,143,.35)}
-.hm-dusk .hm-sun{top:46%;background:#FFB36B;box-shadow:0 0 0 10px rgba(255,170,100,.3)}
+.hm-sun{position:absolute;right:8%;top:10%;width:clamp(34px,10vmin,64px);aspect-ratio:1;border-radius:50%;background:radial-gradient(circle at 40% 38%,#FFFCEB,#FFE89A 52%,#FFD66E);box-shadow:0 0 16px 6px rgba(255,238,170,.65),0 0 64px 30px rgba(255,238,170,.28)}
+.hm-dusk .hm-sun{top:46%;background:radial-gradient(circle at 42% 40%,#FFE2B8,#FFB06A 55%,#FF8F4E);box-shadow:0 0 18px 8px rgba(255,170,100,.55),0 0 70px 34px rgba(255,150,90,.25)}
 .hm-night .hm-sun{background:#F4EDCA;box-shadow:0 0 0 8px rgba(244,237,202,.15)}
 .hm-scene.hm-f-midautumn.hm-night .hm-sun{width:clamp(56px,16vmin,104px);background:#FFE08A;box-shadow:0 0 26px 10px rgba(255,214,120,.5)}
-.hm-cloud{position:absolute;height:clamp(14px,3.8vmin,28px);border-radius:99px;background:rgba(255,255,255,.85)}
-.hm-cloud::before,.hm-cloud::after{content:'';position:absolute;border-radius:50%;background:inherit}
-.hm-cloud::before{width:42%;aspect-ratio:1;left:14%;bottom:30%}
-.hm-cloud::after{width:30%;aspect-ratio:1;left:50%;bottom:25%}
-.hm-night .hm-cloud{background:rgba(160,170,220,.22)}
+.hm-sky{--hm-cl1:#FFFFFF;--hm-cl2:#F1F5FA;--hm-cl3:#BFCEE2}
+.hm-dusk .hm-sky{--hm-cl1:#FFF1E4;--hm-cl2:#F8C3AE;--hm-cl3:#B4879F}
+.hm-night .hm-sky{--hm-cl1:#4E5888;--hm-cl2:#363F70;--hm-cl3:#232A52}
+.hm-cloud{position:absolute;height:auto;aspect-ratio:240/96;overflow:visible;opacity:.96}
+.hm-night .hm-cloud{opacity:.55}
 /* 🔊 音箱 · 💻 电脑 · 🎹 小钢琴 (every class hm-av- / hm-piano-, §1.1) */
 .hm-dz-item[data-av]{pointer-events:auto;cursor:pointer}
 .hm-dz-on .hm-dz-item[data-av]{cursor:grab}
@@ -3969,8 +4399,11 @@ html[data-theme="dark"] .hm-root{--hm-ink:#F0EAF8;--hm-sub:#CFC5E6;--hm-line:rgb
 }
 @keyframes hm-tw{0%,100%{opacity:.32;transform:scale(.75)}50%{opacity:1;transform:scale(1.15)}}
 @keyframes hm-spk{0%,100%{opacity:.55;transform:scale(.72) rotate(0deg)}50%{opacity:1;transform:scale(1.18) rotate(22deg)}}
-.hm-hill{border-radius:50% 50% 0 0;background:rgba(150,205,140,.75)}
-.hm-night .hm-hill{background:rgba(70,110,90,.7)}
+.hm-hills{overflow:visible}.hm-hf{fill:#B7D6C8}.hm-hn{fill:#93C489}.hm-ht{fill:#6AA466}
+.hm-s-autumn .hm-hn{fill:#B5C17A}.hm-s-autumn .hm-ht{fill:#C08A4A}
+.hm-s-winter .hm-hf{fill:#D3E1E6}.hm-s-winter .hm-hn{fill:#BFD4C3}.hm-s-winter .hm-ht{fill:#86A68E}
+.hm-dusk .hm-hf{fill:#DCB1A6}.hm-dusk .hm-hn{fill:#A9AE86}.hm-dusk .hm-ht{fill:#7F9266}
+.hm-night .hm-hf{fill:#2D385C}.hm-night .hm-hn{fill:#2A4646}.hm-night .hm-ht{fill:#203B36}
 .hm-rn{transform:translate(-50%,-50%);font-size:clamp(9px,calc(var(--hm-u) * 1.6),14px);font-weight:800;line-height:1.5;color:#6B4A30;background:#FFF6EA;border:1.5px solid #C99B74;padding:0 6px;border-radius:8px;white-space:nowrap;z-index:8;pointer-events:none}
 .hm-night .hm-rn{background:#E9D8C4;color:#4A3322}
 .hm-mwin{position:absolute;right:10%;top:12%;width:calc(var(--hm-mh,60px) * .48);height:calc(var(--hm-mh,60px) * .40);border-radius:6px;border:2px solid rgba(255,255,255,.8);background:linear-gradient(180deg,#BFE4FF,#EAF6FF);box-shadow:0 2px 6px rgba(0,0,0,.1);z-index:1}
@@ -3991,7 +4424,10 @@ html[data-theme="dark"] .hm-root{--hm-ink:#F0EAF8;--hm-sub:#CFC5E6;--hm-line:rgb
 .hm-bwall{overflow:hidden;pointer-events:none}
 .hm-night .hm-bwall{filter:brightness(.8) saturate(.92)}
 .hm-night .hm-props .hm-mpf{filter:brightness(.84) drop-shadow(0 2px 1.5px rgba(0,0,0,.3))}
-.hm-night .hm-props .hm-thing:not(.hm-glows){filter:brightness(.8)}
+.hm-night .hm-props .hm-thing:not(.hm-glows){filter:brightness(.6) saturate(.72)}
+.hm-night .hm-props .hm-thing.hm-in:not(.hm-glows){filter:sepia(.16) saturate(1.06) brightness(.96)}
+.hm-dusk .hm-props .hm-thing:not(.hm-glows){filter:sepia(.14) saturate(1.1) brightness(.97)}
+.hm-rn{opacity:0;transition:opacity .5s}.hm-rn.hm-rn-on{opacity:1}
 .hm-rail3{pointer-events:none;background:linear-gradient(#FFF8EE,#FFF8EE) 0 0/100% 15% no-repeat,repeating-linear-gradient(90deg,#FFF8EE 0 1.1%,transparent 1.1% 4.4%);filter:drop-shadow(0 1px 1px rgba(80,50,30,.3))}
 .hm-night .hm-rail3{filter:brightness(.6)}
 .hm-smoke{width:0;height:0;pointer-events:none}
@@ -4024,9 +4460,9 @@ html[data-theme="dark"] .hm-root{--hm-ink:#F0EAF8;--hm-sub:#CFC5E6;--hm-line:rgb
 @keyframes hm-flutter{0%,100%{transform:translate(0,0) scaleX(1)}25%{transform:translate(18px,-12px) scaleX(-1)}50%{transform:translate(34px,-2px) scaleX(1)}75%{transform:translate(14px,8px) scaleX(-1)}}
 @keyframes hm-breeze{0%,100%{transform:rotate(-1.4deg)}50%{transform:rotate(1.4deg)}}
 .hm-thing svg{width:100%;height:auto;display:block;overflow:visible}
-.hm-s-spring .hm-tree .hm-leaf{fill:#9FD39A}.hm-s-spring .hm-tree .hm-fruit{fill:#FFB3CB;r:4.4px}
-.hm-s-autumn .hm-tree .hm-leaf{fill:#F0A04B;stroke:#B8692A}.hm-s-autumn .hm-tree .hm-leaf-top{fill:#F5B85A}.hm-s-autumn .hm-tree .hm-fruit{fill:#D9534F}
-.hm-s-winter .hm-tree .hm-leaf{fill:#E9F1F7;stroke:#A9BCCB}.hm-s-winter .hm-tree .hm-fruit{fill:#FFFFFF}
+.hm-s-spring .hm-tree .hm-leaf{fill:url(#hmRtlSp)}.hm-s-spring .hm-tree .hm-fruit{fill:#FFB3CB;r:4.4px}
+.hm-s-autumn .hm-tree .hm-leaf{fill:url(#hmRtlAu);stroke:#A5582A}.hm-s-autumn .hm-tree .hm-leaf-top{fill:#F5B85A}.hm-s-autumn .hm-tree .hm-fruit{fill:#D9534F}
+.hm-s-winter .hm-tree .hm-leaf{fill:url(#hmRtlWi);stroke:#6F8A78}.hm-s-winter .hm-tree .hm-fruit{fill:#FFFFFF}
 .hm-pot{position:absolute;transform:translate(-50%,-100%) scale(var(--s,1));transform-origin:50% 100%;width:7%;cursor:pointer;pointer-events:auto}
 .hm-pot svg{width:100%;height:auto;display:block;overflow:visible;pointer-events:none}
 .hm-pot.hm-thirsty::after,.hm-pot.hm-bloom::after,.hm-pot.hm-empty::after{content:'💧';position:absolute;left:50%;top:-28%;transform:translateX(-50%);font-size:clamp(10px,calc(var(--hm-u) * 2.4),22px);pointer-events:none}
@@ -4100,6 +4536,34 @@ html[data-theme="dark"] .hm-root{--hm-ink:#F0EAF8;--hm-sub:#CFC5E6;--hm-line:rgb
 .hm-ch.hm-sit .hm-cin{transform:translateY(calc(var(--hm-lift,0px) * -1))}
 .hm-ch.hm-sit .hm-shadow{opacity:0}
 .hm-ch.hm-sit .hm-bd{animation:none!important}
+.hm-ch .hm-zeyes,.hm-ch .hm-zz{display:none}
+.hm-ch.hm-inbed .hm-cin{transform:translateY(calc(var(--hm-lift,0px) * -1)) scale(${ZS});transform-origin:50% 100%}
+.hm-ch.hm-inbed .hm-shadow,.hm-ch.hm-inbed .hm-f1,.hm-ch.hm-inbed .hm-f2{opacity:0}
+.hm-ch.hm-inbed .hm-bd{animation:none!important}
+.hm-ch.hm-sleep .hm-eyes,.hm-ch.hm-sleep .hm-joyeyes{display:none!important}.hm-ch.hm-sleep .hm-zeyes{display:inline}
+.hm-ch.hm-sleep .hm-zz{display:block;position:absolute;left:66%;top:2%;width:40%;height:40%;pointer-events:none}
+.hm-zz i{position:absolute;left:0;bottom:0;font:italic 900 clamp(13px,3.2vmin,20px)/1 system-ui,sans-serif;color:#5A70D2;text-shadow:0 0 2px #fff,0 0 4px #fff,0 1px 0 #fff;opacity:0;animation:hm-zz 3.6s ease-out infinite}
+.hm-zz i:nth-child(2){animation-delay:1.2s}.hm-zz i:nth-child(3){animation-delay:2.4s;font-size:clamp(16px,4vmin,24px)}
+@keyframes hm-zz{0%{opacity:0;transform:translate(0,0) scale(.6)}25%{opacity:1}100%{opacity:0;transform:translate(1.6em,-2.6em) scale(1.15)}}
+.hm-ch.hm-zaway{opacity:1!important}
+.hm-ch.hm-stretch .hm-bd{animation:hm-stretch 1.2s ease-in-out!important;transform-origin:50px 100px}
+@keyframes hm-stretch{0%,100%{transform:none}35%{transform:scale(1.1,.9)}65%{transform:scale(.94,1.08)}}
+.hm-duvet{pointer-events:none}
+.hm-duvet.hm-tuck svg{animation:hm-tuck .7s ease-out;transform-origin:50% 90%}
+@keyframes hm-tuck{0%{transform:none}35%{transform:scale(1.03,.95)}70%{transform:scale(.99,1.02)}100%{transform:none}}
+.hm-bdim{pointer-events:none;background:linear-gradient(180deg,rgba(10,12,40,.78),rgba(14,14,46,.66));opacity:0;transition:opacity 2.6s ease}
+.hm-bdim.hm-on1{opacity:.42}.hm-bdim.hm-on2{opacity:1}
+.hm-pet.hm-pcurl .hm-pin{transform:scale(1.08,.8);transform-origin:50% 100%;transition:transform .8s ease}
+.hm-zmenu{position:absolute;left:50%;bottom:calc(112px + env(safe-area-inset-bottom));translate:-50% 0;z-index:80;min-width:min(300px,92vw);padding:12px 14px 14px;border-radius:20px;
+  background:rgba(32,28,62,.94);color:#fff;box-shadow:0 14px 40px rgba(0,0,0,.35);text-align:center}
+.hm-zm-t{font-weight:800;font-size:14px;margin:0 26px 10px;opacity:.92}
+.hm-zm-b{display:flex;gap:8px;justify-content:center}
+.hm-zm-b button{flex:1;min-width:76px;min-height:58px;border:none;border-radius:14px;background:rgba(255,255,255,.12);color:#fff;font-weight:800;font-size:13px;cursor:pointer;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px}
+.hm-zm-b button i{font-style:normal;font-size:20px}
+.hm-zm-b button:hover,.hm-zm-b button:focus-visible{background:rgba(255,255,255,.22);outline:none}
+.hm-zm-x{position:absolute;top:6px;right:8px;width:36px;height:36px;border:none;border-radius:18px;background:none;color:#fff;font-size:16px;cursor:pointer;opacity:.8}
+@media (prefers-reduced-motion:reduce){.hm-zz i{animation:none;opacity:.85}.hm-zz i:nth-child(2){transform:translate(.8em,-1.2em)}.hm-zz i:nth-child(3){transform:translate(1.6em,-2.6em)}
+  .hm-ch.hm-stretch .hm-bd,.hm-duvet.hm-tuck svg{animation:none!important}.hm-bdim{transition:none}}
 .hm-tag{position:absolute;left:50%;top:-21px;transform:translateX(-50%);font-size:clamp(10px,calc(var(--hm-u) * 1.5),13px);font-weight:800;padding:1px 7px;border-radius:9px;background:var(--hm-solid);color:var(--hm-ink);white-space:nowrap;max-width:9em;overflow:hidden;text-overflow:ellipsis;box-shadow:0 2px 6px -3px rgba(0,0,0,.4)}
 .hm-ch.hm-me .hm-tag{background:var(--hm-ink);color:var(--hm-solid)}
 .hm-ch.hm-tagup .hm-tag{top:-42px}.hm-ch.hm-tagup .hm-you{top:-59px}
@@ -4398,9 +4862,10 @@ function build() {
   UI.root = root;
   for (const el of $$('[data-r]', root)) UI[el.dataset.r] = el;
   // hills far behind the house, moving a little slower than it; wide enough for a wide screen
-  let hills = '';
-  for (let x = -130; x < 280; x += 55) hills += box('hm-hill', x, 66 + (Math.abs(x) % 3), 62, 40);
-  UI.hills.innerHTML = hills;
+  { const wave = (f) => { let d = 'M0 20'; for (let x = 0; x <= 410; x += 5) d += 'L' + x + ' ' + f(x).toFixed(2); return d + 'L410 20Z'; };
+    let t = 11; const rnd = () => { t = (t * 9301 + 49297) % 233280; return t / 233280; };
+    let tl = 'M0 20L0 17.4'; for (let x = 0; x < 410;) { const w = 1.2 + rnd() * 1.6, h = .9 + rnd() * 1.5; tl += `Q${(x + w * .1).toFixed(2)} ${(17.4 - h).toFixed(2)} ${(x + w / 2).toFixed(2)} ${(17.4 - h).toFixed(2)}Q${(x + w * .9).toFixed(2)} ${(17.4 - h).toFixed(2)} ${(x + w).toFixed(2)} 17.4`; x += w; }
+    UI.hills.innerHTML = `<svg class="hm-abs hm-hills" style="left:-130%;top:56%;width:410%;height:20%" viewBox="0 0 410 20" preserveAspectRatio="none" aria-hidden="true"><path class="hm-hf" d="${wave(x => 9 + 3.2 * Math.sin(x / 23) + 2 * Math.sin(x / 9.1 + 1))}"/><path class="hm-hn" d="${wave(x => 13.4 + 2.2 * Math.sin(x / 17 + 2) + 1.2 * Math.sin(x / 6.3))}"/><path class="hm-ht" d="${tl}L410 20Z"/></svg>`; }
   root.addEventListener('click', onClick);
   UI.keys.addEventListener('pointerdown', keysDown);
   UI.avMon.addEventListener('click', (e) => { if (e.target === UI.avMon) avScreenClose(); });
@@ -4468,8 +4933,11 @@ function onResize() {
   const rr = UI.root.getBoundingClientRect();
   // the buttons at the top: the title row, the menus, and (upright) the "next thing" chip under them
   const arr = !!(G.arr && UI.dzTop && UI.dzTray), menuB = (arr ? UI.dzTop : UI.menu).getBoundingClientRect().bottom - rr.top, top = arr || short ? menuB + 6 : menuB + 4 + 40 + 6, sb = UI.safeb.offsetHeight || 0;
-  const want = clamp(vw / 9.5, 58, 110), world = LVS[G.lv].world;
-  const fit = (reserve) => Math.max(1, Math.min(vw / want, (vh - sb - top - reserve) / 75));
+  const upright = vw < 640 && vh > vw * 1.2, world = LVS[G.lv].world;
+  const want = upright ? 44 : clamp(vw / 9.5, 58, 110);
+  // upright, the house only needs to show from its highest room down: the sky above it may run behind the menus
+  const tallU = upright ? 75 * (1 - (Math.min(...LVS[G.lv].rooms.map(r => r.top)) - 4) / 100) : 75;
+  const fit = (reserve) => Math.max(1, Math.min(vw / want, (vh - sb - top - reserve) / tallU));
   let s = fit(0);
   // the buttons at the bottom stand on the lawn; if the lawn is too thin under them, the house moves up
   // the bottom buttons' real height (they get smaller on a narrow phone, and on the narrowest ⬆/⬇ sits
@@ -4490,7 +4958,9 @@ function onResize() {
   // what is playing goes under the menus — under the 「下一步」 chip too when that is up there (on a phone held sideways it is at the bottom)
   G.avTop = [Math.round(menuB + 6), Math.round(menuB + 4 + Math.max(36, UI.todo.offsetHeight || 0) + 8), short];
   UI.toast.style.top = (top + 2).toFixed(0) + 'px';
-  UI.root.classList.remove('hm-unsized');
+  // (the first time, a frame later: the first frame lays out the buttons, the next one the house — together they were
+  // the slowest frame of the opening on a slow phone)
+  if (UI.root.classList.contains('hm-unsized')) requestAnimationFrame(() => { if (UI.root) UI.root.classList.remove('hm-unsized'); });
   sizeMini();
   G.edge = null;
   tvPlace();
@@ -4505,6 +4975,7 @@ const keyName = (e) => (e.key && e.key.length === 1 ? e.key.toLowerCase() : e.ke
 const KEY_V = { ArrowLeft: [-1, 0], a: [-1, 0], ArrowRight: [1, 0], d: [1, 0], ArrowUp: [0, -1], w: [0, -1], ArrowDown: [0, 1], s: [0, 1] };
 function keysV() { let x = 0, y = 0; for (const k of G.keys || []) { const v = KEY_V[k]; if (v) { x += v[0]; y += v[1]; } } return { x: clamp(x, -1, 1), y: clamp(y, -1, 1) }; }
 function onKey(e) {
+  if (G.zMenu && e.key === 'Escape') { e.preventDefault(); zMenuClose(); return; }
   const box = e.target && e.target.dataset ? e.target.dataset.r2 : '';
   if (G.avOpen && box && (e.key === 'Enter' || e.key === 'Escape') && !e.isComposing) {
     e.preventDefault();
@@ -4557,7 +5028,10 @@ function potHere() {
   return best;
 }
 function onClick(e) {
-  auUnlock();   // any tap in the house lets it make sound (phones need one)
+  // any tap in the house lets it make sound (phones need one) — once the house has something that makes sound: starting
+  // the sound costs ~200 ms the first time (measured, a Mac), and in a house with no speaker, computer or piano that was
+  // a hitch on the first walk for nothing
+  if (AU.unlocked ? AU.ctx && AU.ctx.state !== 'running' : avPiece('speaker') || avPiece('computer') || avPiece('piano')) auUnlock();
   const b = e.target.closest('button'); if (!b || b.disabled) return;
   if (avClick(b)) return;
   if (b.dataset.a === 'x') return close();
@@ -4606,7 +5080,13 @@ function hello() {
   const go = () => { G.helloT = 0; if (!G.open || document.hidden) return; if (send('hi', helloData())) return; if (++tries < 30) G.helloT = setTimeout(go, 600); };
   G.helloT = setTimeout(go, 300);
 }
-const helloData = () => { const a = P[meK()]; return { x: r1(a.x), y: r1(a.y), f: a.fi, lv: G.lv }; };
+const helloData = () => { const a = P[meK()]; return { x: r1(a.x), y: r1(a.y), f: a.fi, lv: G.lv, s: a.sit, w: a.awake ? 1 : 0, lt: Object.keys(G.lights || {}) }; };
+// where the partner sits or lies, as their phone says (hello, heartbeat): a phone that came home late still sees them in bed
+function seatFrom(b, m) {
+  if (!Number.isInteger(m.s) || b.path.length || b.hv) return;
+  if (m.s >= 0 && G.seats && G.seats[m.s]) { if (b.sit !== m.s || !!b.awake !== !!m.w) { const q = G.seats[m.s]; b.sit = m.s; b.sitWant = -1; b.x = q.x; b.y = q.y; b.fi = q.fi; b.awake = !!m.w; poseSit(b); } }
+  else if (m.s < 0 && b.sit >= 0) standUp(b);
+}
 // the date this phone is on: thirst resets at midnight, festivals come and go
 function tickDay(force, opening) {
   let t = G.today; try { t = API.today(); } catch (e) {}
@@ -4656,7 +5136,7 @@ function open(api) {
   build();
   // where each of you was when you last left
   const pos = G.view.pos || {};
-  for (const k of ['cs', 'yy']) { const p = pos[CHAR[k]]; if (p && typeof p.x === 'number') { const fi = p.f && LVS[G.lv].stairs ? 1 : 0; P[k].fi = fi; [P[k].x, P[k].y] = clampPos(p.x, typeof p.y === 'number' ? p.y : (fi ? G1 : G0), fi); } }
+  for (const k of ['cs', 'yy']) { const p = pos[CHAR[k]]; if (p && typeof p.x === 'number') { const fi = p.f && LVS[G.lv].stairs ? 1 : 0; P[k].fi = fi; [P[k].x, P[k].y] = clampPos(p.x, typeof p.y === 'number' ? p.y : (fi ? G1 : G0), fi); if (p.z && Date.now() - p.at < Z_KEEP && Date.now() >= p.at - 6e4) P[k].zPend = { x: p.x, y: p.y, at: p.at, zt: p.zt }; } }
   if (pet) { const m = P[meK()]; pet.fi = m.fi; [pet.x, pet.y] = clampPos(m.x - 6, m.y - 1.5, m.fi); }
   P[meK()].el.classList.add('hm-me');
   P[peerK()].el.classList.add('hm-off');
@@ -4678,6 +5158,8 @@ function open(api) {
   loadSave(!!api.initial);
   G.raf = requestAnimationFrame(frame);
   G.avT = setInterval(avTick, 250);
+  G.bedT = setInterval(bedTick, 1000); G.bedLvl = 0; G.bedWant = 0; G.petBed = null; G.lights = {};
+  later(noteCheck, 900);
   songsLoad();
 }
 function close(quiet) {
@@ -4685,12 +5167,12 @@ function close(quiet) {
   // where I was, so the partner's phone can say so while I'm away
   const a = P[meK()];
   if (a && API) {
-    const op = { t: 'pos', who: CHAR[meK()], x: a.x, y: a.y, f: a.fi === 1 ? 1 : 0, at: Date.now() };
+    const op = { t: 'pos', who: CHAR[meK()], x: a.x, y: a.y, f: a.fi === 1 ? 1 : 0, at: Date.now(), ...(isBed(a.sit) && !a.awake ? { z: 1, zt: a.zAt || Date.now() } : {}) };
     if (apply(G.view, op)) { G.pending.push(op); store.set(pendKey(), G.pending); flushOnClose(); }
   }
   if (a) send('bye', { x: r1(a.x), y: r1(a.y), f: a.fi }); else send('bye', {});
   // the music goes with whoever leaves last; a partner still home keeps it playing on their phone
-  clearInterval(G.avT); avScreenClose(); ytDrop(); stopDance(false); keysClose(); muStopLocal(); quietAll();
+  clearInterval(G.avT); clearInterval(G.bedT); zMenuClose(); avScreenClose(); ytDrop(); stopDance(false); keysClose(); muStopLocal(); quietAll();
   G.open = false; G.arr = null;
   closeSheet();
   if (G.raf) cancelAnimationFrame(G.raf); G.raf = 0;
@@ -4759,6 +5241,11 @@ window.HomeGame = {
     hear: (m) => onLive({ v: HOME_V, who: CHAR[peerK()], ...m }), dance: () => !!G.dance, quiet: () => [...QUIET], yt: () => !!G.yt,
     tvWin: () => { const w = UI.tvWin; if (!w || w.hidden) return null; const r = w.getBoundingClientRect(), b = UI.tvBox.getBoundingClientRect(); return { mode: w.classList.contains('hm-tv-dock') ? 'dock' : 'mini', side: w.classList.contains('hm-tv-side'), x: r.left, y: r.top, w: r.width, h: r.height, bx: b.left, by: b.top, bw: b.width, bh: b.height, title: UI.tvT.textContent, area: (() => { const A = tvArea(); return { x0: A.x0, x1: A.x1, y0: A.y0, y1: A.y1 }; })() }; },
     nearFree: (f, x, y) => nearFree(f, x, y), builtins: () => builtins(), seatsNow: () => clone(G.seats || []), sofaSeatAt: (x, y) => sofaSeatAt(x, y),
+    bedSpotAt: (x, y) => bedSpotAt(x, y), sitAt: (i) => sitAt(i), sitDown: () => sitDown(), zMenu: (i) => zMenu(i),
+    bed: () => ({ lvl: G.bedLvl, want: G.bedWant, petBed: clone(G.petBed), beds: clone(G.beds || []), notes: clone((G.view && G.view.notes) || []),
+      me: { sit: P[meK()].sit, awake: !!P[meK()].awake }, peer: { sit: P[peerK()].sit, awake: !!P[peerK()].awake, away: !!P[peerK()].zAway },
+      label: UI.sit ? UI.sit.textContent : '', duvets: $$('.hm-duvet').length, dim: (() => { const e = $('.hm-bdim'); return e ? (e.classList.contains('hm-on2') ? 2 : e.classList.contains('hm-on1') ? 1 : 0) : 0; })() }),
+    bedSince: (ms) => { G.bedSince = Date.now() - ms; bedTick(); }, lampAt: (x, y) => lampAt(x, y), lights: () => Object.keys(G.lights || {}), lightFlip: (r) => lightFlip(r), peerSeat: (s, w) => { const b = P[peerK()]; seatFrom(b, { s, w }); },
     // a partner who is home, on this phone only (the two-phone tests do it for real)
     fakePeer: (x, y, f = 0) => { G.partner.on = true; G.partner.at = Date.now() + 1e9; const b = P[peerK()]; b.el.classList.remove('hm-off'); b.fi = f; [b.x, b.y] = clampPos(x, y != null ? y : G0, f); b.path = []; b.hv = null; status(); },
     peerWalk: (x, f = 0, y) => { const b = P[peerK()]; b.path = route(b, x, y != null ? y : (f ? G1 : G0), f); G.lead = "peer"; },
