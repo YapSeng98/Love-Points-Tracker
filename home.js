@@ -4281,7 +4281,7 @@ function setLevel(lv, celebrate) {
   renderHouse(); onResize(); G.camT = null; renderPanel(); status();
   if (celebrate) { say(`🏠 ${LVS[lv].name}盖好了：${lv === 2 ? '多了卧室和宠物小屋，花园 3 个花盆' : '多了厨房、楼梯、二楼卧室和阳台，池塘也有了'}`); fx(P[meK()].x, P[meK()].y - 18, '🎉'); }
 }
-function renderCoins() { if (UI.coins) { let c = 0; try { c = API.coins(); } catch (e) {} UI.coins.textContent = `🪙 ${c}`; } }
+function renderCoins() { if (UI.coins) { let c = 0; try { c = API.coins(); } catch (e) {} UI.coins.innerHTML = `🪙 ${c}<span class="hm-coinq" aria-hidden="true">?</span>`; } }
 async function buy(id) {
   const dz = !HOUSE[id] && dzDef(id), it = HOUSE[id] || (dz && dz.key ? { n: DECO[dz.key].n, e: DECO[dz.key].e, price: DECO[dz.key].price, dz: dz.key } : null);
   if (!it || owns(id)) return;
@@ -4957,7 +4957,7 @@ html[data-theme="dark"] .hm-root{--hm-ink:#F0EAF8;--hm-sub:#CFC5E6;--hm-line:rgb
 .hm-status span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;min-width:0}
 .hm-dot{width:8px;height:8px;border-radius:50%;background:#B9AFC9;flex:none}
 .hm-dot.on{background:#3DBE7A;box-shadow:0 0 0 3px rgba(61,190,122,.22)}
-.hm-coins{flex:none;min-height:44px;box-sizing:border-box;display:flex;align-items:center;font-weight:800;font-variant-numeric:tabular-nums;font-size:15px;padding:0 14px;border-radius:99px;background:var(--hm-glass);box-shadow:var(--hm-sh);color:var(--hm-gold)}
+.hm-coins{border:0;font-family:inherit;cursor:pointer;flex:none;min-height:44px;box-sizing:border-box;display:flex;align-items:center;font-weight:800;font-variant-numeric:tabular-nums;font-size:15px;padding:0 14px;border-radius:99px;background:var(--hm-glass);box-shadow:var(--hm-sh);color:var(--hm-gold)}
 .hm-menu{position:absolute;left:0;right:0;top:calc(60px + env(safe-area-inset-top,0px));z-index:20;display:flex;justify-content:center;gap:8px;padding:0 max(12px,env(safe-area-inset-right,0px)) 0 max(12px,env(safe-area-inset-left,0px));pointer-events:none}
 .hm-mbtn{pointer-events:auto;flex:1 1 0;max-width:132px;min-width:0;min-height:42px;padding:0 4px;border:0;border-radius:99px;background:var(--hm-glass);box-shadow:var(--hm-sh);font-weight:800;font-size:14px;white-space:nowrap}
 .hm-mbtn[aria-pressed="true"]{background:var(--hm-pink);color:#fff}
@@ -4983,6 +4983,7 @@ html[data-theme="dark"] .hm-root{--hm-ink:#F0EAF8;--hm-sub:#CFC5E6;--hm-line:rgb
 .hm-short .hm-mbtn{flex:0 0 auto;min-height:44px;padding:0 12px}
 .hm-short .hm-title{flex:0 1 auto;width:auto}
 .hm-short .hm-coins{margin-left:auto}
+.hm-coinq{display:inline-grid;place-items:center;width:17px;height:17px;margin-left:6px;border-radius:50%;background:var(--hm-gold);color:#fff;font-size:11px;font-weight:900;line-height:1}
 .hm-icons .hm-mbtn span{display:none}
 .hm-icons .hm-mbtn i{margin:0}
 .hm-icons .hm-mbtn{padding:0 13px}
@@ -5187,7 +5188,7 @@ function build() {
     <div class="hm-top">
       <button type="button" class="hm-x" data-a="x" aria-label="关闭">✕</button>
       <div class="hm-title" data-r="title"><b>🏡 我们的家</b><div class="hm-status" data-r="status" aria-live="polite"></div></div>
-      <span class="hm-coins" data-r="coins">🪙 0</span>
+      <button class="hm-coins" data-r="coins" data-a="coins" aria-label="小窝币 · 怎么赚">🪙 0</button>
     </div>
     <nav class="hm-menu" data-r="menu" aria-label="家里的菜单">
       <button type="button" class="hm-mbtn" data-sheet="help" data-key="1" aria-pressed="false" aria-label="玩法"><i>❓</i><span>玩法</span></button>
@@ -5388,6 +5389,7 @@ function onClick(e) {
   const b = e.target.closest('button'); if (!b || b.disabled) return;
   if (avClick(b)) return;
   if (b.dataset.a === 'x') return close();
+  if (b.dataset.a === 'coins') { try { API.coinGuide(); } catch (err) {} return; }
   if (b.dataset.a === 'close-sheet') return closeSheet();
   if (b.dataset.a === 'hint-ok') return hideHint();
   if (b.dataset.a === 'hint-help') { hideHint(); return openSheet('help'); }
@@ -5575,6 +5577,7 @@ const actorTest = (a) => ({ x: a.x, y: a.y, f: a.fi, where: where(a), path: a.pa
 css();   // when the file loads (its own task), so opening doesn't also pay for restyling the page
 window.HomeGame = {
   open, close: () => close(),
+  isOpen: () => !!G.open, sheet: (k) => { if (G.open) openSheet(k); },
   // for the tests: the rules on their own, and the state of the open house
   test: {
     api: () => API, pl: () => clone((G.view && G.view.pl) || null), plSaved: () => clone((G.srv.data && G.srv.data.pl) || null),

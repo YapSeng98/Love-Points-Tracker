@@ -339,7 +339,7 @@ const openHouse = async (P) => { await P.p.evaluate(() => App.openHome()); await
     await A.p.evaluate(() => HomeGame.test.avClose());
     ok(plus === songsUp, `＋ 加一首 ${songsUp ? 'shows: the songs function answers' : 'stays hidden: the songs function is not there yet'}`);
     // a tap on each phone lets it make sound (a phone needs one)
-    for (const P of [A, B]) { const r = await P.p.evaluate(() => { const e = document.querySelector('.hm-coins').getBoundingClientRect(); return [e.left + 4, e.top + 4]; }); await P.p.mouse.click(r[0], r[1]); }
+    for (const P of [A, B]) { const r = await P.p.evaluate(() => { const e = document.querySelector('.hm-title').getBoundingClientRect(); return [e.left + 4, e.top + 4]; }); await P.p.mouse.click(r[0], r[1]); }
     await A.p.evaluate(() => HomeGame.test.avPlay('t_joy'));
     const heard = await until(B.p, () => { const a = HomeGame.test.av(); return a.mu && a.mu.on && a.now && a.now.id === 't_joy'; }, null, 8000);
     await sleep(800);
@@ -355,7 +355,7 @@ const openHouse = async (P) => { await P.p.evaluate(() => App.openHome()); await
     await until(B.p, () => { const a = HomeGame.test.av(); return a.mu && a.mu.on && a.now.id === 'f_poc'; }, null, 6000);
     await B.p.evaluate(() => HomeGame.close()); await sleep(2500);
     await openHouse(B); await until(B.p, () => HomeGame.test.state().partner.on, null, 15000);
-    const r2 = await B.p.evaluate(() => { const e = document.querySelector('.hm-coins').getBoundingClientRect(); return [e.left + 4, e.top + 4]; }); await B.p.mouse.click(r2[0], r2[1]);
+    const r2 = await B.p.evaluate(() => { const e = document.querySelector('.hm-title').getBoundingClientRect(); return [e.left + 4, e.top + 4]; }); await B.p.mouse.click(r2[0], r2[1]);
     const back0 = await until(B.p, () => { const a = HomeGame.test.av(); return a.mu && a.mu.on && a.now && a.now.id === 'f_poc'; }, null, 10000);
     // (this suite's clocks stand still: move both phones on 20 s together, as time would)
     for (const P of [A, B]) await P.p.clock.setFixedTime(new Date(Date.parse(WHEN) + 20000));

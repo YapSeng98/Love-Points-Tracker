@@ -55,7 +55,7 @@ async function phone(browser, user, { w = 390, h = 844 } = {}) {
   await until(p, () => !!(window.HomeGame && HomeGame.test.state()), null, 20000); await sleep(600);
   return { p, ctx, errs };
 }
-const tap = async (p) => { const r = await p.evaluate(() => { const e = document.querySelector('.hm-coins').getBoundingClientRect(); return [e.left + 4, e.top + 4]; }); await p.mouse.click(r[0], r[1]); };
+const tap = async (p) => { const r = await p.evaluate(() => { const e = document.querySelector('.hm-title').getBoundingClientRect(); return [e.left + 4, e.top + 4]; }); await p.mouse.click(r[0], r[1]); };
 const rows = (p) => p.evaluate(() => [...document.querySelectorAll('.hm-av-pane [data-song^="u_"]')].map((b) => ({ id: b.dataset.song, t: b.querySelector('b').textContent })));
 
 (async () => {

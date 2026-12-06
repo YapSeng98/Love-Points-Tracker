@@ -40,8 +40,8 @@ const App = (() => {
     sub: '很快就好，等一下再来看看吧',
   };
 
-  const APP_VERSION = 'v2026.12.06-116';  // bump on each deploy — shown in ⚙️设置 + console
-  const APP_BUILT = '2026-12-06 12:10';   // when this version went live, Singapore time — bump WITH APP_VERSION (设置 shows it)
+  const APP_VERSION = 'v2026.12.06-117';  // bump on each deploy — shown in ⚙️设置 + console
+  const APP_BUILT = '2026-12-06 17:25';   // when this version went live, Singapore time — bump WITH APP_VERSION (设置 shows it)
   // which version this is, as people say it: 'v-100', and when it went live: '11月29日 10:30'
   const appVer = () => { const n = (APP_VERSION.match(/-(\d+)$/) || [])[1], m = /^\d{4}-(\d\d)-(\d\d) (\d\d:\d\d)/.exec(APP_BUILT); return { n: n ? 'v-' + n : APP_VERSION, when: m ? `${+m[1]}月${+m[2]}日 ${m[3]}` : '' }; };
 
@@ -726,7 +726,7 @@ const App = (() => {
   // the game), not by one class on <html>: a class on <html> restyled EVERYTHING, the game's own elements too — opening
   // 我们的家 restyled its ~1300 along with the app's, one 70 ms frame on a slowed phone. html.game-cover stays, for the
   // body's own ::before/::after and as the "a game is up" flag; children added while a game is up are marked as they come.
-  const _GC_KEEP = '.mg-root, .cg-home, .cg-stage, .cg-ed, .cg-sc, .hm-root, .kb-root, .toast, #anv-root, .bdf-root, .bdf-tab, script, style, link, meta';   // .kb-root: 卡丁车 / 烟花炸弹 (2026-11-27)   // .cg-ed: 一起回家's level editor (2026-11-26); .cg-sc: the story's comics (2026-11-27)
+  const _GC_KEEP = '.cng-root, .mg-root, .cg-home, .cg-stage, .cg-ed, .cg-sc, .hm-root, .kb-root, .toast, #anv-root, .bdf-root, .bdf-tab, script, style, link, meta';   // .kb-root: 卡丁车 / 烟花炸弹 (2026-11-27)   // .cg-ed: 一起回家's level editor (2026-11-26); .cg-sc: the story's comics (2026-11-27)
   (function injectGameCoverCSS() {
     if (document.getElementById('game-cover-css')) return;
     const on = 'html.game-cover body';
@@ -3403,6 +3403,7 @@ html[data-theme="dark"] .pz-size[aria-pressed="true"]{background:linear-gradient
         return { items, paper: paper && paper.wall ? { wall: paper.wall, floorTone: paper.floorTone } : null, mat: mat && mat.tone ? mat.tone : null };
       },
       coins: () => nestCoins(),
+      coinGuide: () => openCoinGuide(),
       photo: (id) => { const ph = (S.photos || []).find(x => x && x.id === id); return ph && ph.image ? ph.image : ''; },
       owns: (id) => (S.decorOwned || []).some(r => r.itemId === id),
       buy: async (id, it) => {
@@ -5543,7 +5544,7 @@ html[data-theme="dark"] .pz-size[aria-pressed="true"]{background:linear-gradient
       ]);
       let ok = true;
       if (ps === FAIL) ok = false;
-      else if (ps && ps.data) { S.gcPartner = gcTotal(ps.data.gc); S.anvPartner = ps.data.anv && typeof ps.data.anv === 'object' ? ps.data.anv : null; }
+      else if (ps && ps.data) { S.gcPartner = gcTotal(ps.data.gc); S.gcPartnerToday = gcToday(ps.data.gc); S.anvPartner = ps.data.anv && typeof ps.data.anv === 'object' ? ps.data.anv : null; }
       if (history === FAIL) ok = false;
       else { S.historyRecords = history || []; _historyFetched = true; }
       if (heavy) {
@@ -7598,8 +7599,11 @@ html[data-theme="dark"] .bdf-warn{background:#33240F;color:#F3C27A}
     const flowers = Math.max(0, +((S.homeSave && S.homeSave.picked) || 0));
     // 🪙 the coins the two of you won in the games: 2 EXP each, so the wallet (EXP / 2) gets every one; they only grow too
     const games = gameCoinsAll();
-    return petPoints() + letters * 30 + photos * 20 + months * 100 + flowers * 20 + games * 2;
+    return petPoints() + letters * EXP_W.letter + photos * EXP_W.photo + months * EXP_W.month + flowers * EXP_W.flower + games * EXP_W.game;
   }
+  // what each thing is worth in pet EXP (a 小窝币 is 2 EXP; a point earned is 1) — the coin guide reads these too, so its
+  // numbers can never say something the wallet doesn't do
+  const EXP_W = { letter: 30, photo: 20, month: 100, flower: 20, game: 2 };
 
   // The pet always starts at 0 and grows only from what you do AFTER adopting
   // it — otherwise a couple with months of history would adopt an egg that
@@ -8205,6 +8209,105 @@ html[data-theme="dark"] .bdf-warn{background:#33240F;color:#F3C27A}
     return Math.max(0, decorSpentTotal() - forgiven);
   }
   function nestCoins() { return Math.max(0, nestCoinsEarned() - nestCoinsSpent()); }
+
+  // ── 🪙 怎么赚小窝币 ─────────────────────────────────────────────
+  // Tap any coin counter — the 小窝's, its shop's, 我们的家's — and this opens: what you can spend, what has been earned and
+  // spent, today's game coins for each of you, and every way to earn, each with a button that goes there (asked 2026-12-06:
+  // 「can show the guide how to earn coin?」). Amounts come from EXP_W and GC_PER / GC_DAY, the numbers the wallet is summed from.
+  function coinWays() {
+    const c = (w) => w / 2;   // a coin is 2 EXP
+    return [
+      { k: 'game', ic: '🎮', t: '小游戏每过一关', v: GC_PER, sub: `重玩也算 · 每人每天最多 ${GC_DAY}`, go: '去玩' },
+      { k: 'settle', ic: '📅', t: '月末结算', v: c(EXP_W.month), sub: '每个月一次', go: '去积分' },
+      { k: 'letter', ic: '💌', t: '写一封情书', v: c(EXP_W.letter), sub: '写给对方', go: '去写' },
+      { k: 'photo', ic: '📷', t: '加一张照片', v: c(EXP_W.photo), sub: '在我们的时光', go: '去加' },
+      { k: 'flower', ic: '🌸', t: '花园里摘一朵花', v: c(EXP_W.flower), sub: '我们的家 · 浇几天水就开花', go: '去花园' },
+      { k: 'points', ic: '⭐', t: '每赚 2 分', v: 1, sub: '加分就算 · 兑换奖励不扣', go: '去记分' },
+    ];
+  }
+  function _coinTap(el) {
+    if (!el || el.dataset.cng) return;
+    _coinCss(); el.dataset.cng = '1'; el.setAttribute('role', 'button'); el.tabIndex = 0; el.title = '怎么赚小窝币';
+    const go = (e) => { e.stopPropagation(); e.preventDefault(); openCoinGuide(); };
+    el.addEventListener('click', go);
+    el.addEventListener('keydown', (e) => { if (e.key === 'Enter' || e.key === ' ') go(e); });
+  }
+  function _coinCss() {
+    if (document.getElementById('cng-css')) return;
+    const st = document.createElement('style'); st.id = 'cng-css';
+    st.textContent = `
+.cng-root{position:fixed;inset:0;z-index:175;display:flex;align-items:flex-end;justify-content:center}
+.cng-veil{position:absolute;inset:0;background:rgba(20,16,40,.42)}
+.cng-card{position:relative;width:min(440px,100%);max-height:min(92vh,760px);overflow:auto;overscroll-behavior:contain;box-sizing:border-box;padding:20px 18px calc(18px + env(safe-area-inset-bottom,0px));border-radius:24px 24px 0 0;background:var(--card,#fff);color:var(--text,#2D2A3E);box-shadow:0 -10px 40px rgba(30,20,60,.25)}
+@media (min-width:600px){.cng-root{align-items:center}.cng-card{border-radius:24px}}
+@media (prefers-reduced-motion:no-preference){.cng-card{animation:cng-up .26s ease-out}@keyframes cng-up{from{transform:translateY(24px);opacity:0}}}
+.cng-x{position:absolute;top:10px;right:10px;width:44px;height:44px;border:0;border-radius:50%;background:transparent;color:inherit;font-size:20px;cursor:pointer}
+.cng-card h2{margin:2px 44px 14px 2px;font-size:20px;font-weight:900}
+.cng-wallet{padding:14px 16px;border-radius:18px;background:linear-gradient(135deg,#FFF3C4,#FFD98A);color:#5A3B00;box-shadow:inset 0 1px 0 rgba(255,255,255,.7),0 6px 16px rgba(214,150,30,.22)}
+.cng-now{display:flex;align-items:baseline;gap:8px}.cng-now b{font-size:32px;font-weight:900;font-variant-numeric:tabular-nums}.cng-now span{font-size:14px;font-weight:700}
+.cng-sum{margin-top:2px;font-size:13px;font-weight:600;opacity:.85}
+.cng-pet{display:flex;align-items:center;justify-content:space-between;gap:10px;font-size:14px;font-weight:700}
+.cng-pet button,.cng-row button{flex:none;min-width:64px;min-height:40px;padding:0 12px;border:0;border-radius:99px;background:#FF8FB1;color:#fff;font:inherit;font-size:14px;font-weight:800;cursor:pointer}
+.cng-today{margin:14px 2px 4px;display:grid;grid-template-columns:auto 1fr auto;align-items:center;gap:6px 10px;font-size:13px;font-weight:700}
+.cng-bar{height:8px;border-radius:99px;background:rgba(127,127,160,.2);overflow:hidden}.cng-bar i{display:block;height:100%;width:calc(var(--p) * 100%);border-radius:inherit;background:linear-gradient(90deg,#FFC94D,#FF9F43)}
+.cng-today b{font-variant-numeric:tabular-nums}
+.cng-list{list-style:none;margin:10px 0 0;padding:0}
+.cng-row{display:flex;align-items:center;gap:10px;padding:10px 2px;border-top:1px solid rgba(127,127,160,.16)}
+.cng-ic{flex:none;width:40px;height:40px;display:grid;place-items:center;border-radius:12px;background:rgba(127,127,160,.12);font-size:21px}
+.cng-tx{flex:1;min-width:0;display:flex;flex-direction:column}.cng-tx b{font-size:15px;font-weight:800}.cng-tx small{font-size:12px;color:var(--sub-ink,#6E6A85)}
+.cng-v{flex:none;font-weight:900;font-size:16px;color:#C98500;font-variant-numeric:tabular-nums}
+.cng-foot{margin:12px 2px 0;font-size:12px;line-height:1.6;color:var(--sub-ink,#6E6A85)}
+.cng-how{display:inline-grid;place-items:center;width:17px;height:17px;margin-left:6px;border-radius:50%;background:#E0A21B;color:#fff;font-size:11px;font-weight:900;line-height:1;vertical-align:1px}
+#decor-coins{white-space:nowrap}
+html[data-theme="dark"] .cng-wallet{background:linear-gradient(135deg,#5B4610,#7A5A12);color:#FFE9A8}
+html[data-theme="dark"] .cng-v{color:#FFD15C}
+html[data-theme="dark"] .cng-pet button,html[data-theme="dark"] .cng-row button{background:#E2648C}
+[data-cng]{cursor:pointer}`;
+    document.head.appendChild(st);
+  }
+  function openCoinGuide() {
+    _coinCss(); closeCoinGuide();
+    const me = _me(), other = me === 'char2' ? 'char1' : 'char2', nm = (c) => _escHtml(c === 'char2' ? (S.charName2 || 'YY') : (S.charName1 || 'CS'));
+    const fmt = (n) => Math.max(0, Math.round(n)).toLocaleString('en-US');
+    const mine = gcToday(_gcMap()), theirs = S.usingSN ? Math.max(0, S.gcPartnerToday || 0) : null;
+    const bar = (who, n) => `<span>${who}</span><span class="cng-bar"><i style="--p:${Math.min(1, n / GC_DAY).toFixed(3)}"></i></span><b>${n}/${GC_DAY}</b>`;
+    const wallet = S.petSpecies
+      ? `<div class="cng-wallet"><div class="cng-now"><b>🪙 ${fmt(nestCoins())}</b><span>现在可以花</span></div><div class="cng-sum">一共赚过 ${fmt(nestCoinsEarned())} · 花掉 ${fmt(nestCoinsSpent())}</div></div>`
+      : `<div class="cng-wallet cng-pet"><span>还没有小宠物 · 小窝币从领养那天开始算</span><button data-go="adopt">去领养</button></div>`;
+    const root = document.createElement('div'); root.className = 'cng-root';
+    root.setAttribute('role', 'dialog'); root.setAttribute('aria-modal', 'true'); root.setAttribute('aria-labelledby', 'cng-t');
+    root.innerHTML = `<div class="cng-veil" data-go="x"></div><div class="cng-card">
+<button class="cng-x" data-go="x" aria-label="关闭">✕</button>
+<h2 id="cng-t">🪙 怎么赚小窝币</h2>${wallet}
+<div class="cng-today">${bar('今天小游戏 · ' + nm(me), mine)}${theirs != null ? bar(nm(other), theirs) : ''}</div>
+<ul class="cng-list">${coinWays().map(w => `<li class="cng-row" data-k="${w.k}"><span class="cng-ic">${w.ic}</span><span class="cng-tx"><b>${w.t}</b><small>${w.sub}</small></span><span class="cng-v">+${w.v}</span><button data-go="${w.k}">${w.go}</button></li>`).join('')}</ul>
+<p class="cng-foot">两个人一个钱包，从领养${S.petSpecies ? _escHtml(petName()) : '小宠物'}那天开始算；花掉的、删掉的照片都不会扣回。<br>能买：${S.petSpecies ? _escHtml(petName()) + '的小窝' : '小窝'}和我们的家的家具、房子升级。</p></div>`;
+    root.addEventListener('click', (e) => { const b = e.target.closest('[data-go]'); if (b) coinGo(b.dataset.go); });
+    root._key = (e) => { if (e.key === 'Escape') { e.stopPropagation(); e.preventDefault(); closeCoinGuide(); } };
+    document.addEventListener('keydown', root._key, true);
+    document.body.appendChild(root);
+    root.querySelector('.cng-x').focus({ preventScroll: true });
+  }
+  function closeCoinGuide() {
+    const r = document.querySelector('.cng-root'); if (!r) return;
+    document.removeEventListener('keydown', r._key, true); r.remove();
+  }
+  function coinGo(k) {
+    closeCoinGuide();
+    if (k === 'x') return;
+    const H = window.HomeGame;
+    // already in 我们的家: the garden is right there
+    if (k === 'flower' && H && H.isOpen && H.isOpen()) { H.sheet('garden'); return; }
+    closeHome();
+    if (document.getElementById('pet-page')?.classList.contains('open')) closePetHome();
+    if (k === 'game') return openGames();
+    if (k === 'settle') return _setTab('points');
+    if (k === 'letter') return showLetters();
+    if (k === 'photo') return showLovePage();
+    if (k === 'flower') return openHome();
+    if (k === 'points') return openAdd();
+    if (k === 'adopt') return openPetAdopt();
+  }
 
   const decorOwns = (id) => !!DECOR[id]?.free ||
     (S.decorOwned || []).some(r => r.itemId === id);
@@ -9557,7 +9660,7 @@ html[data-theme="dark"] .bdf-warn{background:#33240F;color:#F3C27A}
     stage.innerHTML = petSvg(st.idx);
 
     const pill = document.getElementById('pet-coin-pill');
-    if (pill) pill.textContent = `🪙 ${nestCoins()}`;
+    if (pill) { pill.textContent = `🪙 ${nestCoins()}`; _coinTap(pill); }
 
     document.getElementById('pet-speech').textContent = petSpeech();
     const th = currentTheme();
@@ -9753,7 +9856,7 @@ html[data-theme="dark"] .bdf-warn{background:#33240F;color:#F3C27A}
     const pill = document.getElementById('pet-coin-pill');
     if (pill) pill.textContent = `🪙 ${coins}`;
     const badge = document.getElementById('decor-coins');
-    if (badge) badge.textContent = `🪙 ${coins} 小窝币`;
+    if (badge) { badge.innerHTML = `🪙 ${coins} 小窝币<span class="cng-how" aria-hidden="true">?</span>`; badge.setAttribute('aria-label', `${coins} 小窝币 · 怎么赚`); _coinTap(badge); }
 
     ['floor','wall','paper','mat','outfit'].forEach(t =>
       document.getElementById('dtab-' + t)?.classList.toggle('active', t === S.decorTab));
@@ -11118,6 +11221,7 @@ html[data-theme="dark"] .bdf-warn{background:#33240F;color:#F3C27A}
                  left: Object.entries(DECOR).filter(([,i]) => i.anniv && decorInSeason(i, d)).map(([,i]) => decorDaysLeft(i, d)) };
       } finally { S.startDate = keep; } },
     _forceRoomBanner: () => showRoomUpdateBanner(),
+    openCoinGuide, closeCoinGuide,
     _coinTest: () => ({ exp: petExp(), earned: nestCoinsEarned(), spent: nestCoinsSpent(), balance: nestCoins() }),
     _gcTest: () => ({ map: _gcMap(), today: gcToday(_gcMap()), mine: gcTotal(_gcMap()), partner: S.gcPartner || 0, all: gameCoinsAll(), per: GC_PER, day: GC_DAY }),
     _gcAward: (n, label) => gameCoins(n, label || '测试'),

@@ -3043,7 +3043,16 @@ A game used to pay only love points (≤ +3 a day, about 1.5 小窝币).
   caught it and the fix went out. Run that suite straight after every game-save deploy — a phone's failed save keeps its
   local copy and tries again, so nothing was lost, but nothing synced either.
 
-`tools/coins-test.js` (the list's line, a run's card, the wallet and EXP, the cap, a new day, the per-device merge);
+- **🪙 怎么赚小窝币 — the guide** (v-117, asked 2026-12-06: 「can show the guide how to earn coin?」). Every coin figure is
+  a door to it: the house's chip (`.hm-coins`, a button now, with a 「?」) and the 小窝 shop's badge (`#decor-coins`), both with a 「?」, and
+  the 小窝's coin pill (`#pet-coin-pill`, plain: tests read its text), all through `_coinTap` → `openCoinGuide()` (`.cng-root`, z 175, listed in `_GC_KEEP`, Esc caught in
+  the capture phase so it closes the guide and not the house under it). It shows the wallet (`nestCoins`, earned, spent
+  — the same numbers the shop uses), today's games for each of you (`gcToday`; the partner's from `S.gcPartnerToday`,
+  only when signed in) and six ways to earn, each with what it pays and a 「去…」 that goes there (`coinGo`; the garden's
+  sheet when the house is already open). **The amounts come from the same constants as the wallet** — `EXP_W` (the EXP
+  each thing is worth, which `petExpDerived` now reads too) halved, and `GC_PER` — so the guide can't drift from what is
+  paid. No pet adopted yet: it says the wallet starts on that day, with 去领养.
+`tools/coins-test.js` (the list's line, a run's card, the wallet and EXP, the cap, a new day, the per-device merge, the guide);
 `tools/coop-test.js` §3 and `tools/kartbomb-app-test.js` A2 (a clear and a win pay, replays again); `tools/sync-live-test.js`
 §3c (a phone and an iPad on the live backend, the partner reading them, the server refusing 500 at once);
 `supabase/test-games.mjs` 🪙 (every rule above, attacked).
@@ -3589,7 +3598,7 @@ whoever was already signed in keeps using a half-updated build).
 | `node tools/kart-calls.js` | Not pass/fail: every drawing call a 卡丁车 frame makes, by method and by the line that made it (`CASE=night:2p:844x390`, `KB_REF=`) — the list to cut from, though a call the clip throws away costs almost nothing (§7.39) |
 | `node tools/anniv2-test.js` | 💞 两周年 in the three games (§7.45): hidden until 12-24 and open for good after, the night city (bridges railed, 比赛 just the two of you, 兜风, the billboards' photos), the heart island, 两年的路 (stretches, cards, a stretch again, the finale, the bot), the gold 「2」, 360–1280 both themes |
 | `node tools/update-test.js` | 🔄 a new version reaching an open phone by itself (§7.44), Chrome and WebKit, served like GitHub Pages: nothing new / re-saved / older → no reload, a game open / typing / a recent tap → it waits (behind the game it says 「有新版本」 once), then reloads into the same tab with no start page or sign-in and 「已更新到」, the periodic check, coming back to the app, signed in on the live backend (`ONLY=demo|live`) |
-| `node tools/coins-test.js` | 🪙 coins from the games (§7.43): the 小游戏 list's line, a run's result card, the wallet and the pet's EXP, 30 a day said out loud, a new day, a phone and an iPad merged per device |
+| `node tools/coins-test.js` | 🪙 coins from the games (§7.43): the 小游戏 list's line, a run's result card, the wallet and the pet's EXP, 30 a day said out loud, a new day, a phone and an iPad merged per device; 🪙 怎么赚小窝币 — from the house's chip and the shop's badge, the wallet's numbers, the six ways and what each pays, today's bar, Esc / ✕, 去花园 / 去玩 / 去领养, dark, 360×740 |
 | `node tools/version-test.js` | 设置's version line (APP_VERSION, APP_BUILT, both themes, readable) and the 「已更新到」 note: once after an update, never on a first open, never twice |
 | `node tools/icon-test.js` | The app's icon (§7.42): manifest, touch icon and favicon declared, every file served at the size it claims, opaque to the corners, not gitignored; Chrome reads the manifest with no errors and calls it installable; standalone, a 512 icon. `APP_URL=` the live site after a push |
 | `node tools/kartbomb-app-test.js` | The two games inside the app (§7.37): opening from 小游戏 full screen, never asking who you are, 倾斜 allowed, +1 for a first win / clear, nothing twice, 拿满 after three, YY's phone paying YY, the records in Prog and their merge, 今天's chip, ✕ and Esc, the app's day and night and the bands round the frame, the app's song pausing and coming back, 390 / 844×390 / 1280 / 经典, WebKit |
