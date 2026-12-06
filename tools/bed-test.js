@@ -267,7 +267,9 @@ const scr = (H, x, y) => H((t, x, y) => { const s = t.state(), r = document.quer
     const u = await house(browser, { lv: 3 });
     const bs = await bedSeats(u.H);
     T(bs.length === 2 && bs[0].fi === 1, 'the two-storey house: the bed is upstairs');
-    await u.H((t, i) => t.sitAt(i), bs[0].i); await sleep(6500);
+    // a long walk (across the house and up the stairs): wait for it rather than a fixed time, which a busy machine outran
+    await u.H((t, i) => t.sitAt(i), bs[0].i);
+    await u.p.waitForFunction((i) => HomeGame.test.bed().me.sit === i, bs[0].i, { timeout: 12000, polling: 200 }).catch(() => {});
     T((await u.H(t => t.bed())).me.sit === bs[0].i, '…you walk up the stairs and lie down');
     await u.ctx.close();
     const r = await house(browser, { reduce: true });

@@ -996,7 +996,7 @@ const go = async (p, where) => { await sheet(p, 'garden'); await p.click(`.hm-sh
     await enter(p);
     await p.evaluate(() => HomeGame.test.arrOpen('hm_d_fountain')); await sleep(500);
     const m = await p.evaluate(() => { const q = (s) => document.querySelector(s).getBoundingClientRect(), top = q('.hm-dz-top'), tray = q('.hm-dz-tray'), band = q('.hm-band'), row = document.querySelector('.hm-dz-cards');
-      const water = document.querySelector('.hm-dz-water'), bg = getComputedStyle(document.querySelector('.hm-dz-tray')).backgroundColor;
+      const water = document.querySelector('.hm-dz-item .hm-dz-u-water'), bg = getComputedStyle(document.querySelector('.hm-dz-tray')).backgroundColor;
       return { inX: top.left >= 0 && top.right <= innerWidth && tray.left >= 0 && tray.right <= innerWidth, inY: top.top >= 0 && tray.bottom <= innerHeight, above: band.bottom <= tray.top + 1, under: band.top >= top.bottom - 1 || band.top > 0,
         side: tray.top < 70 && top.right <= tray.left && HomeGame.test.viewW() <= tray.left, house: Math.round(band.height),
         over: document.documentElement.scrollWidth - innerWidth, scrolls: row.scrollWidth > row.clientWidth || row.scrollHeight > row.clientHeight, cards: row.children.length, anim: water ? getComputedStyle(water).animationName : 'none', bg }; });

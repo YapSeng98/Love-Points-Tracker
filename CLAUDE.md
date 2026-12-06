@@ -2053,6 +2053,83 @@ from 6–16 shapes a piece to 25–54):
   new 92 / 96 / 96 / 101 ms, old 81 / 136 / 92 / 108. Both have a rare ~120–135 ms gap with no long task in it (GPU
   painting), so read three runs, never one.
 
+### 🪑 Furniture you use — seats on everything, a tap that does something (2026-12-06, v-116)
+
+Asked with a screenshot of the 双人秋千: 「this can sit and use, help me check all furniture make sure all make it more
+real」 — T1's "seats everywhere" and T3's one-offs from the 家 plan, done together.
+
+- **Redrawn in the real look**: 35 of the 37 `DECO` pieces (the speaker and the computer keep theirs). One light from the
+  upper right, thin outlines in the piece's own hue, a contact shadow (`SHD`). Gradient ids are document-wide, so each
+  piece's own are `hmD<piece>…`. Pieces for two are wide enough for two, since a person is 9 wide: the swing 18, picnic 18,
+  parasol 17, café 15.
+- **Seats** (`SEAT`): the swing (two of you, swinging), the parasol table and the café table (two chairs that face each
+  other, `face`), the picnic mat (two, sitting low), the rocker (one, rocking) and the beanbag (one, and it gives). They join
+  the sofas, beds and benches in `G.seats`.
+  - Every seat carries its group `g`, its piece `pc` and its slot `k`, and the wire says `pc`/`k` (`seatMsg`, `seatOf`), so
+    two phones whose saves are a moment apart still agree on the seat.
+  - The other seat of a pair is `mate(i)`, the same group, never `i ± 1`.
+  - Two at one piece say so (`TOGETHER`: 一起荡秋千, 面对面坐着, 一起喝咖啡, 一起野餐).
+- **A garden piece may stand further forward than anyone walks.** Pieces can go on the lawn in front of the house.
+  - The seat is at the nearest place you can stand (`band`), and the lift, and the swing's pivot, make up the difference.
+  - Without that, you sat a head above the swing on a laptop, and the old check ("somewhere inside the piece") passed.
+  - The check now holds the swing straight down and measures your bottom against its plank.
+  - The swing was also drawn shorter than the two of you. Its seat is now at knee height and its bar above your heads.
+- **One alone sits in the middle; two sit side by side** (asked the same day: 「if one person sit can make it at center
+  then if two then left right」). This applies to the sofa, a bench, the swing and the picnic mat (`PAIR`); the two chairs at a
+  table are two seats. It is drawn only (`a.sx` / `a.sy`, eased by `seatSlide`) and worked out on each phone from who sits
+  where; where you are (`a.x`) stays the seat, so nothing is sent. One at the swing's side turns about the bar's middle (`--hm-ox`).
+- **Getting on and off is a movement** (「when sit and stand like the same place need to make it real like really come down
+  from the 秋千」).
+  - Sitting down is a hop up onto the seat (`hopUp`).
+  - Getting up is a hop down (`hopFrom` / `hopDown`), with the swing's tilt going out of you on the way.
+  - Then a step off: forward, or, with no room in front (a swing on the front lawn), out past the piece's edge (`pw`).
+    Both phones do the same sum.
+  - An empty swing or rocker goes on a few times, smaller each time, and comes to rest (`settle`). Its turning point is
+    set outside `.hm-used` for that.
+  - Under reduced motion you are simply there.
+- **A swing keeps the same time on both phones, and with whoever is on it.**
+  - `animSync()` sets each swing and rocker animation's start back to the last whole swing of the wall clock.
+  - Two on it swing higher (`hm-swg2`, ±14°).
+  - The rider's turn comes after its lift (`rotate` after `translateY`, about `--hm-pv`), so seat and rider turn about the same point.
+- **A tap does what the thing does** (`USE`, `useAt`, `useGo`): you walk up to it, then:
+  - 许愿池: a wish, once a day, remembered on the phone;
+  - 樱花树: petals shaken down, in the season's colour;
+  - 风车: it spins;
+  - 小鸟屋: a bird comes out;
+  - 镜子 / 梳妆台: a sparkle;
+  - 衣柜: the doors open;
+  - the flowers: smelled, then hearts.
+
+  These travel as `use` {id, k}; the partner's phone checks both.
+- **Switches** (`sw`): the fireplace, the desk lamp, the wall shelf's candle, the mushroom lamp and both strings of lights.
+  - They come on by themselves at night; a tap flips one for both phones (`sw` live, also carried in `hi`).
+  - Day turning to night, or night to day, resets them.
+- **The TV** (`hm_b_tv`): a tap goes to the next channel (海底世界, 动画片, 烟花, then off), sent as `tvs` and carried in `hi`.
+- **Things that happen by themselves.** A bird visits the birdhouse in seeded 40 s slots, by day, the same on both phones,
+  with nothing sent. The sakura follows the year: blossom in spring, green in summer, orange in autumn, bare with snow in
+  winter (`hm-s-<season>` on the scene).
+- **A pot's tap zone gives way** to a seat, or a piece you can use, that stands in front of it. A tap on the swing's
+  plank had opened the pot behind it: the pot's generous zone (beside it, the flower above it) was checked first.
+- Nothing moves under reduced motion. `HOME_V` is 8.
+
+Found on the way: §1.1 again. The sakura's blossom layers were classes `b0`–`b3`, and home-test's own-classes check caught
+them; they are `hm-dz-u-b0…` now.
+
+`tools/furniture-test.js` (`ONLY=art,seats,swing,onoff,rock,chairs,use,sw,tv,season,reduce,fit`) covers:
+- every piece drawing, with no thick sticker outlines round filled shapes;
+- a seat on everything you can sit on;
+- a real tap sitting you on the swing, and the seat and you swinging together, on the clock;
+- in the middle alone, side by side for two (swing and sofa), a chair staying a chair, a hop on, a hop down and a step off,
+  sliding back to the middle, the empty swing settling, reduced motion (`onoff`);
+- YY joining by piece and slot, a higher arc for two, and getting off;
+- the rocker and the beanbag;
+- two chairs facing each other;
+- every tap action, and junk on the wire ignored;
+- the switches and the TV, followed on the partner's phone;
+- the sakura through the year;
+- reduced motion;
+- your bottom on the plank at 390, 844×390 and 1280, in both themes.
+
 ### Progress that follows you to every device (game-save 'play')
 
 Asked for the same day: 「make sure the changes got store the data, mean device
@@ -3389,7 +3466,7 @@ What made the difference, and what must not come back:
   coop-story-live-test.js, kartbomb-test.js, kartbomb-app-test.js, kartbomb-net-test.js,
   kartbomb-live-test.js, anniv2-test.js, home-test.js,
   home-live-test.js, sync-live-test.js, nav-test.js, version-test.js, icon-test.js, coins-test.js, update-test.js,
-  part1-test.js, part2-test.js, bed-test.js — serve the repo
+  part1-test.js, part2-test.js, bed-test.js, furniture-test.js — serve the repo
   on :8765 first, or any port with APP_URL=http://localhost:PORT/index.html;
   loader-test.js and speed-test.js serve it themselves)
 □ node supabase/cleanup-test-accounts.mjs --yes   (the suites leave couples behind)
@@ -3522,6 +3599,7 @@ whoever was already signed in keeps using a half-updated build).
 | `node tools/nav-test.js` | 首页 · 积分 · ＋ · 一起 · 商店 (§7.36, `ONLY=…`, `LOOK=classic`; §10: the night sky above the card, 流星 head first and never behind it): the bar in order in both looks, every page and pane and the old names landing in them, 今天's rows and each button (and YY's side), 本月 = the score card, the four tiles staying put, every 一起 tile opening its place, the shop under the bar, ＋ on top from every page, 320–1280 by day and night with nothing under the bar or off the side, keyboard, reduced motion, HTML_V = the meta |
 | `node tools/home-test.js` | 我们的家 on demo data and a faked clock (`ONLY=…` sections, `BROWSER=webkit`; §16 is v-109 and v-113: the video in a small window — a skip on its player kept and sent to both, sized from any edge or corner (laptop, iPad), put down anywhere, 最大 by a double tap —, the app's song waiting, the house's own furniture moved and walked round, 跳舞 together; §15 is 🔊 音箱 · 💻 电脑 · 🎹 小钢琴: the songs, where you stand, the music box, the screens, the keys; §14 is the night sky: thirty stars twinkling, the real moon, 流星 the same on every phone, the meteor-shower calendar, a wish by a tap on the sky; §13 is 🎨 布置: the 35 pieces, the 小店's tabs, putting them anywhere the house's logic allows, front and back, two layouts of the tray; §12 is the two of you: 💞 互动's four actions, walking up and facing each other, hand in hand with either leading and letting go on the stairs, walking round the sofa and never through it, the clock keeping time, birds / fireflies / butterflies, reduced motion): the garden rules on their own (five waterings, two a day together, three dry days droop, the saving watering doesn't count, one flower picked once), a week of tapping through it, seeds opening with flowers and festivals, every way to move (a tap anywhere on a floor, the stick, the keys incl. diagonals, walls with doorways, smaller further back, behind and in front of the sofa) incl. stairs and the view following, upgrades and festival pieces from the one wallet, festivals by date (12-24 is both 周年 and 圣诞), a save whose answer is lost, offline actions kept across closing, the 客厅 = the 小窝, the full-screen layout at 360×740 / 390×844 / 430×932 / 844×390 / 820×1180 / 1280×800 both themes (the house under the top buttons, the bottom buttons off the floor), reduced motion, and the screen used only by its buttons: the welcome, every menu closed four ways, a whole week of gardening by the 「下一步」 chip alone, and a laptop playing it all from the keyboard (§11: held walking, blur, stairs, Space, E, H/J/K, 1–4, Esc, ⌘ left alone, the key labels — and none on a phone) |
 | `node tools/bed-test.js` | 我们的家 T1 (2026-12-06): the bed's two spots, lying down (head on the pillow, the duvet over you), lights out at night with 呆呆 at the foot, asleep after leaving (12 h), 盖被子 / 晚安吻 / 一起睡 and the note found next time, waking up in bed, the save's note rules, the lamp switch, phones, upstairs, reduced motion |
+| `node tools/furniture-test.js` | 我们的家's furniture (2026-12-06, v-116): every piece in the real look, seats on the swing, café, parasol table, picnic mat, rocker and beanbag (sitting ON them, swinging in time with the seat and on both phones), every tap action, the switches and the TV on both phones, the sakura's seasons, reduced motion, 390 / 844×390 / 1280 |
 | `node tools/part2-test.js` | 我们的时光's ‹ 返回, years + months, no start date → 设置, the photo viewer (‹ › keys swipe Esc, delete only there); 小窝 on its side (two columns, the room there) |
 | `node tools/home-live-test.js` | 我们的家 on two logged-in phones, live backend (§9e: 跳舞 on both phones with a partner standing up from the sofa, a moved 茶几 followed; §9d: the same song at the same second, coming home mid-song, a piano note across, a video on both, a skip on one player reaching the other; §9c: the same 流星 on both, a wish seen on the other, both on one → hearts; §9b: 🎨 布置 — a piece bought, put out, dragged, turned and put away on one phone and followed on the other): arriving and leaving, tap and hold walking mirrored, wave, 💞 互动 on both phones (a hug in the same place on both, a kiss with the right one blushing, hand in hand following on both, 放手 from either), one garden across phones, both watering at the same instant (both count), both picking one flower (picked once, the loser told who), two seeds for one pot, an upgrade built on both, watering a pot the partner planted a moment ago before their save arrives (§8a — it waits, it is not lost), sitting together, the off-screen tag walking you to your partner, where you left |
 | `node supabase/test-songs.mjs` | 我们的家 🔊 your own songs, attacked (run after deploying `songs` and its SQL): a signed upload for one path in your own folder, counted only once the file is there, a resent `done`, the partner listing and downloading it, another couple seeing and touching nothing, only the one who added it deleting it, 10 MB, audio only, 20 at most, the table and the bucket shut to a session |

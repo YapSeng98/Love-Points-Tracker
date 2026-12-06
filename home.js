@@ -25,7 +25,7 @@ const dnum = (d) => { const [y, m, dd] = d.split('-').map(Number); return Date.U
 const dayDiff = (a, b) => Math.round(dnum(b) - dnum(a));
 const addDays = (d, n) => { const t = new Date((dnum(d) + n) * 86400000); return t.toISOString().slice(0, 10); };
 
-const HOME_V = 7;            // the live messages' version: a phone on another one is asked to reopen the app (2: depth too; 3: 🎨 布置; 4: 🔊 the music, 📺, 🎹; 5: the house's own furniture moves, 跳舞 until you stop; 6: a video taken off — 'gone'; 7: the bed — its two spots are seats, so seat numbers moved; who sits where rides the heartbeat)
+const HOME_V = 8;            // the live messages' version: a phone on another one is asked to reopen the app (2: depth too; 3: 🎨 布置; 4: 🔊 the music, 📺, 🎹; 5: the house's own furniture moves, 跳舞 until you stop; 6: a video taken off — 'gone'; 7: the bed — its two spots are seats, so seat numbers moved; who sits where rides the heartbeat; 8: seats on the swing, rocker, beanbag, chairs and the picnic mat, 'use', 'sw', 'tvs')
 // 2026-11-26 (「make it can move up and down also and make it more 3D」): each floor is a strip with depth, drawn in
 // perspective — `back` is where the back wall meets it, `front` its front edge (in % of the scene's height) — and you
 // walk anywhere on it, a little smaller the further back. G0 / G1 are the middle of the ground floor and of upstairs:
@@ -259,6 +259,11 @@ const HOUSE = {
    not in it is 收起. `w` is the width in % of the scene at the front of a floor, like the house's furniture (bench 8,
    table 11, bed 15); `foot` is the footprint you walk round ([half-width as a share of the drawing, depth]). */
 const dzSH = (rx = 30) => `<ellipse cx="50" cy="94" rx="${rx}" ry="${(rx * .13).toFixed(1)}" fill="rgba(60,30,20,.2)"/>`;
+// the real look's small parts: thin outlines in the part's own hue, one highlight (2026-12-06)
+const dzLf = (x, y, rx, ry, rot, c = '#74B86C', e = '#3F7F45') => `<ellipse cx="${x}" cy="${y}" rx="${rx}" ry="${ry}" fill="${c}" stroke="${e}" stroke-width=".8" transform="rotate(${rot} ${x} ${y})"/><path d="M${x - rx * .7} ${y}h${rx * 1.3}" stroke="${e}" stroke-width=".5" opacity=".6" transform="rotate(${rot} ${x} ${y})"/>`;
+const dzFl = (x, y, r, c, cc = '#FFD86E') => [0, 72, 144, 216, 288].map((a) => `<circle cx="${(x + Math.cos((a - 90) * Math.PI / 180) * r * .72).toFixed(1)}" cy="${(y + Math.sin((a - 90) * Math.PI / 180) * r * .72).toFixed(1)}" r="${(r * .52).toFixed(2)}" fill="${c}" stroke="rgba(0,0,0,.14)" stroke-width=".5"/>`).join('') + `<circle cx="${x}" cy="${y}" r="${(r * .36).toFixed(2)}" fill="${cc}"/><circle cx="${(x + r * .36).toFixed(1)}" cy="${(y - r * .5).toFixed(1)}" r="${(r * .16).toFixed(2)}" fill="#fff" opacity=".8"/>`;
+const dzRs = (x, y, r, c = '#E8484F') => `<circle cx="${x}" cy="${y}" r="${r}" fill="${c}" stroke="rgba(0,0,0,.2)" stroke-width=".6"/><path d="M${x - r * .5} ${y}a${r * .5} ${r * .5} 0 1 1 ${r * .6} ${r * .4}M${x - r * .1} ${y - r * .3}a${r * .3} ${r * .3} 0 1 0 ${r * .3} ${r * .3}" stroke="rgba(0,0,0,.25)" stroke-width=".6" fill="none"/><circle cx="${x + r * .4}" cy="${y - r * .45}" r="${r * .2}" fill="#fff" opacity=".55"/>`;
+const dzStar = (x, y, r, c) => { const p = []; for (let i = 0; i < 10; i++) { const a = (i * 36 - 90) * Math.PI / 180, q = i % 2 ? r * .45 : r; p.push(`${(x + Math.cos(a) * q).toFixed(1)},${(y + Math.sin(a) * q).toFixed(1)}`); } return `<path d="M${x} ${y - r - 3}v3" stroke="#7A6A55" stroke-width=".6"/><polygon points="${p.join(' ')}" fill="${c}" stroke="#C99A2E" stroke-width=".5"/>`; };
 const dzHL = (d) => `<path d="${d}" stroke="#fff" stroke-width="2.5" fill="none" stroke-linecap="round" opacity=".7"/>`;
 const dzFlower = (x, y, r, c, cc = '#FFE27A') => [0, 72, 144, 216, 288].map((a) => `<circle cx="${(x + Math.cos(a * Math.PI / 180) * r).toFixed(1)}" cy="${(y + Math.sin(a * Math.PI / 180) * r).toFixed(1)}" r="${(r * .75).toFixed(1)}" fill="${c}"/>`).join('') + `<circle cx="${x}" cy="${y}" r="${(r * .55).toFixed(1)}" fill="${cc}"/>`;
 const dzRose = (x, y, r, c = '#FF5C7A', e = '#D63C5C') => `<circle cx="${x}" cy="${y}" r="${r}" fill="${c}" stroke="${e}" stroke-width="1.6"/><path d="M${x - r * .5} ${y}q${r * .5} ${-r * .7} ${r} 0q${-r * .5} ${r * .5} ${-r} 0" fill="none" stroke="${e}" stroke-width="1.3"/>`;
@@ -270,234 +275,264 @@ const dzLeaf = (x, y, rx, ry, rot, c = '#6FBF73', e = '#3F8F4F') => `<ellipse cx
 
 const DECO = {
   // ── 花园 ─────────────────────────────────────────────────────────────────────────────────────────────
-  swing: { n: '双人秋千', e: '🌸', foot: [.42, 1.4], max: 1, cat: 'garden', price: 120, w: 10, tip: '两个人可以一起坐上去荡', art:
-    `${SH}<path d="M12 92L28 12M44 92L28 12M56 92L72 12M88 92L72 12" stroke="#9A6F4A" stroke-width="5.5" stroke-linecap="round"/>
-    <rect x="20" y="8" width="60" height="9" rx="4" fill="#D6AE86" stroke="#9A6F4A" stroke-width="3"/>
-    <path d="M34 17V64M66 17V64" stroke="#B98A5E" stroke-width="2.4"/>
-    <rect x="28" y="62" width="44" height="9" rx="4" fill="#F8B7CC" stroke="#E58AAB" stroke-width="3"/>
-    ${dzFlower(26, 12, 3.2, '#FF8FB3')}${dzFlower(74, 12, 3.2, '#FFD36E', '#fff')}${dzLeaf(40, 12, 4, 2.2, -20)}${dzLeaf(60, 12, 4, 2.2, 20)}
-    ${dzHL('M24 11H38')}` },
-  picnic: { n: '野餐垫', e: '🧺', foot: null, max: 1, cat: 'garden', price: 80, w: 11, flat: true, tip: '格子野餐垫和一篮水果', art:
-    `<path d="M4 94L96 94L84 70L16 70Z" fill="#FFF6F2" stroke="#D9667A" stroke-width="2.5" stroke-linejoin="round"/>
-    ${[0, 1, 2, 3, 4].map((i) => { const u0 = i / 5 + .04, u1 = i / 5 + .14, bx = (u) => 4 + 92 * u, tx = (u) => 16 + 68 * u; return `<path d="M${bx(u0).toFixed(1)} 94L${tx(u0).toFixed(1)} 70L${tx(u1).toFixed(1)} 70L${bx(u1).toFixed(1)} 94Z" fill="#FF8FA0" opacity=".8"/>`; }).join('')}
-    ${[0, 1, 2].map((i) => { const y0 = 72 + i * 8, y1 = y0 + 3, lx = (y) => 16 - (y - 70) / 24 * 12, rx = (y) => 84 + (y - 70) / 24 * 12; return `<path d="M${lx(y0).toFixed(1)} ${y0}H${rx(y0).toFixed(1)}L${rx(y1).toFixed(1)} ${y1}H${lx(y1).toFixed(1)}Z" fill="#FF8FA0" opacity=".55"/>`; }).join('')}
-    <path d="M56 62q8 -14 16 0" stroke="#9A6F4A" stroke-width="2.6" fill="none"/>
-    <path d="M52 62H76L73 78H55Z" fill="#E2B27C" stroke="#9A6F4A" stroke-width="2.6" stroke-linejoin="round"/>
-    <path d="M54 68H74M55 73H73" stroke="#C48E57" stroke-width="1.6"/>
-    <circle cx="59" cy="60" r="4" fill="#E8483F" stroke="#B8302A" stroke-width="1.5"/><circle cx="66" cy="59" r="4" fill="#FFC24D" stroke="#D9962A" stroke-width="1.5"/>
-    <ellipse cx="32" cy="80" rx="7" ry="3" fill="#fff" stroke="#9AA6B8" stroke-width="1.8"/><path d="M27 80q0 -6 5 -6q5 0 5 6" fill="#BFE3F5" stroke="#8FB9D0" stroke-width="1.8"/>` },
-  parasol: { n: '遮阳伞小桌', e: '⛱️', foot: [.4, 1.4], max: 1, cat: 'garden', price: 100, w: 9, tip: '一张小圆桌，两把椅子，一把条纹伞', art:
-    `${SH}<rect x="48" y="22" width="4" height="66" fill="#9AA6B8"/>
-    <path d="M8 34Q50 -4 92 34Z" fill="#FFF6EC" stroke="#E58AAB" stroke-width="3" stroke-linejoin="round"/>
-    <path d="M50 10L8 34H22ZM50 10L36 34H50ZM50 10L64 34H78Z" fill="#F8B7CC"/>
-    <path d="M8 34q7 6 14 0q7 6 14 0q7 6 14 0q7 6 14 0q7 6 14 0q7 6 14 0" fill="#FFF6EC" stroke="#E58AAB" stroke-width="2.5"/>
-    <path d="M14 92V72h12M14 72V58" stroke="#B98A5E" stroke-width="3.5" stroke-linecap="round" fill="none"/><rect x="12" y="70" width="16" height="5" rx="2" fill="#D6AE86" stroke="#9A6F4A" stroke-width="2"/>
-    <path d="M86 92V72H74M86 72V58" stroke="#B98A5E" stroke-width="3.5" stroke-linecap="round" fill="none"/><rect x="72" y="70" width="16" height="5" rx="2" fill="#D6AE86" stroke="#9A6F4A" stroke-width="2"/>
-    <ellipse cx="50" cy="64" rx="19" ry="5" fill="#FFFFFF" stroke="#9AA6B8" stroke-width="3"/><path d="M44 66L40 90M56 66L60 90" stroke="#9AA6B8" stroke-width="3"/>
-    <path d="M44 60h8l-1 4h-6z" fill="#fff" stroke="#9AA6B8" stroke-width="1.5"/><circle cx="58" cy="60" r="3" fill="#FF8FB3"/>
-    ${dzHL('M30 22Q40 14 50 13')}` },
+  swing: { n: '双人秋千', e: '🌸', foot: [.42, 1.4], max: 1, cat: 'garden', price: 120, w: 18, tip: '两个人可以一起坐上去荡', art:
+    `${SHD(50, 94, 46)}<defs>${LG('hmDsw1', [[0, '#A87650'], [1, '#C99C70']], 1, 0)}${LG('hmDsw2', [[0, '#F2D6B3'], [.55, '#DDB283'], [1, '#B98A5C']])}${LG('hmDsw3', [[0, '#FFD6E2'], [1, '#F0A0BB']])}</defs>
+<path d="M10 93L27 8M40 93L27 8" stroke="#7E5434" stroke-width="4.4" stroke-linecap="round"/><path d="M60 93L73 8M90 93L73 8" stroke="url(#hmDsw1)" stroke-width="4.4" stroke-linecap="round"/>
+<path d="M41 91.6L27.8 11M91 91.6L74.2 11" stroke="#E7C49C" stroke-width=".9" stroke-linecap="round" opacity=".8"/>
+<path d="M15.6 66h22.8M65.6 66h22.8" stroke="#8A5F3B" stroke-width="2.4" stroke-linecap="round"/>
+<rect x="16" y="2" width="68" height="8" rx="3" fill="url(#hmDsw2)" stroke="#8C6440" stroke-width="1"/><path d="M19 3.7h58" stroke="#FFF4E2" stroke-width="1.1" stroke-linecap="round" opacity=".85"/>
+${dzLf(31, 3.5, 4.4, 1.7, -16)}${dzLf(69, 3.5, 4.4, 1.7, 16)}${dzLf(43, 2.5, 3.4, 1.4, 12)}${dzFl(23.5, 3, 3, '#FF9DBC')}${dzFl(77, 3, 3, '#FFD36E', '#fff')}${dzFl(52, 2.4, 2.3, '#fff', '#FFC94D')}
+<g class="hm-dz-u-swg"><path d="M32 10V71M68 10V71" stroke="#8C6A48" stroke-width="1.5"/><path d="M32.7 10V71M68.7 10V71" stroke="#E2C8A4" stroke-width=".5"/>
+<rect x="23" y="69.5" width="54" height="6" rx="2.6" fill="url(#hmDsw3)" stroke="#D27C9C" stroke-width="1"/><path d="M24.4 75.4h51.2l-1.6 3H26z" fill="#D9809F"/><path d="M27 71.1h38" stroke="#fff" stroke-width="1.1" stroke-linecap="round" opacity=".8"/></g>` },
+  picnic: { n: '野餐垫', e: '🧺', foot: null, max: 1, cat: 'garden', price: 80, w: 18, flat: true, tip: '格子野餐垫和一篮水果', art:
+    `${SHD(50, 92, 48, 0)}<defs>${LG('hmDpc1', [[0, '#FFF9F0'], [1, '#F2E6D3']])}${LG('hmDpc2', [[0, '#D9A066'], [1, '#B07A45']], 1, 0)}</defs>
+<path d="M12 70h76l9 21H3z" fill="url(#hmDpc1)" stroke="#D8C6AA" stroke-width=".9" stroke-linejoin="round"/>
+<path d="M21 70l-7 21M33 70l-4 21M45 70l-1.4 21M57 70l1.4 21M69 70l4 21M81 70l7 21" stroke="#E5737A" stroke-width="3.2" opacity=".55"/>
+<path d="M10.2 74.5h79.6M7.8 80h84.4M5.2 86h89.6" stroke="#E5737A" stroke-width="2.6" opacity=".5"/>
+<path d="M3 91h94l-.8 2.2H3.8z" fill="#D9C4A4"/>
+<path d="M57 68q-1-10 10-10t10 10" fill="none" stroke="#8E6036" stroke-width="1.6"/><path d="M55 68h24l-2.6 12H57.6z" fill="url(#hmDpc2)" stroke="#8E6036" stroke-width=".9"/><path d="M56.4 72h21.4M57 76h20" stroke="#8E6036" stroke-width=".7" opacity=".6"/>
+<circle cx="61" cy="66.2" r="3.2" fill="#E8484F"/><circle cx="66.5" cy="65" r="3.2" fill="#F05A5F"/><circle cx="72" cy="66.4" r="2.9" fill="#F7C548"/><path d="M61.4 63.4l.8-2M66.8 62.2l.6-2" stroke="#6B4A2A" stroke-width=".8"/><circle cx="62" cy="65" r=".9" fill="#fff" opacity=".7"/><circle cx="67.6" cy="63.8" r=".9" fill="#fff" opacity=".7"/>
+<path d="M27 76h7l-1 6h-5zM37 77h7l-1 6h-5z" fill="#fff" stroke="#BFB3A3" stroke-width=".7"/><path d="M28 77.4h5M38 78.4h5" stroke="#F4A23A" stroke-width="1.6"/>` },
+  parasol: { n: '遮阳伞小桌', e: '⛱️', foot: [.4, 1.4], max: 1, cat: 'garden', price: 100, w: 17, tip: '一张小圆桌，两把椅子，一把条纹伞', art:
+    `${SHD(50, 94, 44)}<defs>${LG('hmDps1', [[0, '#FFFFFF'], [1, '#E8E1D6']])}${LG('hmDps2', [[0, '#FF9A8E'], [1, '#E2625A']])}${LG('hmDps3', [[0, '#F6F1E8'], [1, '#D8CFC1']], 1, 0)}</defs>
+<path d="M10 30Q50 0 90 30Q84 34 78 30Q72 34 66 30Q60 34 54 30Q48 34 42 30Q36 34 30 30Q24 34 18 30Q14 33 10 30z" fill="url(#hmDps1)" stroke="#C9BFB1" stroke-width=".9" stroke-linejoin="round"/>
+<path d="M50 6L18 30Q24 34 30 30zM50 6L42 30Q48 34 54 30zM50 6L66 30Q72 34 78 30z" fill="url(#hmDps2)" stroke="#C4524B" stroke-width=".6" stroke-linejoin="round"/>
+<path d="M50 6Q72 12 84 26" stroke="#fff" stroke-width="1.6" fill="none" opacity=".55" stroke-linecap="round"/><circle cx="50" cy="5.4" r="1.8" fill="#D9D2C6" stroke="#A39888" stroke-width=".6"/>
+<rect x="49.1" y="30" width="1.8" height="58" fill="#9AA1A9"/><path d="M50.4 30v58" stroke="#E6EAEE" stroke-width=".5"/>
+<path d="M14 54v36M12 54h4" stroke="#B9875B" stroke-width="2.2" stroke-linecap="round"/><path d="M14 74h14l1.6 3H14z" fill="#D9A56E" stroke="#8C6440" stroke-width=".8"/><path d="M15 77v13M28 77v13" stroke="#8C6440" stroke-width="1.8" stroke-linecap="round"/><rect x="13" y="56" width="3" height="16" rx="1" fill="#E8B985" stroke="#8C6440" stroke-width=".6"/>
+<path d="M86 54v36M84 54h4" stroke="#C99467" stroke-width="2.2" stroke-linecap="round"/><path d="M86 74H72l-1.6 3H86z" fill="#E8B985" stroke="#8C6440" stroke-width=".8"/><path d="M85 77v13M72 77v13" stroke="#8C6440" stroke-width="1.8" stroke-linecap="round"/><rect x="84" y="56" width="3" height="16" rx="1" fill="#F2C896" stroke="#8C6440" stroke-width=".6"/>
+<path d="M36 66h28l-2 4H38z" fill="url(#hmDps3)" stroke="#AFA494" stroke-width=".8"/><ellipse cx="50" cy="66" rx="14" ry="2.6" fill="#FBF8F2" stroke="#AFA494" stroke-width=".8"/><path d="M50 70v20M43 92h14" stroke="#7E858D" stroke-width="2" stroke-linecap="round"/>
+<path d="M41 56h5l-.8 9.2h-3.4zM55 56h5l-.8 9.2h-3.4z" fill="#FFF3B0" stroke="#C9B26A" stroke-width=".6" opacity=".95"/><path d="M41.4 59h4.2M55.4 59h4.2" stroke="#F6D24A" stroke-width="2.4"/><path d="M45 56l2.6-5M57 56l2.4-5" stroke="#FF7FA8" stroke-width=".9"/>` },
   fountain: { n: '小喷泉', e: '⛲', foot: [.42, 1.6], max: 1, cat: 'garden', price: 150, w: 8.5, tip: '水一直在流', art:
-    `${SH}<path d="M10 70H90L84 91H16Z" fill="#C9D3E2" stroke="#8C9AB0" stroke-width="3" stroke-linejoin="round"/>
-    <ellipse cx="50" cy="70" rx="40" ry="7.5" fill="#9ED3F5" stroke="#8C9AB0" stroke-width="3"/>
-    <rect x="44" y="42" width="12" height="28" fill="#DDE3EC" stroke="#8C9AB0" stroke-width="3"/>
-    <path d="M28 40H72L65 49H35Z" fill="#DDE3EC" stroke="#8C9AB0" stroke-width="3" stroke-linejoin="round"/>
-    <ellipse cx="50" cy="40" rx="22" ry="4.5" fill="#9ED3F5" stroke="#8C9AB0" stroke-width="2.5"/>
-    <path class="hm-dz-water" d="M50 38V16M50 16Q38 14 33 39M50 16Q62 14 67 39M29 42Q20 54 18 68M71 42Q80 54 82 68" stroke="#7DC2EE" stroke-width="2.6" fill="none" stroke-linecap="round"/>
-    <circle cx="50" cy="14" r="2.6" fill="#BFE3F5"/>
-    ${dzHL('M18 74Q30 78 44 78')}` },
-  birdhouse: { n: '小鸟屋', e: '🐦', foot: [.12, .5], max: 2, cat: 'garden', price: 40, w: 4.4, tip: '有时候会有小鸟停在上面', art:
-    `${dzSH(16)}<rect x="47" y="44" width="6" height="48" fill="#B98A5E"/>
-    <rect x="32" y="26" width="36" height="24" rx="2" fill="#FFF0D6" stroke="#C9A98A" stroke-width="3"/>
-    <path d="M26 28L50 8L74 28Z" fill="#E8735F" stroke="#B5523A" stroke-width="3" stroke-linejoin="round"/>
-    <circle cx="50" cy="36" r="5" fill="#6B4A3A"/><rect x="47" y="43" width="6" height="2.4" rx="1" fill="#9A6F4A"/>
-    <ellipse cx="66" cy="10" rx="6" ry="4.6" fill="#7FB2EC" stroke="#5F8CC8" stroke-width="2"/><circle cx="70" cy="7" r="3.4" fill="#7FB2EC" stroke="#5F8CC8" stroke-width="2"/>
-    <path d="M73 7l4 1.2-4 1.2z" fill="#FFC24D"/><circle cx="70.8" cy="6.2" r=".9" fill="#2E2A3C"/>
-    ${dzHL('M36 30H48')}` },
+    `${SHD(50, 94, 42)}<defs>${LG('hmDft1', [[0, '#C7BFB2'], [.6, '#E3DDD2'], [1, '#F1ECE4']], 1, 0)}${LG('hmDft2', [[0, '#CDEFFC'], [1, '#7FC6E6']])}</defs>
+<path d="M9 72Q50 63 91 72L87 90Q50 96 13 90z" fill="url(#hmDft1)" stroke="#9C9384" stroke-width="1"/><path d="M14 80Q50 74 86 80" stroke="#B3AA9C" stroke-width=".8" fill="none"/>
+<ellipse cx="50" cy="72" rx="41" ry="6" fill="#F4F0E9" stroke="#A79E90" stroke-width=".9"/><ellipse cx="50" cy="72.8" rx="36" ry="4" fill="url(#hmDft2)"/>
+<g class="hm-dz-u-rip"><ellipse cx="50" cy="73" rx="10" ry="1.4" fill="none" stroke="#fff" stroke-width=".7" opacity=".7"/><ellipse cx="30" cy="73.4" rx="5" ry=".8" fill="none" stroke="#fff" stroke-width=".6" opacity=".6"/><ellipse cx="70" cy="73.4" rx="5" ry=".8" fill="none" stroke="#fff" stroke-width=".6" opacity=".6"/></g>
+<path d="M44 46h12l2 26H42z" fill="url(#hmDft1)" stroke="#9C9384" stroke-width=".9"/>
+<path d="M25 44Q50 38 75 44L71 52Q50 57 29 52z" fill="url(#hmDft1)" stroke="#9C9384" stroke-width=".9"/><ellipse cx="50" cy="44" rx="25" ry="3.8" fill="#F4F0E9" stroke="#A79E90" stroke-width=".8"/><ellipse cx="50" cy="44.5" rx="21" ry="2.4" fill="url(#hmDft2)"/>
+<path d="M47 30h6l1 13h-8z" fill="#E7E1D7" stroke="#9C9384" stroke-width=".8"/><circle cx="50" cy="28.6" r="3" fill="#EFEAE2" stroke="#9C9384" stroke-width=".8"/><circle cx="51" cy="27.6" r=".9" fill="#fff"/>
+<g class="hm-dz-u-water" fill="none" stroke="#A8DDF3" stroke-width="1.5" stroke-linecap="round"><path d="M50 26Q40 22 33 43"/><path d="M50 26Q60 22 67 43"/><path d="M27 48Q19 54 17 71"/><path d="M73 48Q81 54 83 71"/></g>
+<path d="M60 47q8 1 10 4" stroke="#fff" stroke-width="1.2" fill="none" opacity=".6"/>` },
+  birdhouse: { n: '小鸟屋', e: '🐦', foot: [.12, .5], max: 2, cat: 'garden', price: 40, w: 5, tip: '有时候会有小鸟停在上面', art:
+    `${SHD(50, 94, 24)}<defs>${LG('hmDbh1', [[0, '#C9925E'], [1, '#E9BC8A']], 1, 0)}${LG('hmDbh2', [[0, '#E86F63'], [1, '#C24F45']])}</defs>
+<path d="M47 94V50h6v44z" fill="url(#hmDbh1)" stroke="#8A5E3A" stroke-width=".9"/><path d="M51.6 52v40" stroke="#F4D3AA" stroke-width=".7"/>
+<path d="M30 48V30l20-14 20 14v18z" fill="url(#hmDbh1)" stroke="#8A5E3A" stroke-width="1"/><path d="M30 48h40v3H30z" fill="#9C6B43"/>
+<path d="M24 32L50 12l26 20-3 3-23-17-23 17z" fill="url(#hmDbh2)" stroke="#9E3D35" stroke-width=".9" stroke-linejoin="round"/><path d="M52 15l20 15" stroke="#FFB0A6" stroke-width="1" opacity=".8"/>
+<circle cx="50" cy="33" r="5" fill="#3D2A1C"/><path d="M46.6 30.4a5 5 0 0 1 6.6-1" stroke="#8A5E3A" stroke-width="1" fill="none"/><path d="M50 42v5" stroke="#8A5E3A" stroke-width="1.6" stroke-linecap="round"/>
+<g class="hm-dz-u-bird"><ellipse cx="60" cy="18" rx="6" ry="4.4" fill="#6FA8DC" stroke="#3F6F9E" stroke-width=".8"/><circle cx="64.6" cy="14.6" r="3.2" fill="#7DB5E6" stroke="#3F6F9E" stroke-width=".8"/><path d="M67.4 14.4l3 1-3 1z" fill="#F4A23A"/><circle cx="65.4" cy="13.8" r=".8" fill="#1E2430"/><path d="M55 19l-5 2 5 0z" fill="#3F6F9E"/><ellipse cx="62" cy="19.6" rx="3" ry="2" fill="#F7E3C6"/></g>` },
   flowerbed: { n: '小花坛', e: '🌷', foot: [.44, 1.2], max: 3, cat: 'garden', price: 60, w: 9, tip: '木头花坛，开满五颜六色的花', art:
-    `${SH}<path d="M10 66H90L86 92H14Z" fill="#C99B74" stroke="#9A6F4A" stroke-width="3" stroke-linejoin="round"/>
-    <path d="M12 76H88M13 84H87" stroke="#A97A50" stroke-width="2"/>
-    <ellipse cx="50" cy="66" rx="40" ry="5" fill="#8A5A3A"/>
-    ${dzLeaf(22, 56, 5, 9, -20)}${dzLeaf(40, 54, 5, 10, 15)}${dzLeaf(60, 56, 5, 9, -15)}${dzLeaf(78, 55, 5, 10, 18)}
-    ${dzFlower(18, 48, 4.4, '#FF8FB3')}${dzFlower(32, 42, 4.6, '#FFD36E', '#fff')}${dzFlower(47, 46, 4.4, '#B89CF0')}${dzFlower(62, 41, 4.6, '#FF6B7A')}${dzFlower(76, 47, 4.4, '#7FC6F5', '#fff')}${dzFlower(86, 56, 3.6, '#FFB36B')}${dzFlower(26, 58, 3.4, '#FFFFFF', '#FFC24D')}
-    ${dzHL('M16 70H34')}` },
-  sakura: { n: '樱花树', e: '🌸', foot: [.12, 1], max: 2, cat: 'garden', price: 150, w: 10, tip: '春天花开得最满，花瓣会飘', art:
-    `${SH}<path d="M44 92L46 56L36 44M48 66L62 50" stroke="#8A5A3A" stroke-width="7" stroke-linecap="round" fill="none"/>
-    <rect x="43" y="56" width="12" height="36" rx="4" fill="#9A6A44" stroke="#73492C" stroke-width="3"/>
-    <circle cx="30" cy="40" r="19" fill="#FFC2D6" stroke="#E58AAB" stroke-width="3"/><circle cx="70" cy="40" r="19" fill="#FFC2D6" stroke="#E58AAB" stroke-width="3"/>
-    <circle cx="50" cy="24" r="22" fill="#FFD0E0" stroke="#E58AAB" stroke-width="3"/><circle cx="50" cy="46" r="17" fill="#FFB8CF" stroke="#E58AAB" stroke-width="3"/>
-    ${[[30, 34], [42, 18], [60, 20], [72, 36], [52, 40], [24, 46], [64, 50]].map(([x, y]) => `<circle cx="${x}" cy="${y}" r="2.6" fill="#FF8FB3"/><circle cx="${x}" cy="${y}" r=".9" fill="#fff"/>`).join('')}
-    <ellipse cx="26" cy="88" rx="3" ry="1.6" fill="#FFC2D6" transform="rotate(-20 26 88)"/><ellipse cx="72" cy="90" rx="3" ry="1.6" fill="#FFC2D6" transform="rotate(25 72 90)"/>
-    ${dzHL('M40 12Q48 6 58 9')}` },
+    `${SHD(50, 94, 44)}<defs>${LG('hmDfb1', [[0, '#B8875A'], [1, '#D9A774']], 1, 0)}</defs>
+<path d="M10 66h80v26H10z" fill="url(#hmDfb1)" stroke="#8A5E3A" stroke-width="1"/><path d="M10 74.6h80M10 83.3h80" stroke="#8A5E3A" stroke-width=".8" opacity=".7"/><path d="M12 68h76" stroke="#F2D1A6" stroke-width="1"/>
+<path d="M8 63h84v4H8z" fill="#C99467" stroke="#8A5E3A" stroke-width=".9"/><path d="M12 64.2h76" stroke="#F6DDB8" stroke-width=".8"/>
+<path d="M12 63q38-6 76 0" fill="#6B4A32"/>
+${dzLf(18, 56, 5, 2, -40)}${dzLf(30, 52, 5.4, 2.1, 30)}${dzLf(44, 55, 5, 2, -20)}${dzLf(58, 52, 5.4, 2.1, 35)}${dzLf(72, 55, 5, 2, -30)}${dzLf(84, 54, 5, 2, 40)}
+<path d="M20 62V48M32 62V42M46 62V46M60 62V40M74 62V46M84 62V50" stroke="#4E9150" stroke-width="1.2"/>
+${dzFl(20, 46, 4, '#FF8FB3')}${dzFl(32, 40, 4.4, '#FFD36E', '#fff')}${dzFl(46, 44, 4, '#B8A6F5')}${dzFl(60, 38, 4.6, '#FF7A7A')}${dzFl(74, 44, 4, '#fff', '#FFC94D')}${dzFl(85, 48, 3.6, '#FF9DBC')}` },
+  sakura: { n: '樱花树', e: '🌸', foot: [.12, 1], max: 2, cat: 'garden', price: 150, w: 12, tip: '春天花开得最满，花瓣会飘', art:
+    `${SHD(50, 94, 30)}<defs>${LG('hmDsk1', [[0, '#6E4A33'], [1, '#9A6C4C']], 1, 0)}</defs>
+<path d="M45 94q2-20 0-34q-6-10-16-14M51 60q8-8 18-10M47 70q-10-4-14-12M53 94q-1-18 1-32" fill="none" stroke="url(#hmDsk1)" stroke-width="6" stroke-linecap="round"/><path d="M52 92q-1-16 1-30" stroke="#B88C69" stroke-width="1.2" fill="none"/>
+<path d="M36 94h22" stroke="#5E3F2B" stroke-width="2" stroke-linecap="round"/>
+<g class="hm-dz-u-bloom"><circle class="hm-dz-u-b3" fill="#F497B6" cx="28" cy="40" r="15"/><circle class="hm-dz-u-b3" fill="#F497B6" cx="72" cy="40" r="14"/><circle class="hm-dz-u-b2" fill="#FFB5CC" cx="40" cy="28" r="17"/><circle class="hm-dz-u-b2" fill="#FFB5CC" cx="62" cy="26" r="16"/><circle class="hm-dz-u-b2" fill="#FFB5CC" cx="22" cy="50" r="10"/><circle class="hm-dz-u-b2" fill="#FFB5CC" cx="80" cy="50" r="10"/><circle class="hm-dz-u-b1" fill="#FFD3E1" cx="54" cy="16" r="12"/><circle class="hm-dz-u-b1" fill="#FFD3E1" cx="70" cy="32" r="10"/><circle class="hm-dz-u-b1" fill="#FFD3E1" cx="42" cy="20" r="9"/><circle class="hm-dz-u-b2" fill="#FFB5CC" cx="50" cy="44" r="13"/>
+<g class="hm-dz-u-b0" fill="#fff" opacity=".85"><circle cx="34" cy="26" r="1.6"/><circle cx="58" cy="14" r="1.6"/><circle cx="74" cy="38" r="1.6"/><circle cx="26" cy="46" r="1.6"/><circle cx="64" cy="44" r="1.6"/><circle cx="46" cy="36" r="1.4"/></g></g>
+<g class="hm-dz-u-snow"><path d="M30 46q-2-6 4-4M62 52q4-4 8-2M44 60q-4-2-2 2" stroke="#fff" stroke-width="2.4" fill="none" stroke-linecap="round"/></g>
+<g class="hm-dz-u-pet"><ellipse cx="30" cy="60" rx="1.6" ry="1" fill="#FFB7CF"/><ellipse cx="66" cy="62" rx="1.6" ry="1" fill="#FFC7DA"/><ellipse cx="78" cy="68" rx="1.4" ry=".9" fill="#FFB7CF"/></g>` },
   bush: { n: '圆圆灌木', e: '🌳', foot: [.3, .8], max: 3, cat: 'garden', price: 50, w: 5, tip: '修成圆球的小灌木，开着小白花', art:
-    `${dzSH(24)}<path d="M34 72H66L62 92H38Z" fill="#E58A5C" stroke="#B9653C" stroke-width="3" stroke-linejoin="round"/><rect x="31" y="68" width="38" height="7" rx="3" fill="#F2A275" stroke="#B9653C" stroke-width="3"/>
-    <rect x="47" y="56" width="6" height="14" fill="#8A5A3A"/>
-    <circle cx="50" cy="36" r="26" fill="#6FBF73" stroke="#3F8F4F" stroke-width="3"/>
-    ${[[38, 26], [58, 22], [64, 40], [44, 46], [30, 38], [54, 34]].map(([x, y]) => `<circle cx="${x}" cy="${y}" r="2.4" fill="#fff"/><circle cx="${x}" cy="${y}" r=".9" fill="#FFD36E"/>`).join('')}
-    ${dzHL('M34 20Q42 13 52 13')}` },
+    `${SHD(50, 94, 38)}<defs><radialGradient id="hmDbu" cx=".66" cy=".28" r=".9"><stop offset="0" stop-color="#9FD38E"/><stop offset=".55" stop-color="#6DAF66"/><stop offset="1" stop-color="#3F7F45"/></radialGradient></defs>
+<path d="M12 90q-6-18 8-28q-2-16 16-18q8-14 24-6q18-4 22 12q14 8 6 26q4 10-6 14z" fill="url(#hmDbu)" stroke="#3B7442" stroke-width="1"/>
+<path d="M28 66q8-6 16 0M52 54q8-6 16 0M40 80q8-5 16 0M64 74q6-5 14 0" stroke="#4E9150" stroke-width="1" fill="none" opacity=".7"/>
+<path d="M58 44q12 2 16 12" stroke="#D4F0C4" stroke-width="2" fill="none" stroke-linecap="round" opacity=".6"/>
+<g class="hm-dz-u-flw">${dzFl(30, 60, 2.2, '#fff', '#FFD36E')}${dzFl(56, 50, 2.2, '#fff', '#FFD36E')}${dzFl(70, 70, 2.2, '#fff', '#FFD36E')}${dzFl(42, 78, 2, '#fff', '#FFD36E')}${dzFl(80, 56, 2, '#fff', '#FFD36E')}</g>` },
   mushlamp: { n: '蘑菇小灯', e: '🍄', foot: [.3, .6], max: 3, cat: 'garden', price: 40, w: 4, glow: true, tip: '两只小蘑菇，晚上会亮', art:
-    `${dzSH(30)}<rect x="27" y="64" width="12" height="28" rx="5" fill="#FFF6EC" stroke="#C9A98A" stroke-width="2.6"/>
-    <path class="hm-bulbglass" d="M14 66Q14 40 33 40Q52 40 52 66Z" fill="#FF8A7A" stroke="#D9574A" stroke-width="3" stroke-linejoin="round"/>
-    <circle cx="24" cy="54" r="3.2" fill="#fff"/><circle cx="36" cy="49" r="3.8" fill="#fff"/><circle cx="44" cy="58" r="2.6" fill="#fff"/>
-    <rect x="62" y="74" width="9" height="18" rx="4" fill="#FFF6EC" stroke="#C9A98A" stroke-width="2.4"/>
-    <path class="hm-bulbglass" d="M54 76Q54 58 66.5 58Q79 58 79 76Z" fill="#FFC24D" stroke="#D9962A" stroke-width="2.8" stroke-linejoin="round"/>
-    <circle cx="61" cy="68" r="2.4" fill="#fff"/><circle cx="71" cy="66" r="2.8" fill="#fff"/>
-    ${dzHL('M20 52Q24 45 31 44')}` },
+    `${SHD(50, 94, 34)}<defs>${LG('hmDml1', [[0, '#FF8A7E'], [1, '#D9473F']])}<radialGradient id="hmDmlg"><stop offset="0" stop-color="#FFE7A8" stop-opacity=".85"/><stop offset="1" stop-color="#FFE7A8" stop-opacity="0"/></radialGradient></defs>
+<ellipse class="hm-dz-u-glow" cx="50" cy="66" rx="48" ry="30" fill="url(#hmDmlg)"/>
+<path d="M30 94V64q0-4 4-4h4q4 0 4 4v30z" fill="#F7EFE2" stroke="#BFAF98" stroke-width=".9"/><path d="M40 64v28" stroke="#fff" stroke-width="1" opacity=".8"/>
+<path d="M12 64Q14 36 36 34Q58 36 60 64z" fill="url(#hmDml1)" stroke="#A8352E" stroke-width="1"/><path d="M14 64q22 6 46 0" fill="#F2D7C0" stroke="#BFAF98" stroke-width=".8"/>
+<circle cx="26" cy="50" r="3.6" fill="#FFF6EC"/><circle cx="40" cy="42" r="3" fill="#FFF6EC"/><circle cx="50" cy="54" r="3.2" fill="#FFF6EC"/><path d="M42 38q10 2 14 12" stroke="#fff" stroke-width="1.8" fill="none" opacity=".55" stroke-linecap="round"/>
+<path d="M64 94V76q0-3 3-3h3q3 0 3 3v18z" fill="#F7EFE2" stroke="#BFAF98" stroke-width=".9"/>
+<path d="M54 76Q56 58 68.5 57Q81 58 83 76z" fill="url(#hmDml1)" stroke="#A8352E" stroke-width="1"/><path d="M56 76q12 4 26 0" fill="#F2D7C0" stroke="#BFAF98" stroke-width=".8"/><circle cx="64" cy="66" r="2.2" fill="#FFF6EC"/><circle cx="74" cy="64" r="2" fill="#FFF6EC"/>` },
   lights: { n: '花园串灯', e: '💡', foot: null, max: 2, cat: 'garden', price: 90, w: 15, glow: true, walk: true, tip: '两根木柱拉一串小灯泡，晚上亮起来', art:
-    `${SH}<rect x="6" y="28" width="5" height="64" rx="2" fill="#B98A5E" stroke="#9A6F4A" stroke-width="2"/><rect x="89" y="28" width="5" height="64" rx="2" fill="#B98A5E" stroke="#9A6F4A" stroke-width="2"/>
-    <path d="M8.5 31Q50 58 91.5 31" stroke="#6B5A4A" stroke-width="1.6" fill="none"/>
-    ${[.1, .22, .34, .46, .58, .7, .82, .92].map((t, i) => { const x = 8.5 + 83 * t, y = 31 + 4 * 27 * t * (1 - t) * 1; const c = ['#FFD36E', '#FF8FB3', '#9ED3F5', '#B5E48C'][i % 4]; return `<path d="M${x.toFixed(1)} ${y.toFixed(1)}v2" stroke="#6B5A4A" stroke-width="1.4"/><ellipse class="hm-bulbglass" cx="${x.toFixed(1)}" cy="${(y + 5.5).toFixed(1)}" rx="2.8" ry="3.8" fill="${c}" stroke="rgba(0,0,0,.18)" stroke-width="1"/>`; }).join('')}
-    ${dzFlower(8.5, 27, 3, '#FF8FB3')}${dzFlower(91.5, 27, 3, '#FFD36E', '#fff')}` },
+    `${SHD(10, 94, 8)}${SHD(90, 94, 8)}<defs>${LG('hmDli1', [[0, '#9C6B43'], [1, '#C99467']], 1, 0)}</defs>
+<path d="M8 94V24h4v70zM88 94V24h4v70z" fill="url(#hmDli1)" stroke="#7A5233" stroke-width=".8"/><path d="M11 26v66M91 26v66" stroke="#E9C59B" stroke-width=".6"/><path d="M7 24h6M87 24h6" stroke="#7A5233" stroke-width="1.6" stroke-linecap="round"/>
+<path d="M10 28Q50 52 90 28" stroke="#4A4A4A" stroke-width=".8" fill="none"/>
+<g class="hm-dz-u-tw"><g><circle cx="20" cy="35.4" r="2.6" fill="#FFD36E"/><circle cx="30" cy="40.6" r="2.6" fill="#FF8FB3"/><circle cx="40" cy="43.8" r="2.6" fill="#8FD3FF"/><circle cx="50" cy="44.9" r="2.6" fill="#FFD36E"/><circle cx="60" cy="43.8" r="2.6" fill="#B6E388"/><circle cx="70" cy="40.6" r="2.6" fill="#FF8FB3"/><circle cx="80" cy="35.4" r="2.6" fill="#8FD3FF"/></g>
+<g fill="#fff" opacity=".8"><circle cx="20.8" cy="34.6" r=".7"/><circle cx="30.8" cy="39.8" r=".7"/><circle cx="40.8" cy="43" r=".7"/><circle cx="50.8" cy="44.1" r=".7"/><circle cx="60.8" cy="43" r=".7"/><circle cx="70.8" cy="39.8" r=".7"/><circle cx="80.8" cy="34.6" r=".7"/></g></g>` },
   pinwheel: { n: '彩色小风车', e: '🌀', foot: null, max: 3, cat: 'garden', price: 30, w: 3.8, walk: true, tip: '有风的时候会转', art:
-    `${dzSH(14)}<rect x="48" y="40" width="4" height="52" fill="#B98A5E"/>
-    <g class="hm-dz-spin"><path d="M50 32L50 8Q64 14 50 32Z" fill="#FF8FB3" stroke="#E0508F" stroke-width="2"/><path d="M50 32L74 32Q68 46 50 32Z" fill="#7FC6F5" stroke="#4F9AD0" stroke-width="2"/>
-    <path d="M50 32L50 56Q36 50 50 32Z" fill="#FFD36E" stroke="#D9A23A" stroke-width="2"/><path d="M50 32L26 32Q32 18 50 32Z" fill="#9FE09A" stroke="#5DB565" stroke-width="2"/></g>
-    <circle cx="50" cy="32" r="3.4" fill="#fff" stroke="#9AA6B8" stroke-width="1.6"/>` },
+    `${SHD(50, 94, 16)}
+<path d="M48.8 94V34h2.4v60z" fill="#E8DCC8" stroke="#A89676" stroke-width=".7"/><path d="M50.6 36v56" stroke="#fff" stroke-width=".5"/>
+<g class="hm-dz-u-pin"><path d="M50 30L50 6Q66 10 50 30z" fill="#FF8FB3" stroke="#D9558C" stroke-width=".8"/><path d="M50 30L74 30Q70 46 50 30z" fill="#FFD36E" stroke="#D9A33A" stroke-width=".8"/><path d="M50 30L50 54Q34 50 50 30z" fill="#8FD3FF" stroke="#4E9CC9" stroke-width=".8"/><path d="M50 30L26 30Q30 14 50 30z" fill="#B6E388" stroke="#6FA84E" stroke-width=".8"/>
+<path d="M52 10q6 4 2 12" stroke="#fff" stroke-width="1.2" fill="none" opacity=".7"/></g><circle cx="50" cy="30" r="2.2" fill="#fff" stroke="#A89676" stroke-width=".8"/>` },
   barrow: { n: '花推车', e: '🌼', foot: [.42, 1.2], max: 1, cat: 'garden', price: 60, w: 8, tip: '一车子的花', art:
-    `${SH}<path d="M10 58H74L66 78H22Z" fill="#7FB2EC" stroke="#5F8CC8" stroke-width="3" stroke-linejoin="round"/>
-    <path d="M74 60L92 70" stroke="#9A6F4A" stroke-width="4" stroke-linecap="round"/><path d="M30 78L26 92M58 78L62 90" stroke="#9A6F4A" stroke-width="3.5" stroke-linecap="round"/>
-    <circle cx="20" cy="82" r="9" fill="#5A5568" stroke="#3A3548" stroke-width="2.5"/><circle cx="20" cy="82" r="3" fill="#C9D3E2"/>
-    ${dzLeaf(22, 52, 4, 8, -25)}${dzLeaf(46, 50, 4, 9, 10)}${dzLeaf(64, 52, 4, 8, 25)}
-    ${dzFlower(18, 48, 4.2, '#FF6B7A')}${dzFlower(31, 44, 4.4, '#FFD36E', '#fff')}${dzFlower(44, 46, 4.2, '#FF8FB3')}${dzFlower(57, 42, 4.4, '#B89CF0')}${dzFlower(68, 50, 4, '#FFFFFF', '#FFC24D')}
-    ${dzHL('M16 62H36')}` },
+    `${SHD(50, 94, 44)}<defs>${LG('hmDba1', [[0, '#C9925E'], [1, '#E7B884']], 1, 0)}</defs>
+<path d="M60 74l32-14" stroke="#8A5E3A" stroke-width="3" stroke-linecap="round"/><path d="M70 76l2 16M58 76l-1 16" stroke="#7A5233" stroke-width="2.4" stroke-linecap="round"/>
+<path d="M14 54h56l-6 24H22z" fill="url(#hmDba1)" stroke="#8A5E3A" stroke-width="1"/><path d="M16 62h52M18 70h48" stroke="#8A5E3A" stroke-width=".8" opacity=".7"/><path d="M16 56h52" stroke="#F4D3AA" stroke-width="1"/>
+<circle cx="26" cy="84" r="9" fill="#5E4330" stroke="#3E2A1D" stroke-width="1"/><circle cx="26" cy="84" r="5" fill="#9C7A5C"/><circle cx="26" cy="84" r="1.6" fill="#3E2A1D"/><path d="M30 77a8 8 0 0 1 4 5" stroke="#B89A7C" stroke-width="1" fill="none"/>
+${dzLf(20, 50, 5, 2, -30)}${dzLf(34, 46, 5, 2, 20)}${dzLf(50, 48, 5, 2, -20)}${dzLf(64, 48, 5, 2, 30)}
+${dzFl(20, 46, 4.4, '#FF8FB3')}${dzFl(32, 40, 4.6, '#FFD36E', '#fff')}${dzFl(44, 46, 4.2, '#fff', '#FFC94D')}${dzFl(56, 40, 4.6, '#FF7A7A')}${dzFl(66, 46, 4, '#B8A6F5')}${dzFl(40, 34, 3.6, '#FF9DBC')}` },
   scarecrow: { n: '稻草人', e: '🌾', foot: [.2, .6], max: 1, cat: 'garden', price: 60, w: 6, tip: '帮你们看着花园', art:
-    `${dzSH(22)}<rect x="47" y="40" width="6" height="52" fill="#9A6F4A"/><rect x="14" y="44" width="72" height="6" rx="3" fill="#9A6F4A"/>
-    <path d="M30 46H70L66 74H34Z" fill="#E8735F" stroke="#B5523A" stroke-width="3" stroke-linejoin="round"/>
-    <path d="M40 46V74M50 46V74M60 46V74M32 56H68M33 65H67" stroke="#B5523A" stroke-width="1.4" opacity=".7"/>
-    <path d="M14 47l-6 -4M14 47l-7 2M14 47l-5 5M86 47l6 -4M86 47l7 2M86 47l5 5" stroke="#E8C46A" stroke-width="2.2" stroke-linecap="round"/>
-    <circle cx="50" cy="32" r="12" fill="#F2D9A0" stroke="#C9A55C" stroke-width="3"/>
-    <circle cx="45" cy="31" r="1.8" fill="#4A3A3A"/><circle cx="55" cy="31" r="1.8" fill="#4A3A3A"/><path d="M44 37q6 4 12 0" stroke="#4A3A3A" stroke-width="1.6" fill="none"/>
-    <path d="M28 24H72" stroke="#C99B4E" stroke-width="5" stroke-linecap="round"/><path d="M38 24Q38 8 50 8Q62 8 62 24Z" fill="#E8C46A" stroke="#C99B4E" stroke-width="3" stroke-linejoin="round"/>
-    <path d="M38 20H62" stroke="#E8735F" stroke-width="3"/>` },
+    `${SHD(50, 94, 22)}<defs>${LG('hmDsc1', [[0, '#7FA6D6'], [1, '#A9C6EA']], 1, 0)}</defs>
+<g class="hm-dz-u-sway"><path d="M48.5 94V30h3v64z" fill="#8A5E3A"/><path d="M14 46h72" stroke="#8A5E3A" stroke-width="3" stroke-linecap="round"/>
+<path d="M34 42h32l4 28H30z" fill="url(#hmDsc1)" stroke="#4F78A8" stroke-width="1"/><path d="M38 42v28M50 42v28M62 42v28M32 52h36M31 62h38" stroke="#E76F6F" stroke-width="1.2" opacity=".55"/>
+<path d="M34 43L16 47l1 6 18-3zM66 43l18 4-1 6-18-3z" fill="url(#hmDsc1)" stroke="#4F78A8" stroke-width=".9"/>
+<path d="M12 46l-4-2M12 49l-5 1M12 52l-4 3M88 46l4-2M88 49l5 1M88 52l4 3M38 70l-2 6M46 70l-1 7M54 70l1 7M62 70l2 6" stroke="#E2B65C" stroke-width="1.6" stroke-linecap="round"/>
+<circle cx="50" cy="32" r="10" fill="#E9D3A8" stroke="#B89A6A" stroke-width="1"/><path d="M45 31l2 2M47 31l-2 2M53 31l2 2M55 31l-2 2M45 37q5 3 10 0" stroke="#5E4330" stroke-width="1" fill="none"/><circle cx="44" cy="35" r="1.6" fill="#F4A3A3" opacity=".7"/><circle cx="56" cy="35" r="1.6" fill="#F4A3A3" opacity=".7"/>
+<path d="M34 25h32l-3-4H37z" fill="#D9B45E" stroke="#A8862E" stroke-width=".9"/><path d="M41 21q1-9 9-9t9 9z" fill="#E7C46E" stroke="#A8862E" stroke-width=".9"/><path d="M41 19h18" stroke="#E76F6F" stroke-width="1.8"/></g>` },
   rosearch: { n: '玫瑰拱门', e: '🌹', foot: null, max: 1, cat: 'garden', price: 120, w: 9.5, walk: true, tip: '可以从下面走过去', art:
-    `${dzSH(40)}<path d="M18 92V40Q18 8 50 8Q82 8 82 40V92" stroke="#FFFFFF" stroke-width="7" fill="none"/>
-    <path d="M18 92V40Q18 8 50 8Q82 8 82 40V92" stroke="#C9D3E2" stroke-width="2" fill="none" transform="translate(0 0)"/>
-    ${[[18, 80], [16, 64], [20, 50], [24, 30], [34, 15], [50, 10], [66, 15], [76, 30], [80, 50], [84, 64], [82, 80]].map(([x, y], i) => dzLeaf(x, y, 5, 3, i * 37, '#6FBF73', '#3F8F4F')).join('')}
-    ${[[17, 72], [20, 56], [21, 38], [29, 21], [42, 11], [58, 11], [71, 21], [79, 38], [80, 56], [83, 72]].map(([x, y], i) => dzRose(x, y, 4, i % 3 ? '#FF5C7A' : '#FF9EB5', i % 3 ? '#D63C5C' : '#E0708F')).join('')}` },
+    `${SHD(14, 94, 8)}${SHD(86, 94, 8)}<defs>${LG('hmDra1', [[0, '#E9E4DA'], [1, '#FFFFFF']], 1, 0)}</defs>
+<path d="M10 94V40Q10 8 50 8Q90 8 90 40V94h-6V40Q84 14 50 14Q16 14 16 40V94z" fill="url(#hmDra1)" stroke="#B5ADA0" stroke-width="1"/>
+<path d="M10 54h6M10 68h6M10 82h6M84 54h6M84 68h6M84 82h6M18 30l-6-4M82 30l6-4M50 8v6" stroke="#B5ADA0" stroke-width="1.2"/>
+<path d="M13 92q-6-20 2-38q4-24 26-36q20-6 34 6q14 12 12 30q4 20-2 36" fill="none" stroke="#4E9150" stroke-width="1.4"/>
+${dzLf(14, 70, 4.4, 1.8, -50)}${dzLf(18, 46, 4.4, 1.8, 40)}${dzLf(30, 20, 4.4, 1.8, -20)}${dzLf(62, 13, 4.4, 1.8, 20)}${dzLf(82, 30, 4.4, 1.8, 60)}${dzLf(86, 58, 4.4, 1.8, -40)}${dzLf(84, 80, 4.4, 1.8, 40)}${dzLf(12, 86, 4, 1.6, 30)}
+${dzRs(13, 60, 3.6)}${dzRs(20, 34, 3.8)}${dzRs(40, 12, 3.6)}${dzRs(56, 10, 3.2, '#FF9DBC')}${dzRs(76, 20, 3.8)}${dzRs(87, 44, 3.6, '#FF9DBC')}${dzRs(86, 70, 3.4)}${dzRs(14, 80, 3.2, '#FF9DBC')}` },
   // ── 屋里 ─────────────────────────────────────────────────────────────────────────────────────────────
   ruground: { n: '圆地毯', e: '🧶', foot: null, max: 2, cat: 'room', price: 50, w: 13, flat: true, tip: '软软的，铺在地上', art:
-    `<ellipse cx="50" cy="84" rx="47" ry="12" fill="#F8B7CC" stroke="#E58AAB" stroke-width="2.5"/>
-    <ellipse cx="50" cy="84" rx="38" ry="9.2" fill="#FFF0E0"/><ellipse cx="50" cy="84" rx="28" ry="6.6" fill="#FFD6A8"/><ellipse cx="50" cy="84" rx="16" ry="3.8" fill="#FFF0E0"/>
-    ${[0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11].map((k) => { const a = k / 12 * Math.PI * 2; return `<circle cx="${(50 + Math.cos(a) * 47).toFixed(1)}" cy="${(84 + Math.sin(a) * 12).toFixed(1)}" r="1.4" fill="#E58AAB"/>`; }).join('')}` },
+    `<defs><radialGradient id="hmDrg" cx=".6" cy=".4" r=".7"><stop offset="0" stop-color="#F6E4D4"/><stop offset="1" stop-color="#E2C3AE"/></radialGradient></defs>
+<ellipse cx="50" cy="83" rx="47" ry="11" fill="url(#hmDrg)" stroke="#C49A82" stroke-width=".9"/><ellipse cx="50" cy="83" rx="37" ry="8.2" fill="none" stroke="#D7A48D" stroke-width="2.2"/><ellipse cx="50" cy="83" rx="25" ry="5.6" fill="#F0C9C0" stroke="#D7A48D" stroke-width="1"/><ellipse cx="50" cy="83" rx="12" ry="2.8" fill="none" stroke="#E2A79C" stroke-width="1.6"/>
+<path d="M30 76q20-3 40 0" stroke="#fff" stroke-width="1.4" fill="none" opacity=".5"/>
+<path d="M8 87l-3 2M14 91l-2 3M24 93.4l-1 3M36 94.6v3M50 95v3M64 94.6v3M76 93.4l1 3M86 91l2 3M92 87l3 2" stroke="#C49A82" stroke-width="1" stroke-linecap="round"/>` },
   rugheart: { n: '爱心地毯', e: '💗', foot: null, max: 2, cat: 'room', price: 60, w: 11, flat: true, tip: '一颗粉色的大爱心', art:
-    `<path d="M50 96C26 88 4 80 6 72C8 64 26 62 50 70C74 62 92 64 94 72C96 80 74 88 50 96Z" fill="#FF8FB3" stroke="#E0508F" stroke-width="2.6" stroke-linejoin="round"/>
-    <path d="M50 90C34 85 18 80 19 74C20 69 34 68 50 74C66 68 80 69 81 74C82 80 66 85 50 90Z" fill="#FFB3CB"/>
-    ${dzHL('M22 72Q30 69 38 71')}` },
-  beanbag: { n: '懒人沙发', e: '🛋️', foot: [.42, 1.2], max: 2, cat: 'room', price: 60, w: 6.5, tip: '一坐就陷进去', art:
-    `${dzSH(36)}<path d="M12 90Q2 72 14 56Q26 40 48 40Q72 40 84 56Q96 72 88 90Z" fill="#FFC24D" stroke="#D9962A" stroke-width="3" stroke-linejoin="round"/>
-    <path d="M26 62Q50 48 74 62Q64 74 50 74Q36 74 26 62Z" fill="#E89A22" opacity=".75"/><path d="M30 62Q50 52 70 62" stroke="#D9962A" stroke-width="2" fill="none"/>
-    <path d="M18 82Q50 94 82 82" stroke="#D9962A" stroke-width="2" fill="none" opacity=".6"/><path d="M72 46q6 6 8 14" stroke="#D9962A" stroke-width="1.8" fill="none" opacity=".6"/>
-    ${dzHL('M22 58Q30 48 42 46')}` },
+    `<defs>${LG('hmDrh', [[0, '#FFC2D4'], [1, '#F08FAE']])}</defs>
+<path d="M50 96Q14 84 10 78Q4 70 16 66Q28 62 50 72Q72 62 84 66Q96 70 90 78Q86 84 50 96z" fill="url(#hmDrh)" stroke="#D9668A" stroke-width="1"/>
+<path d="M50 91Q22 82 18 78Q14 72 22 70Q32 68 50 76Q68 68 78 70Q86 72 82 78Q78 82 50 91z" fill="none" stroke="#fff" stroke-width="1.2" stroke-dasharray="2.4 1.8" opacity=".75"/>
+<path d="M62 69q12-3 18 0" stroke="#fff" stroke-width="1.6" fill="none" opacity=".6" stroke-linecap="round"/>` },
+  beanbag: { n: '懒人沙发', e: '🛋️', foot: [.42, 1.2], max: 2, cat: 'room', price: 60, w: 9, tip: '一坐就陷进去', art:
+    `${SHD(50, 94, 38)}<defs><radialGradient id="hmDbb" cx=".66" cy=".28" r=".85"><stop offset="0" stop-color="#FFD2B4"/><stop offset=".55" stop-color="#F3A27C"/><stop offset="1" stop-color="#CF7350"/></radialGradient></defs>
+<g class="hm-dz-u-bag"><path d="M14 90Q6 72 20 56Q32 40 52 42Q74 44 84 60Q94 76 86 90Q50 98 14 90z" fill="url(#hmDbb)" stroke="#B9623F" stroke-width="1"/>
+<path d="M26 66q18 9 46 3M34 54q10 5 26 3M22 82q28 6 56 0" stroke="#C9704D" stroke-width="1" fill="none" opacity=".55"/><path d="M60 47q14 4 18 13" stroke="#fff" stroke-width="2.4" stroke-linecap="round" fill="none" opacity=".55"/></g>` },
   piano: { n: '小钢琴', e: '🎹', foot: [.44, 1.6], max: 1, cat: 'room', price: 180, w: 11, tip: '立式钢琴和一张小凳子', art:
-    `${SH}<rect x="10" y="18" width="70" height="72" rx="4" fill="#5B3A2E" stroke="#3A2218" stroke-width="3"/>
-    <rect x="8" y="46" width="74" height="10" rx="2" fill="#6E4636" stroke="#3A2218" stroke-width="3"/>
-    <rect x="12" y="48" width="66" height="6" fill="#FFFFFF"/>${[18, 24, 34, 40, 46, 56, 62, 72].map((x) => `<rect x="${x}" y="48" width="2.6" height="3.6" fill="#2E2A3C"/>`).join('')}
-    <rect x="28" y="24" width="20" height="14" rx="1" fill="#FFF6EC" stroke="#C9A98A" stroke-width="1.6"/><path d="M31 29h14M31 33h10" stroke="#9A6F4A" stroke-width="1.2"/>
-    <rect x="14" y="62" width="62" height="24" rx="2" fill="#6E4636" stroke="#3A2218" stroke-width="2"/>
-    <rect x="70" y="70" width="24" height="7" rx="3" fill="#E58AAB" stroke="#B9536F" stroke-width="2.4"/><path d="M74 77V92M90 77V92" stroke="#3A2218" stroke-width="3"/>
-    ${dzHL('M16 22H40')}` },
+    `${SHD(50, 94, 46)}<defs>${LG('hmDpn1', [[0, '#8A5A3C'], [.6, '#A8714B'], [1, '#BD855B']], 1, 0)}${LG('hmDpn2', [[0, '#B47C55'], [1, '#D79D70']])}</defs>
+<path d="M10 22h80v48H10z" fill="url(#hmDpn1)" stroke="#5E3B26" stroke-width="1"/><path d="M8 18h84v5H8z" fill="url(#hmDpn2)" stroke="#5E3B26" stroke-width=".9"/><path d="M10 19.4h80" stroke="#F0C79E" stroke-width=".8"/>
+<rect x="16" y="28" width="68" height="20" rx="1.4" fill="#7A4D33" stroke="#5E3B26" stroke-width=".8"/><path d="M18 30h64" stroke="#C99467" stroke-width=".6" opacity=".7"/>
+<path d="M38 32h24v12H38z" fill="#FBF6EC" stroke="#C9B48F" stroke-width=".6"/><path d="M41 35h18M41 38h18M41 41h12" stroke="#7A6A55" stroke-width=".6"/><circle cx="46" cy="37.4" r=".9" fill="#3A2F2A"/><circle cx="53" cy="40.4" r=".9" fill="#3A2F2A"/>
+<path d="M6 52h88v6H6z" fill="#A8714B" stroke="#5E3B26" stroke-width=".9"/><rect x="8" y="53" width="84" height="5" fill="#FBF8F2" stroke="#BFB3A3" stroke-width=".5"/>
+<path d="M14 53v5M20 53v5M26 53v5M32 53v5M38 53v5M44 53v5M50 53v5M56 53v5M62 53v5M68 53v5M74 53v5M80 53v5M86 53v5" stroke="#C9BEAE" stroke-width=".5"/>
+<path d="M12.4 53h2.6v3h-2.6zM18.4 53h2.6v3h-2.6zM30.4 53h2.6v3h-2.6zM36.4 53h2.6v3h-2.6zM42.4 53h2.6v3h-2.6zM54.4 53h2.6v3h-2.6zM60.4 53h2.6v3h-2.6zM72.4 53h2.6v3h-2.6zM78.4 53h2.6v3h-2.6zM84.4 53h2.6v3h-2.6z" fill="#2B2420"/>
+<path d="M10 58h80v12H10z" fill="url(#hmDpn1)" stroke="#5E3B26" stroke-width=".9"/><path d="M12 70v22M88 70v22" stroke="#5E3B26" stroke-width="3" stroke-linecap="round"/><path d="M20 90h60" stroke="#5E3B26" stroke-width="1.6"/><path d="M42 88h4M54 88h4" stroke="#D4B26A" stroke-width="1.6" stroke-linecap="round"/>
+<path d="M30 78h40l2 4H28z" fill="#E8B985" stroke="#8C6440" stroke-width=".8"/><path d="M28 82h44v3H28z" fill="#C99467"/><path d="M32 85v9M68 85v9" stroke="#8C6440" stroke-width="2" stroke-linecap="round"/><path d="M31 79h36" stroke="#FFE7C4" stroke-width=".7"/>` },
   fireplace: { n: '暖暖壁炉', e: '🔥', foot: [.44, 1.2], max: 1, cat: 'room', price: 160, w: 11, glow: true, tip: '冬天最暖，晚上会亮', art:
-    `${SH}<rect x="8" y="30" width="84" height="62" rx="3" fill="#F2E6D8" stroke="#C9A98A" stroke-width="3"/>
-    <rect x="4" y="24" width="92" height="9" rx="3" fill="#C99B74" stroke="#9A6F4A" stroke-width="3"/>
-    <path d="M26 92V58Q26 44 50 44Q74 44 74 58V92Z" fill="#3A2A2A" stroke="#C9A98A" stroke-width="3"/>
-    <path d="M34 90L66 86M36 86L64 90" stroke="#8A5A3A" stroke-width="4" stroke-linecap="round"/>
-    <path class="hm-bulbglass" d="M38 86Q34 72 44 62Q42 72 50 74Q48 62 56 56Q56 66 62 70Q66 78 62 86Z" fill="#FF9E3D" stroke="#E8601C" stroke-width="2" stroke-linejoin="round"/>
-    <path class="hm-bulbglass" d="M45 86Q43 78 49 72Q50 78 55 80Q57 84 55 86Z" fill="#FFE27A"/>
-    <rect x="14" y="14" width="10" height="10" rx="1" fill="#FFF6EC" stroke="#9A6F4A" stroke-width="1.8"/><path d="M70 24V16M66 18q4 -6 8 0" stroke="#5DB565" stroke-width="2" fill="none"/><path d="M64 24h12l-1 -6h-10z" fill="#E58A5C"/>
-    ${dzHL('M8 27H30')}` },
+    `${SHD(50, 94, 46)}<defs>${LG('hmDfp1', [[0, '#C9BBA9'], [.6, '#E3D8CA'], [1, '#EFE7DC']], 1, 0)}<radialGradient id="hmDfpg" cx=".5" cy=".7" r=".6"><stop offset="0" stop-color="#FFB34D" stop-opacity=".9"/><stop offset="1" stop-color="#FF7A2E" stop-opacity="0"/></radialGradient>${LG('hmDfpf', [[0, '#FFF2A8'], [.5, '#FFB13D'], [1, '#F0552E']])}</defs>
+<ellipse class="hm-dz-u-glow" cx="50" cy="92" rx="50" ry="10" fill="url(#hmDfpg)"/>
+<path d="M12 30h76v64H12z" fill="url(#hmDfp1)" stroke="#9C9080" stroke-width="1"/>
+<path d="M12 44h76M12 58h76M12 72h76M12 86h76M30 30v14M60 30v14M22 44v14M48 44v14M76 44v14M16 58v14M84 58v14M16 72v14M84 72v14M16 86v8M84 86v8" stroke="#B9AC9A" stroke-width=".7"/>
+<path d="M6 24h88v7H6z" fill="#A8714B" stroke="#6B4530" stroke-width="1"/><path d="M8 25.4h84" stroke="#E2B48A" stroke-width=".9"/>
+<path d="M26 94V60q0-12 24-12t24 12v34z" fill="#2E2420" stroke="#6B5E50" stroke-width="1"/><path d="M30 94V61q0-9 20-9t20 9v33" fill="none" stroke="#4A3B33" stroke-width="1"/>
+<path d="M34 90l32-4M34 86l32 4" stroke="#7A4D33" stroke-width="3.4" stroke-linecap="round"/><path d="M35 89.4l30-3.8" stroke="#A8714B" stroke-width="1" stroke-linecap="round"/>
+<g class="hm-dz-u-fire"><path d="M38 88Q34 76 42 68Q42 76 46 76Q44 64 52 56Q52 68 58 72Q60 64 62 66Q66 76 62 88z" fill="url(#hmDfpf)"/><path d="M44 88Q42 80 47 75Q48 81 51 80Q51 72 55 68Q56 78 58 88z" fill="#FFF3B8" opacity=".9"/></g>
+<rect x="20" y="13" width="4" height="11" rx="1" fill="#FBF6EC" stroke="#C9B48F" stroke-width=".6"/><path d="M22 13q-1.6-2.6 0-4q1.6 1.4 0 4z" fill="#FFC94D"/><rect x="76" y="15" width="4" height="9" rx="1" fill="#FBF6EC" stroke="#C9B48F" stroke-width=".6"/><path d="M78 15q-1.6-2.6 0-4q1.6 1.4 0 4z" fill="#FFC94D"/>
+<rect x="42" y="12" width="16" height="12" rx="1" fill="#E7C46E" stroke="#A8862E" stroke-width=".8"/><rect x="44.4" y="14.4" width="11.2" height="7.2" fill="#BFE0F2"/><path d="M49 21l2-3 2 3" stroke="#FF8FB3" stroke-width="1.2" fill="none"/>` },
   wardrobe: { n: '衣柜', e: '🚪', foot: [.44, 1.2], max: 1, cat: 'room', price: 120, w: 9, tip: '两扇门，挂得下你们俩的衣服', art:
-    `${SH}<rect x="14" y="10" width="72" height="80" rx="4" fill="#E9C9A6" stroke="#9A6F4A" stroke-width="3"/>
-    <path d="M10 10H90" stroke="#C99B74" stroke-width="6" stroke-linecap="round"/><path d="M50 14V86" stroke="#9A6F4A" stroke-width="2.4"/>
-    <rect x="20" y="18" width="25" height="40" rx="2" fill="#F2DBC0" stroke="#C9A98A" stroke-width="2"/><rect x="55" y="18" width="25" height="40" rx="2" fill="#F2DBC0" stroke="#C9A98A" stroke-width="2"/>
-    <circle cx="45" cy="54" r="2.2" fill="#9A6F4A"/><circle cx="55" cy="54" r="2.2" fill="#9A6F4A"/>
-    <rect x="20" y="66" width="60" height="16" rx="2" fill="#D9B58E" stroke="#9A6F4A" stroke-width="2"/><rect x="45" y="72" width="10" height="3" rx="1.5" fill="#9A6F4A"/>
-    <path d="M18 90V93M82 90V93" stroke="#9A6F4A" stroke-width="3"/>${dzHL('M24 22V40')}` },
+    `${SHD(50, 94, 40)}<defs>${LG('hmDwr1', [[0, '#C08A5E'], [1, '#DDAA7A']], 1, 0)}${LG('hmDwr2', [[0, '#A9754C'], [1, '#C79566']], 1, 0)}</defs>
+<path d="M16 10h68v80H16z" fill="#5E3F2B" stroke="#5E3B26" stroke-width="1"/>
+<path d="M20 22h60" stroke="#8C6A48" stroke-width="1.4"/><path d="M28 22v4l-4 10h10l-4-10M28 22" fill="#8FB8E8" stroke="#4F78A8" stroke-width=".7"/><path d="M26 26q4-2 6 0l4 30H22z" fill="#8FB8E8" stroke="#4F78A8" stroke-width=".8"/><path d="M42 22v4M38 26q4-2 8 0l6 32H32z" fill="#FFB7CC" stroke="#D9668A" stroke-width=".8"/><path d="M60 22v4M56 26q4-2 8 0l2 26H54z" fill="#F7E3B8" stroke="#BFA06A" stroke-width=".8"/><path d="M72 22v4M68 26q4-2 8 0l1 22H67z" fill="#B6E3C2" stroke="#5E9E70" stroke-width=".8"/>
+<g class="hm-dz-u-dl"><path d="M16 10h34v80H16z" fill="url(#hmDwr2)" stroke="#6B4530" stroke-width="1"/><rect x="20" y="16" width="26" height="30" rx="1.4" fill="none" stroke="#8C5E3E" stroke-width=".9"/><rect x="20" y="52" width="26" height="32" rx="1.4" fill="none" stroke="#8C5E3E" stroke-width=".9"/><circle cx="46" cy="50" r="1.6" fill="#E7C46E" stroke="#A8862E" stroke-width=".5"/></g>
+<g class="hm-dz-u-dr"><path d="M50 10h34v80H50z" fill="url(#hmDwr1)" stroke="#6B4530" stroke-width="1"/><rect x="54" y="16" width="26" height="30" rx="1.4" fill="none" stroke="#9C6B43" stroke-width=".9"/><rect x="54" y="52" width="26" height="32" rx="1.4" fill="none" stroke="#9C6B43" stroke-width=".9"/><circle cx="54" cy="50" r="1.6" fill="#E7C46E" stroke="#A8862E" stroke-width=".5"/><path d="M78 14v72" stroke="#F2CFA4" stroke-width="1" opacity=".7"/></g>
+<path d="M12 5h76v6H12z" fill="#B47C55" stroke="#6B4530" stroke-width=".9"/><path d="M14 6.4h72" stroke="#F0C79E" stroke-width=".8"/><path d="M18 90v4M82 90v4" stroke="#5E3B26" stroke-width="3" stroke-linecap="round"/>` },
   dresser: { n: '梳妆台', e: '🪞', foot: [.42, 1.2], max: 1, cat: 'room', price: 100, w: 8, tip: '一面椭圆镜子和小抽屉', art:
-    `${SH}<ellipse cx="50" cy="28" rx="18" ry="22" fill="#DDEFFA" stroke="#C9A55C" stroke-width="4"/><path d="M42 16Q46 12 52 14" stroke="#fff" stroke-width="3" fill="none" stroke-linecap="round"/>
-    <rect x="12" y="50" width="76" height="10" rx="3" fill="#FFF6EC" stroke="#C9A98A" stroke-width="3"/>
-    <rect x="16" y="60" width="24" height="30" rx="2" fill="#FFE3EC" stroke="#C9A98A" stroke-width="2.4"/><rect x="60" y="60" width="24" height="30" rx="2" fill="#FFE3EC" stroke="#C9A98A" stroke-width="2.4"/>
-    <circle cx="28" cy="70" r="1.8" fill="#C9A98A"/><circle cx="28" cy="80" r="1.8" fill="#C9A98A"/><circle cx="72" cy="70" r="1.8" fill="#C9A98A"/><circle cx="72" cy="80" r="1.8" fill="#C9A98A"/>
-    <rect x="72" y="40" width="7" height="10" rx="2" fill="#FFB3CB" stroke="#E0508F" stroke-width="1.6"/><circle cx="75.5" cy="38" r="2" fill="#FFD6E2"/>
-    <path d="M22 50V44M20 46q2 -6 4 0" stroke="#5DB565" stroke-width="1.6" fill="none"/><circle cx="22" cy="42" r="2.6" fill="#FF8FB3"/>` },
+    `${SHD(50, 94, 40)}<defs>${LG('hmDds1', [[0, '#E6D2C0'], [1, '#FBF1E6']], 1, 0)}${LG('hmDds2', [[0, '#D8EEF8'], [.5, '#B7D9EC'], [1, '#E8F5FB']], 1, 1)}</defs>
+<ellipse cx="50" cy="28" rx="20" ry="24" fill="#E7C46E" stroke="#A8862E" stroke-width="1"/><ellipse cx="50" cy="28" rx="16.4" ry="20.4" fill="url(#hmDds2)"/><path d="M40 16q4-6 10-8M56 36q6-6 6-14" stroke="#fff" stroke-width="2" fill="none" opacity=".7" stroke-linecap="round"/>
+<g class="hm-dz-u-spk" fill="#fff"><path d="M58 18l1 3 3 1-3 1-1 3-1-3-3-1 3-1z"/><path d="M42 34l.7 2 2 .7-2 .7-.7 2-.7-2-2-.7 2-.7z"/></g>
+<path d="M44 52h12v4H44z" fill="#C9A86A"/>
+<path d="M12 56h76v4H12z" fill="#FBF1E6" stroke="#B9A48E" stroke-width=".9"/><path d="M14 60h72v24H14z" fill="url(#hmDds1)" stroke="#B9A48E" stroke-width=".9"/><path d="M14 72h72M50 60v24" stroke="#B9A48E" stroke-width=".8"/><circle cx="44" cy="66" r="1.4" fill="#C9A86A"/><circle cx="56" cy="66" r="1.4" fill="#C9A86A"/><circle cx="44" cy="78" r="1.4" fill="#C9A86A"/><circle cx="56" cy="78" r="1.4" fill="#C9A86A"/>
+<path d="M18 84v10M82 84v10" stroke="#B9A48E" stroke-width="2.4" stroke-linecap="round"/>
+<path d="M20 50h6l1 6h-8z" fill="#FFB7CC" stroke="#D9668A" stroke-width=".6"/><rect x="21.6" y="46" width="2.8" height="4" fill="#E7C46E"/><path d="M72 48h8v8h-8z" fill="#B8A6F5" stroke="#7E6CC4" stroke-width=".6" rx="2"/><rect x="74.6" y="45" width="2.8" height="3" fill="#E7C46E"/>` },
   desk: { n: '小书桌', e: '📚', foot: [.44, 1.4], max: 1, cat: 'room', price: 100, w: 10, tip: '一盏台灯、一摞书、一盆小花', art:
-    `<ellipse cx="50" cy="94" rx="42" ry="5.5" fill="rgba(60,30,20,.2)"/><rect x="8" y="52" width="84" height="8" rx="3" fill="#D6AE86" stroke="#9A6F4A" stroke-width="3"/><rect x="12" y="60" width="6" height="32" fill="#B98A5E"/><rect x="82" y="60" width="6" height="32" fill="#B98A5E"/><rect x="58" y="60" width="22" height="18" rx="2" fill="#C99B74" stroke="#9A6F4A" stroke-width="2"/><rect x="66" y="67" width="6" height="2.4" rx="1" fill="#9A6F4A"/><path d="M36 50.5Q43 46.5 49 49.5Q55 46.5 62 50.5V52H36Z" fill="#FFFDF6" stroke="#C9B79A" stroke-width="1.6" stroke-linejoin="round"/><path d="M49 49.5V52" stroke="#C9B79A" stroke-width="1.2"/><path d="M39.5 50h6M52.5 50h6" stroke="#D9CBB4" stroke-width="1"/><rect x="63.5" y="44" width="6" height="8" rx="1.4" fill="#8FB8FF" stroke="#5E86C8" stroke-width="1.5"/><path d="M65 44V38.5M67 44V37M68.6 44V39.5" stroke="#FFB84D" stroke-width="1.4" stroke-linecap="round"/><path d="M76 52V36L84 30" stroke="#5A5568" stroke-width="2.4" fill="none"/><path class="hm-bulbglass" d="M80 26L92 32L86 38Z" fill="#FFE9A8" stroke="#D9B45C" stroke-width="2"/><rect x="12" y="42" width="16" height="4" rx="1" fill="#7FB2EC"/><rect x="13" y="46" width="15" height="3.5" rx="1" fill="#FF8FB3"/><rect x="12" y="38.5" width="14" height="3.5" rx="1" fill="#9FE09A"/><rect x="29.5" y="45" width="5.5" height="7" rx="1.2" fill="#E9A07A" stroke="#B9724F" stroke-width="1.4"/><ellipse cx="32.2" cy="41.6" rx="2.6" ry="4" fill="#7CC27F" stroke="#3F8F4F" stroke-width="1.2"/><path d="M12 54H30" stroke="#fff" stroke-width="2.5" fill="none" stroke-linecap="round" opacity=".7"/>` },
+    `${SHD(50, 94, 46)}<defs>${LG('hmDdk1', [[0, '#B47C55'], [1, '#D7A274']], 1, 0)}<radialGradient id="hmDdkg"><stop offset="0" stop-color="#FFE7A8" stop-opacity=".8"/><stop offset="1" stop-color="#FFE7A8" stop-opacity="0"/></radialGradient></defs>
+<circle class="hm-dz-u-glow" cx="24" cy="44" r="22" fill="url(#hmDdkg)"/>
+<path d="M8 54h84v5H8z" fill="#D9A56E" stroke="#8C6440" stroke-width=".9"/><path d="M10 55.4h80" stroke="#FFE2BC" stroke-width=".8"/><path d="M62 59h28v18H62z" fill="url(#hmDdk1)" stroke="#8C6440" stroke-width=".9"/><path d="M62 68h28" stroke="#8C6440" stroke-width=".8"/><path d="M73 63.4h6M73 72.4h6" stroke="#F2D1A6" stroke-width="1.6" stroke-linecap="round"/>
+<path d="M12 59v35M88 77v17M64 77v17" stroke="#8C6440" stroke-width="2.6" stroke-linecap="round"/>
+<path d="M22 54l2-3h6l2 3z" fill="#7E858D"/><path d="M27 51l-6-14 10-6" stroke="#7E858D" stroke-width="1.8" fill="none" stroke-linecap="round"/><path d="M26 28l12-4 4 8-12 4z" fill="#F4A3A3" stroke="#C26A6A" stroke-width=".8"/>
+<path d="M44 54v-5h16v5zM45 49v-4h14v4zM43 45v-4h15v4z" fill="#8FB8E8" stroke="#4F78A8" stroke-width=".6"/><path d="M45 49v-4h14v4z" fill="#FF9DBC" stroke="#D9668A" stroke-width=".6"/><path d="M43 45v-4h15v4z" fill="#F7E3B8" stroke="#BFA06A" stroke-width=".6"/>
+<path d="M72 54l1-7h8l1 7z" fill="#E8B985" stroke="#8C6440" stroke-width=".7"/>${dzLf(74, 44, 3, 1.4, -30)}${dzLf(80, 43, 3, 1.4, 30)}${dzFl(77, 40, 2, '#FF8FB3')}
+<path d="M26 70h22l2 4H24z" fill="#D9A56E" stroke="#8C6440" stroke-width=".8"/><path d="M28 74v20M46 74v20" stroke="#8C6440" stroke-width="2" stroke-linecap="round"/><path d="M28 62h18v8H28z" fill="#C99467" stroke="#8C6440" stroke-width=".8"/>` },
   speaker: { n: '小音箱', e: '🔊', foot: [.26, .6], max: 1, cat: 'room', price: 120, w: 6.6, tip: '放歌的时候声音从这里出来：走得越近越大声', art:
     `<ellipse cx="50" cy="94" rx="24" ry="3.1" fill="rgba(60,30,20,.2)"/><rect x="24" y="12" width="52" height="80" rx="10" fill="#E2B27C" stroke="#9A6F4A" stroke-width="3"/><rect x="30" y="18" width="40" height="68" rx="7" fill="#6B5A80" stroke="#463A5A" stroke-width="2"/><path d="M33 24H67" stroke="#5E4F72" stroke-width=".8" opacity=".55"/><path d="M33 28H67" stroke="#5E4F72" stroke-width=".8" opacity=".55"/><path d="M33 32H67" stroke="#5E4F72" stroke-width=".8" opacity=".55"/><path d="M33 36H67" stroke="#5E4F72" stroke-width=".8" opacity=".55"/><path d="M33 40H67" stroke="#5E4F72" stroke-width=".8" opacity=".55"/><path d="M33 44H67" stroke="#5E4F72" stroke-width=".8" opacity=".55"/><path d="M33 48H67" stroke="#5E4F72" stroke-width=".8" opacity=".55"/><path d="M33 52H67" stroke="#5E4F72" stroke-width=".8" opacity=".55"/><path d="M33 56H67" stroke="#5E4F72" stroke-width=".8" opacity=".55"/><path d="M33 60H67" stroke="#5E4F72" stroke-width=".8" opacity=".55"/><path d="M33 64H67" stroke="#5E4F72" stroke-width=".8" opacity=".55"/><path d="M33 68H67" stroke="#5E4F72" stroke-width=".8" opacity=".55"/><path d="M33 72H67" stroke="#5E4F72" stroke-width=".8" opacity=".55"/><path d="M33 76H67" stroke="#5E4F72" stroke-width=".8" opacity=".55"/><path d="M33 80H67" stroke="#5E4F72" stroke-width=".8" opacity=".55"/><circle cx="50" cy="33" r="8" fill="#85739C" stroke="#463A5A" stroke-width="2"/><circle cx="50" cy="33" r="3.4" fill="#E3D8F2"/><g class="hm-av-woof"><circle cx="50" cy="61" r="16" fill="#85739C" stroke="#463A5A" stroke-width="2.4"/><circle cx="50" cy="61" r="10.5" fill="#9786AE"/><circle cx="50" cy="61" r="5" fill="#E3D8F2"/></g><path transform="translate(50 80.5) scale(0.9)" d="M0 4.6C-2.6 2.7-4.6 1-3.5-.9c.9-1.4 2.9-1.2 3.5.3.6-1.5 2.6-1.7 3.5-.3C4.6 1 2.6 2.7 0 4.6z" fill="#FF8FB3"/><circle class="hm-av-led" cx="65.5" cy="22.5" r="2" fill="#B9B0C8"/><rect x="28" y="91" width="7" height="3" rx="1.2" fill="#9A6F4A"/><rect x="65" y="91" width="7" height="3" rx="1.2" fill="#9A6F4A"/><path d="M29 16H45" stroke="#fff" stroke-width="2.5" fill="none" stroke-linecap="round" opacity=".7"/>` },
   computer: { n: '小电脑', e: '💻', foot: [.44, 1.4], max: 1, cat: 'room', price: 200, w: 12.5, tip: '听歌、放你们的照片、重看小电影、一起看视频', art:
     `<defs><linearGradient id="hmavsv" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#FFC9DC"/><stop offset="1" stop-color="#C8C2F5"/></linearGradient></defs><ellipse cx="50" cy="94" rx="42" ry="5.5" fill="rgba(60,30,20,.2)"/><path d="M15 66V92M85 66V92" stroke="#A7B1C2" stroke-width="4" stroke-linecap="round"/><rect x="60" y="66" width="21" height="12" rx="2" fill="#F1F4F8" stroke="#A7B1C2" stroke-width="2"/><rect x="67.5" y="71" width="6" height="2" rx="1" fill="#A7B1C2"/><rect x="8" y="59.5" width="84" height="7" rx="3" fill="#FFFFFF" stroke="#A7B1C2" stroke-width="2.6"/><path d="M45 50h10l2 6h-14z" fill="#E58AAB"/><rect x="40" y="55" width="20" height="2.6" rx="1.2" fill="#D9739A"/><rect x="19" y="10" width="62" height="42" rx="7" fill="#F8B7CC" stroke="#E58AAB" stroke-width="3"/><g class="hm-av-scr" data-k="saver"><rect x="24" y="15" width="52" height="32" rx="3" fill="url(#hmavsv)"/><path transform="translate(50 28) scale(2.1)" d="M0 4.6C-2.6 2.7-4.6 1-3.5-.9c.9-1.4 2.9-1.2 3.5.3.6-1.5 2.6-1.7 3.5-.3C4.6 1 2.6 2.7 0 4.6z" fill="#FF6F9F"/><circle cx="32" cy="21" r="1.2" fill="#fff"/><circle cx="68" cy="23" r="1" fill="#fff"/><circle cx="62" cy="40" r="1.1" fill="#fff"/><circle cx="35" cy="39" r=".9" fill="#fff"/></g><rect x="23" y="55.6" width="27" height="4.2" rx="1.6" fill="#EEF2F7" stroke="#A7B1C2" stroke-width="1.3"/><path d="M26 57.7h21" stroke="#C9D3E2" stroke-width="1.2" stroke-dasharray="1.8 1.2"/><ellipse cx="63" cy="57.6" rx="3.3" ry="2.3" fill="#EEF2F7" stroke="#A7B1C2" stroke-width="1.3"/><rect x="74" y="49" width="9" height="10.4" rx="2" fill="#FFF3D6" stroke="#D9B45C" stroke-width="1.8"/><path d="M83 52.5q3.6 0 3.6 2.6t-3.6 2.6" fill="none" stroke="#D9B45C" stroke-width="1.8"/><path d="M77 46q-1.4-2 0-4M80 46.5q-1.4-2 0-4" stroke="#C9D3E2" stroke-width="1.2" fill="none" stroke-linecap="round"/><rect x="11" y="51" width="7" height="8.4" rx="1.6" fill="#E9A07A" stroke="#B9724F" stroke-width="1.6"/><ellipse cx="14.5" cy="47" rx="3" ry="5" fill="#7CC27F" stroke="#3F8F4F" stroke-width="1.4"/><path d="M24 13.5H40" stroke="#fff" stroke-width="2.5" fill="none" stroke-linecap="round" opacity=".7"/>` },
-  rocker: { n: '摇椅', e: '🪑', foot: [.4, 1.2], max: 1, cat: 'room', price: 80, w: 7, tip: '坐上去会慢慢摇', art:
-    `${dzSH(34)}<path d="M14 88Q50 98 86 86" stroke="#9A6F4A" stroke-width="5" fill="none" stroke-linecap="round"/>
-    <path d="M24 90L28 62M70 90L66 62M30 30L26 62M30 30L66 30" stroke="#B98A5E" stroke-width="4.5" stroke-linecap="round"/>
-    <path d="M30 32L30 58M38 32V58M46 32V58M54 32V58M62 32V58" stroke="#C99B74" stroke-width="3"/>
-    <rect x="22" y="56" width="52" height="9" rx="4" fill="#9ED3F5" stroke="#5F9FCB" stroke-width="2.6"/>
-    <path d="M22 60L14 58M74 60L80 56" stroke="#B98A5E" stroke-width="4" stroke-linecap="round"/>` },
+  rocker: { n: '摇椅', e: '🪑', foot: [.4, 1.2], max: 1, cat: 'room', price: 80, w: 9, tip: '坐上去会慢慢摇', art:
+    `${SHD(50, 94, 36)}<defs>${LG('hmDrk1', [[0, '#A8764C'], [1, '#D2A06F']], 1, 0)}${LG('hmDrk2', [[0, '#FBE2D0'], [1, '#EDB79C']])}</defs>
+<g class="hm-dz-u-rock"><path d="M12 89Q50 98 88 89" fill="none" stroke="#7E5434" stroke-width="3.4" stroke-linecap="round"/><path d="M13 88.4Q50 97 87 88.4" fill="none" stroke="#C99467" stroke-width=".9" stroke-linecap="round"/>
+<path d="M26 92V64M74 92V64" stroke="#8A5E3A" stroke-width="3" stroke-linecap="round"/>
+<path d="M28 64V20M72 64V20" stroke="url(#hmDrk1)" stroke-width="3.6" stroke-linecap="round"/>
+<path d="M26 21Q50 12 74 21" stroke="#A8764C" stroke-width="5" fill="none" stroke-linecap="round"/><path d="M29 19Q50 11.6 71 19" stroke="#ECC596" stroke-width="1" fill="none"/>
+<path d="M39 22v34M50 20v36M61 22v34" stroke="#B9875B" stroke-width="3"/><path d="M40 23v32M51 21v34M62 23v32" stroke="#E7C095" stroke-width=".8"/>
+<path d="M17 50h12M71 50h12" stroke="#A8764C" stroke-width="3.4" stroke-linecap="round"/><path d="M19 51v16M81 51v16" stroke="#8A5E3A" stroke-width="2.4"/>
+<path d="M22 60h56l3 7H19z" fill="#C99467" stroke="#8A5E3A" stroke-width="1"/><path d="M25 55q25-4 50 0l2 6q-27 3-54 0z" fill="url(#hmDrk2)" stroke="#CF9479" stroke-width=".9"/><path d="M30 56.4q18-2.4 36 0" stroke="#fff" stroke-width="1" fill="none" opacity=".7"/>
+<rect x="19" y="67" width="62" height="4" rx="1" fill="#9C6B43"/></g>` },
   cattree: { n: '猫爬架', e: '🐈', foot: [.36, 1], max: 1, cat: 'room', price: 70, w: 6, tip: '宠物最喜欢待在最上面', art:
-    `${dzSH(30)}<rect x="22" y="82" width="56" height="10" rx="3" fill="#EADBC8" stroke="#C9A98A" stroke-width="2.6"/>
-    <rect x="30" y="40" width="9" height="42" fill="#D9B98C" stroke="#B5925F" stroke-width="2"/><rect x="60" y="56" width="9" height="26" fill="#D9B98C" stroke="#B5925F" stroke-width="2"/>
-    ${[44, 50, 56, 62, 68, 74].map((y) => `<path d="M30 ${y}H39" stroke="#B5925F" stroke-width="1.2"/>`).join('')}
-    <rect x="50" y="50" width="30" height="7" rx="3" fill="#EADBC8" stroke="#C9A98A" stroke-width="2.4"/>
-    <rect x="18" y="32" width="34" height="9" rx="4" fill="#EADBC8" stroke="#C9A98A" stroke-width="2.6"/>
-    <path d="M22 32Q22 16 35 16Q48 16 48 32Z" fill="#F8B7CC" stroke="#E58AAB" stroke-width="2.6"/><ellipse cx="35" cy="30" rx="9" ry="4" fill="#FFE3EC"/>
-    <path d="M74 57V70" stroke="#9A6F4A" stroke-width="1.2"/><circle cx="74" cy="72" r="3.4" fill="#FF8FB3" stroke="#E0508F" stroke-width="1.4"/>` },
+    `${SHD(50, 94, 40)}<defs>${LG('hmDct1', [[0, '#D9C2A0'], [1, '#F0DFC4']], 1, 0)}</defs>
+<path d="M14 86h72v8H14z" fill="#B8A6F5" stroke="#7E6CC4" stroke-width="1"/><path d="M16 87.4h68" stroke="#DCD3FF" stroke-width="1"/>
+<path d="M24 86V50M70 86V30" stroke="url(#hmDct1)" stroke-width="7"/><path d="M20 54l8 4M20 62l8 4M20 70l8 4M20 78l8 4M66 36l8 4M66 46l8 4M66 56l8 4M66 66l8 4M66 76l8 4" stroke="#B89A6A" stroke-width=".9"/>
+<path d="M10 46h30v5H10z" fill="#B8A6F5" stroke="#7E6CC4" stroke-width=".9"/><path d="M54 24h32v5H54z" fill="#B8A6F5" stroke="#7E6CC4" stroke-width=".9"/>
+<path d="M38 70h26v16H38z" fill="#C9B8F8" stroke="#7E6CC4" stroke-width=".9"/><circle cx="51" cy="78" r="5" fill="#5E4E8A"/><circle cx="34" cy="56" r="3" fill="#FF8FB3" stroke="#D9558C" stroke-width=".7"/><path d="M34 51v-5" stroke="#999" stroke-width=".6"/>` },
   monstera: { n: '龟背竹', e: '🪴', foot: [.3, .7], max: 3, cat: 'room', price: 50, w: 6.5, tip: '裂开的大叶子，屋里一下子绿了', art:
-    `${dzSH(26)}<path d="M34 72H66L62 92H38Z" fill="#FFF6EC" stroke="#C9A98A" stroke-width="3" stroke-linejoin="round"/><rect x="31" y="68" width="38" height="7" rx="3" fill="#FFF6EC" stroke="#C9A98A" stroke-width="3"/>
-    <path d="M50 70Q46 56 30 46M50 70Q56 54 72 44M50 70V36" stroke="#3F8F4F" stroke-width="2.6" fill="none"/>
-    ${dzMon(28, 42, 1, -50, '#5DB565')}${dzMon(72, 40, 1, 48, '#5DB565')}${dzMon(50, 26, 1.12, 0, '#6CC274')}` },
+    `${SHD(50, 94, 26)}<defs>${LG('hmDms1', [[0, '#D9C9B4'], [1, '#F4EADC']], 1, 0)}<radialGradient id="hmDms2" cx=".66" cy=".3" r=".8"><stop offset="0" stop-color="#8FCB7E"/><stop offset="1" stop-color="#3F8A4A"/></radialGradient></defs>
+<path d="M50 72q-2-20-16-36M50 72q2-24 18-40M50 72q-8-12-28-14M50 72q8-10 26-10M50 72v-36" stroke="#4E8F4E" stroke-width="1.6" fill="none"/>
+<path d="M34 36q-16-8-22 6q8 10 22-6zM68 32q14-10 22 2q-8 12-22-2zM22 58q-14 2-14 12q14 2 14-12zM76 62q14-2 16 8q-14 6-16-8zM50 36q-10-18 2-30q12 12-2 30z" fill="url(#hmDms2)" stroke="#336F3C" stroke-width=".9"/>
+<path d="M20 38l6-2M18 42l7 0M76 28l6 2M80 34l5 3M14 66l6-2M84 66l-6-2M48 20l4 0M48 26l4 0" stroke="#F4EADC" stroke-width="1.6" stroke-linecap="round"/>
+<path d="M34 72h32l-4 22H38z" fill="url(#hmDms1)" stroke="#A89676" stroke-width="1"/><path d="M32 70h36v5H32z" fill="#E9DCC8" stroke="#A89676" stroke-width=".9"/><path d="M60 76l-2 16" stroke="#fff" stroke-width="1.2" opacity=".6"/>` },
   aquarium: { n: '鱼缸', e: '🐠', foot: [.44, 1.2], max: 1, cat: 'room', price: 150, w: 9, tip: '小鱼在里面游来游去', art:
-    `${SH}<rect x="12" y="62" width="76" height="30" rx="3" fill="#C99B74" stroke="#9A6F4A" stroke-width="3"/><path d="M50 64V90" stroke="#9A6F4A" stroke-width="2"/>
-    <rect x="14" y="22" width="72" height="40" rx="3" fill="#9ED3F5" fill-opacity=".85" stroke="#6FA9D0" stroke-width="3"/>
-    <rect x="12" y="18" width="76" height="6" rx="2" fill="#5A5568"/>
-    <path d="M18 60Q22 46 20 38M24 60Q30 50 26 42M76 60Q72 48 78 40" stroke="#5DB565" stroke-width="3" fill="none" stroke-linecap="round"/>
-    <path d="M14 58Q50 54 86 58V60H14Z" fill="#E8D3A8"/>
-    <path class="hm-dz-fish" d="M44 38q8 -6 16 0q-8 6 -16 0zM60 38l6 -4v8z" fill="#FF9E3D"/><circle cx="47" cy="37.5" r="1" fill="#2E2A3C"/>
-    <path d="M30 48q5 -4 10 0q-5 4 -10 0zM40 48l4 -3v6z" fill="#FF8FB3"/>
-    <circle cx="66" cy="30" r="1.6" fill="none" stroke="#fff" stroke-width="1"/><circle cx="69" cy="26" r="1.1" fill="none" stroke="#fff" stroke-width="1"/>
-    ${dzHL('M18 28V40')}` },
-  cafe: { n: '早餐小圆桌', e: '☕', foot: [.42, 1.4], max: 1, cat: 'room', price: 70, w: 8, tip: '两杯咖啡、一枝花', art:
-    `${SH}<ellipse cx="50" cy="56" rx="30" ry="7" fill="#FFFFFF" stroke="#9AA6B8" stroke-width="3"/><path d="M50 62V90M38 92H62" stroke="#9AA6B8" stroke-width="4" stroke-linecap="round"/>
-    <path d="M34 50h10v-8h-10z" fill="#FFF6EC" stroke="#C9A98A" stroke-width="1.8"/><path d="M44 44q4 0 4 3q0 3 -4 3" stroke="#C9A98A" stroke-width="1.6" fill="none"/>
-    <path d="M58 50h10v-8h-10z" fill="#FFE3EC" stroke="#E58AAB" stroke-width="1.8"/><path d="M68 44q4 0 4 3q0 3 -4 3" stroke="#E58AAB" stroke-width="1.6" fill="none"/>
-    <path d="M37 38q2 -4 0 -8M41 38q2 -4 0 -8M61 38q2 -4 0 -8M65 38q2 -4 0 -8" stroke="#C9D3E2" stroke-width="1.6" fill="none"/>
-    <path d="M50 52V34" stroke="#5DB565" stroke-width="1.8"/><path d="M47 52h6l-1 -6h-4z" fill="#BFE3F5" stroke="#8FB9D0" stroke-width="1.4"/>${dzFlower(50, 31, 2.6, '#FF6B7A')}
-    <rect x="10" y="70" width="16" height="5" rx="2" fill="#F8B7CC" stroke="#E58AAB" stroke-width="2"/><path d="M13 75V92M23 75V92" stroke="#B98A5E" stroke-width="2.6"/>
-    <rect x="74" y="70" width="16" height="5" rx="2" fill="#F8B7CC" stroke="#E58AAB" stroke-width="2"/><path d="M77 75V92M87 75V92" stroke="#B98A5E" stroke-width="2.6"/>` },
+    `${SHD(50, 94, 42)}<defs>${LG('hmDaq1', [[0, '#BFE8F8'], [1, '#5FAED6']])}</defs>
+<path d="M14 72h72v22H14z" fill="#A8714B" stroke="#6B4530" stroke-width="1"/><path d="M16 74h68" stroke="#E2B48A" stroke-width=".8"/><path d="M50 74v18" stroke="#6B4530" stroke-width=".8"/>
+<rect x="12" y="26" width="76" height="46" rx="2" fill="url(#hmDaq1)" stroke="#6E8FA3" stroke-width="1.2"/><path d="M12 30h76" stroke="#E8F7FD" stroke-width="1.4" opacity=".8"/>
+<path d="M14 72q10-6 20-2t20-2 20 2 12-2v4H14z" fill="#E7D3A8"/><path d="M22 70q-4-14 2-24M26 70q4-10 0-20M72 70q4-14-2-22M76 70q-2-10 2-16" stroke="#4E9150" stroke-width="2" fill="none" stroke-linecap="round"/>
+<g class="hm-dz-u-fish"><path d="M40 46q6-5 12 0q-6 5-12 0zM52 46l4-3v6z" fill="#FF9A4D" stroke="#C9631F" stroke-width=".6"/><circle cx="43" cy="45.4" r=".7" fill="#1E2430"/></g>
+<g class="hm-dz-u-fish2"><path d="M60 58q5-4 10 0q-5 4-10 0zM60 58l-3-2.4v4.8z" fill="#FFD36E" stroke="#C99A2E" stroke-width=".6"/><circle cx="67.4" cy="57.4" r=".6" fill="#1E2430"/></g>
+<g class="hm-dz-u-bub" fill="none" stroke="#fff" stroke-width=".6" opacity=".8"><circle cx="34" cy="50" r="1.2"/><circle cx="35" cy="42" r=".9"/><circle cx="33" cy="35" r=".7"/></g>
+<path d="M70 28l12 40" stroke="#fff" stroke-width="3" opacity=".22"/>` },
+  cafe: { n: '早餐小圆桌', e: '☕', foot: [.42, 1.4], max: 1, cat: 'room', price: 70, w: 15, tip: '两杯咖啡、一枝花', art:
+    `${SHD(50, 94, 44)}<defs>${LG('hmDcf1', [[0, '#3E4650'], [1, '#626C78']], 1, 0)}</defs>
+<path d="M14 52v40M12 52h4" stroke="#3E4650" stroke-width="2" stroke-linecap="round"/><path d="M14 52q-4 8 0 22" stroke="#626C78" stroke-width="1.4" fill="none"/><path d="M14 74h14l1.4 3H14z" fill="#E8B985" stroke="#8C6440" stroke-width=".8"/><path d="M15 77v15M28 77v15" stroke="#3E4650" stroke-width="1.6" stroke-linecap="round"/>
+<path d="M86 52v40M84 52h4" stroke="#3E4650" stroke-width="2" stroke-linecap="round"/><path d="M86 52q4 8 0 22" stroke="#626C78" stroke-width="1.4" fill="none"/><path d="M86 74H72l-1.4 3H86z" fill="#F2C896" stroke="#8C6440" stroke-width=".8"/><path d="M85 77v15M72 77v15" stroke="#3E4650" stroke-width="1.6" stroke-linecap="round"/>
+<ellipse cx="50" cy="64" rx="15" ry="2.8" fill="#FBF8F2" stroke="#AFA494" stroke-width=".8"/><path d="M35 64v1.6q15 3.6 30 0V64" fill="#E3DACC" stroke="#AFA494" stroke-width=".7"/><path d="M50 67v24M44 92h12" stroke="url(#hmDcf1)" stroke-width="2" stroke-linecap="round"/>
+<path d="M39 58h7l-.6 5h-5.8zM54 58h7l-.6 5h-5.8z" fill="#fff" stroke="#BFB3A3" stroke-width=".7"/><path d="M46 59.4q2 0 2 1.4t-2 1.4M61 59.4q2 0 2 1.4t-2 1.4" stroke="#BFB3A3" stroke-width=".7" fill="none"/><ellipse cx="42.5" cy="58.2" rx="3.3" ry=".8" fill="#7A4D33"/><ellipse cx="57.5" cy="58.2" rx="3.3" ry=".8" fill="#7A4D33"/>
+<g class="hm-dz-u-steam" fill="none" stroke="#fff" stroke-width="1" stroke-linecap="round" opacity=".8"><path d="M42 55q-2-3 0-5t0-5"/><path d="M57 55q2-3 0-5t0-5"/></g>
+<path d="M48.6 62v-6h2.8v6z" fill="#D7EEF8" stroke="#8FB0C2" stroke-width=".5"/><path d="M50 56v-6" stroke="#4E9150" stroke-width=".8"/>${dzFl(50, 48, 1.8, '#FF8FB3')}` },
   // ── 墙上 ─────────────────────────────────────────────────────────────────────────────────────────────
   picture: { n: '风景画', e: '🖼️', foot: null, max: 3, cat: 'wall', price: 40, w: 6.5, tip: '山、太阳和一条小路', art:
-    `<rect x="10" y="22" width="80" height="62" rx="3" fill="#C99B74" stroke="#9A6F4A" stroke-width="3"/><rect x="17" y="29" width="66" height="48" fill="#BFE3F5"/>
-    <circle cx="66" cy="42" r="6" fill="#FFD36E"/><path d="M17 66L36 46L50 60L62 50L83 68V77H17Z" fill="#6FBF73"/><path d="M17 72L40 60L62 70L83 64V77H17Z" fill="#9FD39A"/>
-    <path d="M48 77Q50 70 56 66" stroke="#FFF0D6" stroke-width="3" fill="none"/>${dzHL('M14 26H34')}` },
+    `<rect x="8" y="14" width="84" height="68" rx="2" fill="#2A1A10" opacity=".14" transform="translate(-2.4 2.4)"/><defs>${LG('hmDpt1', [[0, '#9ED4F2'], [1, '#E6F4FB']])}${LG('hmDpt2', [[0, '#C79668'], [1, '#E7BE90']], 1, 0)}</defs>
+<rect x="8" y="14" width="84" height="68" rx="2" fill="url(#hmDpt2)" stroke="#8C6440" stroke-width="1"/><rect x="15" y="21" width="70" height="54" fill="url(#hmDpt1)" stroke="#A8764C" stroke-width=".8"/>
+<circle cx="70" cy="34" r="6" fill="#FFD36E"/><path d="M15 62l18-18 12 10 14-16 26 24v13H15z" fill="#7FB37A"/><path d="M15 66l18-14 12 8 14-12 26 18v9H15z" fill="#5E9A5C"/><path d="M45 75q4-8 12-12" stroke="#F4E2B8" stroke-width="3" fill="none"/><path d="M56 37l4-3 4 4" fill="#fff" opacity=".8"/>
+<path d="M60 21h12L50 75H38z" fill="#fff" opacity=".12"/>` },
   heartpic: { n: '爱心挂画', e: '💖', foot: null, max: 2, cat: 'wall', price: 40, w: 5, tip: '粉色的心', art:
-    `<rect x="16" y="20" width="68" height="68" rx="4" fill="#FFFFFF" stroke="#E58AAB" stroke-width="3"/><rect x="22" y="26" width="56" height="56" fill="#FFF0F4"/>
-    <path d="M50 74C30 60 26 50 30 42C34 34 46 34 50 44C54 34 66 34 70 42C74 50 70 60 50 74Z" fill="#FF8FB3" stroke="#E0508F" stroke-width="2.6" stroke-linejoin="round"/>
-    ${dzHL('M36 42Q38 38 42 38')}` },
+    `<rect x="12" y="12" width="76" height="76" rx="3" fill="#2A1A10" opacity=".14" transform="translate(-2.4 2.4)"/><defs>${LG('hmDhp1', [[0, '#E2BE6E'], [1, '#F6DB96']], 1, 0)}${LG('hmDhp2', [[0, '#FF9DBC'], [1, '#E9668F']])}</defs>
+<rect x="12" y="12" width="76" height="76" rx="3" fill="url(#hmDhp1)" stroke="#A8862E" stroke-width="1"/><rect x="19" y="19" width="62" height="62" fill="#FFF6F0" stroke="#C9A86A" stroke-width=".8"/>
+<path d="M50 72Q26 56 28 42Q30 32 40 32Q47 32 50 39Q53 32 60 32Q70 32 72 42Q74 56 50 72z" fill="url(#hmDhp2)" stroke="#C9466E" stroke-width="1"/><path d="M58 37q8 0 9 7" stroke="#fff" stroke-width="2" fill="none" opacity=".7" stroke-linecap="round"/>
+<path d="M62 19h10L42 81H32z" fill="#fff" opacity=".14"/>` },
   usframe: { n: '我们俩的合照', e: '📷', foot: null, max: 2, cat: 'wall', price: 50, w: 5.5, tip: '你们俩手拉手（以后也可以放你们自己的照片）', art:
-    `<rect x="12" y="18" width="76" height="70" rx="4" fill="#FFE9A8" stroke="#D9A23A" stroke-width="3"/><rect x="19" y="25" width="62" height="56" fill="#E8F4FF"/>
-    <path d="M19 66H81V81H19Z" fill="#B5E0A0"/>
-    <circle cx="40" cy="48" r="9" fill="#FFF6EC" stroke="#7FB2EC" stroke-width="2.4"/><path d="M33 72q7 -14 14 0" fill="#7FB2EC"/>
-    <circle cx="60" cy="48" r="9" fill="#FFF6EC" stroke="#FF8FB3" stroke-width="2.4"/><path d="M53 72q7 -14 14 0" fill="#FF8FB3"/><path d="M60 38l-5 -3v6zM60 38l5 -3v6z" fill="#FF6B9A"/>
-    <path d="M45 64Q50 60 55 64" stroke="#C9A98A" stroke-width="2.4" fill="none" stroke-linecap="round"/>
-    <path d="M50 32c-3 -4 -8 0 0 5c8 -5 3 -9 0 -5z" fill="#FF8FB3"/>` },
+    `<rect x="12" y="10" width="76" height="80" rx="3" fill="#2A1A10" opacity=".14" transform="translate(-2.4 2.4)"/><defs>${LG('hmDuf1', [[0, '#FBF6EC'], [1, '#FFFFFF']], 1, 0)}${LG('hmDuf2', [[0, '#FFE3EC'], [1, '#E8F1FF']])}</defs>
+<rect x="12" y="10" width="76" height="80" rx="3" fill="url(#hmDuf1)" stroke="#B9AC9A" stroke-width="1"/><rect x="19" y="17" width="62" height="58" fill="url(#hmDuf2)" stroke="#D2C6B6" stroke-width=".7"/>
+<circle cx="38" cy="46" r="10" fill="#FFFCF6" stroke="#CFC3B4" stroke-width="1"/><path d="M31 37q-3-10 2-12q4 2 3 10M44 37q3-10-2-12q-4 2-3 10" fill="#DCE6F5" stroke="#A9BBD8" stroke-width=".8"/><circle cx="62" cy="46" r="10" fill="#FFD9E4" stroke="#E995B2" stroke-width="1"/><path d="M55 37q-3-10 2-12q4 2 3 10M68 37q3-10-2-12q-4 2-3 10" fill="#FFC4D6" stroke="#E995B2" stroke-width=".8"/><path d="M66 34l-4-3 1 4zM66 34l4-3-1 4z" fill="#FF8FB3"/>
+<circle cx="35" cy="45" r="1" fill="#3A2F3C"/><circle cx="41" cy="45" r="1" fill="#3A2F3C"/><circle cx="59" cy="45" r="1" fill="#3A2F3C"/><circle cx="65" cy="45" r="1" fill="#3A2F3C"/><path d="M36.6 49q1.4 1.4 2.8 0M60.6 49q1.4 1.4 2.8 0" stroke="#3A2F3C" stroke-width=".8" fill="none"/>
+<path d="M38 56q2 10 0 14M62 56q-2 10 0 14M44 60q6 4 12 0" stroke="#3A2F3C" stroke-width="1" fill="none" opacity=".35"/><path d="M47 60q3-2 6 0" stroke="#FF8FB3" stroke-width="1.4" fill="none"/><path d="M50 26l1.4-2a1.6 1.6 0 0 1 2.4 2l-3.8 3.4-3.8-3.4a1.6 1.6 0 0 1 2.4-2z" fill="#FF8FB3"/>
+<path d="M22 80h56" stroke="#D2C6B6" stroke-width=".8"/><path d="M64 17h9L46 75h-9z" fill="#fff" opacity=".18"/>` },
   fairy: { n: '星星串灯', e: '✨', foot: null, max: 2, cat: 'wall', price: 60, w: 16, glow: true, tip: '挂在墙上，晚上一闪一闪', art:
-    `<path d="M4 30Q50 62 96 30" stroke="#8A7A6A" stroke-width="1.6" fill="none"/>
-    ${[.08, .2, .32, .44, .56, .68, .8, .92].map((t, i) => { const x = 4 + 92 * t, y = 30 + 4 * 32 * t * (1 - t); const s = 4.6; const c = ['#FFE27A', '#FFC2D6', '#FFE27A', '#BFE3F5'][i % 4]; const pts = Array.from({ length: 10 }, (_, k) => { const a = -Math.PI / 2 + k * Math.PI / 5, r = k % 2 ? s * .45 : s; return `${(x + Math.cos(a) * r).toFixed(1)},${(y + 6 + Math.sin(a) * r).toFixed(1)}`; }).join(' '); return `<polygon class="hm-bulbglass" points="${pts}" fill="${c}" stroke="rgba(0,0,0,.15)" stroke-width="1"/>`; }).join('')}` },
+    `<path d="M4 26Q14 40 26 30T50 30T74 30T96 26" stroke="#7A6A55" stroke-width=".8" fill="none"/>
+<g class="hm-dz-u-tw">${dzStar(12, 33, 3.4, '#FFD36E')}${dzStar(24, 34, 3, '#FFE7A8')}${dzStar(37, 27, 3.4, '#FFD36E')}${dzStar(50, 31, 3, '#FFE7A8')}${dzStar(63, 27, 3.4, '#FFD36E')}${dzStar(76, 34, 3, '#FFE7A8')}${dzStar(88, 30, 3.4, '#FFD36E')}</g>` },
   mirror: { n: '圆镜子', e: '🪞', foot: null, max: 1, cat: 'wall', price: 50, w: 5, tip: '照一照今天的你们', art:
-    `<circle cx="50" cy="52" r="34" fill="#E3F2FC" stroke="#C9A55C" stroke-width="5"/><circle cx="50" cy="52" r="28" fill="#D2EBFA"/>
-    <path d="M32 44Q36 32 48 28M34 54Q38 40 52 34" stroke="#fff" stroke-width="3.4" fill="none" stroke-linecap="round" opacity=".85"/>
-    <path d="M50 18V10" stroke="#C9A55C" stroke-width="2.4"/><circle cx="50" cy="9" r="2.4" fill="#C9A55C"/>` },
+    `<circle cx="47.6" cy="52.4" r="38" fill="#2A1A10" opacity=".14"/><defs>${LG('hmDmr1', [[0, '#C9A24E'], [1, '#F2D489']], 1, 0)}${LG('hmDmr2', [[0, '#DCEFF8'], [.55, '#B9DAEB'], [1, '#EEF8FC']], 1, 1)}</defs>
+<path d="M50 4v8" stroke="#8C6A48" stroke-width="1"/><circle cx="50" cy="4" r="1.6" fill="#8C6A48"/>
+<circle cx="50" cy="50" r="38" fill="url(#hmDmr1)" stroke="#9C7A2E" stroke-width="1"/><circle cx="50" cy="50" r="31" fill="url(#hmDmr2)" stroke="#B89440" stroke-width=".8"/>
+<path d="M30 40q6-14 20-18M62 72q12-8 14-22" stroke="#fff" stroke-width="3" fill="none" opacity=".7" stroke-linecap="round"/>
+<g class="hm-dz-u-spk" fill="#fff"><path d="M64 30l1.2 3.4 3.4 1.2-3.4 1.2L64 39.2l-1.2-3.4-3.4-1.2 3.4-1.2z"/><path d="M38 62l.8 2.2 2.2.8-2.2.8-.8 2.2-.8-2.2-2.2-.8 2.2-.8z"/></g>` },
   macrame: { n: '编织挂毯', e: '🧶', foot: null, max: 1, cat: 'wall', price: 40, w: 5, tip: '手工编的，软软的', art:
-    `<rect x="16" y="14" width="68" height="5" rx="2.5" fill="#B98A5E"/><path d="M28 14L50 6L72 14" stroke="#C9A98A" stroke-width="1.6" fill="none"/>
-    <path d="M22 19H78L72 66L50 82L28 66Z" fill="#FFF3E2" stroke="#D9C2A0" stroke-width="2.6" stroke-linejoin="round"/>
-    <path d="M30 26L50 46L70 26M30 38L50 58L70 38M36 56L50 70L64 56" stroke="#D9B58E" stroke-width="2.4" fill="none"/>
-    <circle cx="50" cy="46" r="3" fill="#FF8FB3"/><circle cx="50" cy="58" r="2.4" fill="#FFC24D"/>
-    ${[30, 36, 42, 50, 58, 64, 70].map((x) => `<path d="M${x} ${x < 50 ? 66 + (x - 28) * .7 : 66 + (72 - x) * .7}v${12 + (x % 7)}" stroke="#E8D6BC" stroke-width="2" stroke-linecap="round"/>`).join('')}` },
+    `<path d="M14 18h72" stroke="#A8764C" stroke-width="4" stroke-linecap="round"/><path d="M16 17h68" stroke="#E2B48A" stroke-width="1" stroke-linecap="round"/><path d="M28 18L50 8l22 10" stroke="#C9B48F" stroke-width=".8" fill="none"/>
+<path d="M22 20v14l8 8 8-8 8 8 8-8 8 8 8-8 8 8V20" fill="#FBF3E4" stroke="#CDBA98" stroke-width=".9"/>
+<path d="M22 34l8 8 8-8M38 34l8 8 8-8M54 34l8 8 8-8M30 42l8 8 8-8M46 42l8 8 8-8M38 50l12 12 12-12" stroke="#B9A47E" stroke-width="1.4" fill="none"/>
+<path d="M30 42v8M70 42v8M50 62v8" stroke="#CDBA98" stroke-width="1.2"/><circle cx="50" cy="62" r="2.6" fill="#F4A3A3" stroke="#C26A6A" stroke-width=".6"/>
+<path d="M24 34v30M28 38v32M32 44v30M68 44v30M72 38v32M76 34v30M44 64v22M48 66v24M52 66v24M56 64v22" stroke="#E9DCC4" stroke-width="1.2" stroke-linecap="round"/>` },
   wallshelf: { n: '墙上小架子', e: '📚', foot: null, max: 2, cat: 'wall', price: 60, w: 8, tip: '摆一盆小植物、几本书、一支蜡烛', art:
-    `<rect x="8" y="62" width="84" height="7" rx="2" fill="#D6AE86" stroke="#9A6F4A" stroke-width="2.6"/><path d="M18 69L24 80M82 69L76 80" stroke="#9A6F4A" stroke-width="2.4"/>
-    <path d="M16 62H30L28 50H18Z" fill="#E58A5C" stroke="#B9653C" stroke-width="2"/>${dzLeaf(20, 42, 3, 8, -20, '#5DB565')}${dzLeaf(26, 40, 3, 9, 15, '#6CC274')}
-    <rect x="38" y="40" width="6" height="22" rx="1" fill="#7FB2EC" stroke="#5F8CC8" stroke-width="1.4"/><rect x="45" y="36" width="6" height="26" rx="1" fill="#FF8FB3" stroke="#E0508F" stroke-width="1.4"/><rect x="52" y="44" width="6" height="18" rx="1" fill="#FFD36E" stroke="#D9A23A" stroke-width="1.4" transform="rotate(10 55 53)"/>
-    <rect x="68" y="50" width="9" height="12" rx="2" fill="#FFF6EC" stroke="#C9A98A" stroke-width="1.6"/><path class="hm-bulbglass" d="M72.5 49q-3 -4 0 -9q3 5 0 9z" fill="#FFC24D"/>` },
+    `<defs>${LG('hmDws1', [[0, '#B47C55'], [1, '#D9A774']], 1, 0)}<radialGradient id="hmDwsg"><stop offset="0" stop-color="#FFE3A6" stop-opacity=".8"/><stop offset="1" stop-color="#FFE3A6" stop-opacity="0"/></radialGradient></defs>
+<path d="M8 62h84v6H8z" fill="#2A1A10" opacity=".14" transform="translate(-2 2.4)"/><path d="M8 62h84v6H8z" fill="url(#hmDws1)" stroke="#7A5233" stroke-width=".9"/><path d="M10 63.2h80" stroke="#F2D1A6" stroke-width=".8"/>
+<path d="M18 68v12l8-12M82 68v12l-8-12" stroke="#5E4330" stroke-width="1.6" fill="none" stroke-linejoin="round"/>
+<path d="M14 62l1.6-10h12l1.6 10z" fill="#F4EADC" stroke="#A89676" stroke-width=".8"/>${dzLf(18, 46, 4, 1.8, -30)}${dzLf(26, 44, 4, 1.8, 30)}${dzLf(22, 40, 3.6, 1.6, 0)}
+<path d="M38 62V40h6v22zM45 62V44h6v18zM52 62V42h5v20z" fill="#8FB8E8" stroke="#4F78A8" stroke-width=".7"/><path d="M45 62V44h6v18z" fill="#FF9DBC" stroke="#D9668A" stroke-width=".7"/><path d="M52 62V42h5v20z" fill="#B6E3C2" stroke="#5E9E70" stroke-width=".7"/><path d="M58 62l6-18 5 1.6-6 16.4z" fill="#F7E3B8" stroke="#BFA06A" stroke-width=".7"/>
+<circle class="hm-dz-u-glow" cx="80" cy="44" r="14" fill="url(#hmDwsg)"/><rect x="77" y="48" width="6" height="14" rx="1" fill="#FBF6EC" stroke="#C9B48F" stroke-width=".7"/><path d="M80 48v-2" stroke="#3A2F2A" stroke-width=".6"/><path class="hm-dz-u-flame" d="M80 46q-2.4-3.4 0-6q2.4 2.6 0 6z" fill="#FFC94D"/>` },
   wreath: { n: '花环', e: '💐', foot: null, max: 2, cat: 'wall', price: 40, w: 5, tip: '一圈叶子和小花，系着蝴蝶结', art:
-    `<circle cx="50" cy="50" r="28" fill="none" stroke="#5DB565" stroke-width="12"/><circle cx="50" cy="50" r="28" fill="none" stroke="#3F8F4F" stroke-width="1.6" stroke-dasharray="6 5"/>
-    ${[0, 1, 2, 3, 4, 5, 6, 7].map((k) => { const a = k / 8 * Math.PI * 2 - .3; return dzFlower(+(50 + Math.cos(a) * 28).toFixed(1), +(50 + Math.sin(a) * 28).toFixed(1), 2.8, ['#FF8FB3', '#FFFFFF', '#FFD36E', '#B89CF0'][k % 4], k % 4 === 1 ? '#FFC24D' : '#fff'); }).join('')}
-    <path d="M50 80L40 74L40 86ZM50 80L60 74L60 86Z" fill="#FF6B7A" stroke="#D63C5C" stroke-width="1.6"/><circle cx="50" cy="80" r="3" fill="#FF6B7A" stroke="#D63C5C" stroke-width="1.6"/>` },
+    `<circle cx="48.4" cy="51.6" r="30" fill="none" stroke="#2A1A10" stroke-width="10" opacity=".07"/>
+<circle cx="50" cy="50" r="30" fill="none" stroke="#4E9150" stroke-width="10"/><circle cx="50" cy="50" r="30" fill="none" stroke="#6FAF66" stroke-width="5" stroke-dasharray="6 5"/>
+${dzLf(50, 20, 5, 2, 0)}${dzLf(72, 28, 5, 2, 45)}${dzLf(80, 50, 5, 2, 90)}${dzLf(72, 72, 5, 2, 135)}${dzLf(28, 72, 5, 2, 45)}${dzLf(20, 50, 5, 2, 90)}${dzLf(28, 28, 5, 2, 135)}
+${dzFl(62, 22, 3.4, '#FF9DBC')}${dzFl(79, 40, 3, '#fff', '#FFC94D')}${dzFl(78, 62, 3.4, '#FFD36E', '#fff')}${dzFl(22, 38, 3.4, '#fff', '#FFC94D')}${dzFl(24, 62, 3, '#FF9DBC')}${dzFl(38, 21, 3, '#FFD36E', '#fff')}
+<circle cx="66" cy="76" r="1.8" fill="#E8484F"/><circle cx="69" cy="73" r="1.6" fill="#E8484F"/><circle cx="34" cy="78" r="1.8" fill="#E8484F"/>
+<path d="M50 80l-10 6 2-10zM50 80l10 6-2-10z" fill="#FF8FB3" stroke="#D9558C" stroke-width=".8" stroke-linejoin="round"/><circle cx="50" cy="79" r="3" fill="#FFB3CB" stroke="#D9558C" stroke-width=".8"/><path d="M46 84l-3 10M54 84l3 10" stroke="#FF8FB3" stroke-width="2" stroke-linecap="round"/>` },
 };
 
 // the house stops selling what is 呆呆's (猫爬架 moved to 呆呆的小窝's shop) and what the 小窝 keeps (鱼缸); owned ones stay
@@ -528,7 +563,24 @@ function builtins() {
 // how high each drawing reaches in its 100 × 100 box (the top of what is drawn; the feet are at ~90) — measured from the
 // drawings on 2026-11-30. It is how deep the floor behind a piece is that you can't stand on (drawnH).
 const ART_TOP = { sofa2: 28, ctable: 50, tv: 13, bed: 8, bear: 17, lamp: 9, tree: 1, stove: 26, table: 24, pethouse: 14, fridge: 6, shelf: 6, plant: 2, bench: 40, nstand: 26 };
-const DECO_TOP = { beanbag: 40, piano: 18, fireplace: 14, wardrobe: 10, dresser: 6, desk: 26, speaker: 12, computer: 10, rocker: 30, cattree: 16, monstera: 5, aquarium: 18, cafe: 26 };
+// 🪑 furniture you can use like the real thing (2026-12-06: 「this can sit and use, help me check all furniture」).
+// SEAT: where you sit on a piece — x as a share of its width from its middle, `top` the seat's height in its 100 box (the
+// floor is at 94), `pose` how you sit (swing / rock / bag / low), `face` which way you look (1 right, -1 left), `pv` (the
+// swing) where the ropes hang from. The seats come after the sofa's, the bed's and the bench's, in the catalog's order.
+const SEAT = {
+  swing: { xs: [-.24, .24], top: 70, pose: 'swing', pv: 10 },   // the seat at knee height, the bar well above your heads
+  parasol: { xs: [-.33, .33], top: 74, face: [1, -1] },
+  cafe: { xs: [-.33, .33], top: 74, face: [1, -1] },
+  picnic: { xs: [-.24, .24], top: 90, pose: 'low' },
+  rocker: { xs: [0], top: 57, pose: 'rock' },
+  beanbag: { xs: [0], top: 68, pose: 'bag' },
+};
+// USE: what a tap does once you have walked up to it. sw: a switch (on by itself after dark, a tap turns it on or off for
+// both of you until the next dusk or dawn); the rest are one-off and the partner's phone plays the same.
+const USE = { fountain: 'wish', sakura: 'shake', pinwheel: 'spin', birdhouse: 'bird', mirror: 'spark', dresser: 'spark', wardrobe: 'doors',
+  flowerbed: 'smell', rosearch: 'smell', barrow: 'smell', fireplace: 'sw', desk: 'sw', wallshelf: 'sw', mushlamp: 'sw', lights: 'sw', fairy: 'sw' };
+const USE_KINDS = new Set(['wish', 'shake', 'spin', 'bird', 'spark', 'doors', 'smell']);
+const DECO_TOP = { swing: 2, beanbag: 42, piano: 18, fireplace: 12, wardrobe: 5, dresser: 4, desk: 24, speaker: 12, computer: 10, rocker: 12, cattree: 24, monstera: 6, aquarium: 26, cafe: 46 };
 const drawnH = (def, s) => def.w * s * 4 / 3 * (def.ar || 1) * (100 - (def.top != null ? def.top : 20)) / 100;   // in the scene's height units
 const WALKWAY = 2.6;   // the front of every floor stays clear of indoor pieces: it is the way from room to room
 const arOf = (svg) => { const m = /viewBox="0 0 ([\d.]+) ([\d.]+)"/.exec(svg); return m ? +m[2] / +m[1] : 1; };   // how tall it stands for its width
@@ -710,16 +762,18 @@ function renderDeco() {
   UI.props.insertAdjacentHTML('beforeend', pcs.map(p => (D && D.moved && p.id === D.id ? { ...p, x: D.x, y: D.y } : p)).map(dzHtml).join(''));
   G.dzSig = dzSig();
   // the 客厅's sofa is a piece now: its two seats go where it stands, and moving it from under someone stands them up
-  const sofas = pcs.filter(p => p.def.builtin === 'sofa2').map(p => ({ x: p.x, y: p.y, w: p.def.w }));
+  const sofas = pcs.filter(p => p.def.builtin === 'sofa2').map(p => ({ id: p.id, x: p.x, y: p.y, w: p.def.w }));
   // 😴 the bed's two spots are seats too (after the sofas'), so walking there, the partner's phone and standing up come for free
-  const beds = pcs.filter(p => p.def.builtin === 'bed').map(p => ({ x: p.x, y: p.y, w: p.def.w }));
-  const benches = pcs.filter(p => p.def.builtin === 'bench').map(p => ({ x: p.x, y: p.y, w: p.def.w })), sig = JSON.stringify([sofas, beds, benches]);
-  G.beds = beds; G.benches = benches;
+  const beds = pcs.filter(p => p.def.builtin === 'bed').map(p => ({ id: p.id, x: p.x, y: p.y, w: p.def.w }));
+  const benches = pcs.filter(p => p.def.builtin === 'bench').map(p => ({ id: p.id, x: p.x, y: p.y, w: p.def.w }));
+  const dseats = pcs.filter(p => p.def.key && SEAT[p.def.key] && p.placed).map(p => ({ id: p.id, key: p.def.key, x: p.x, y: p.y, w: p.def.w, fl: p.fl }));
+  const sig = JSON.stringify([sofas, beds, benches, dseats]);
+  G.beds = beds; G.benches = benches; G.dseats = dseats;
   if (G.sofaSig && G.sofaSig !== sig) for (const k of ['cs', 'yy']) if (P[k] && (P[k].sit >= 0 || P[k].sitWant >= 0)) standUp(P[k]);
   G.sofas = sofas;
   if (G.sofaSig !== sig && G.W) seatsUpdate();   // (only the seats: re-setting the room's size restyles the whole house)
   G.sofaSig = sig;
-  unstick();
+  unstick(); useMark(); swPaint(); tvPaint();
   if (G.arr) arrTray();
   avPaint(); auPlace(true);
 }
@@ -1996,22 +2050,39 @@ function sizeMini() {
 function seatsUpdate() {
   const mh = G.mhPx || 60;
   G.seats = [];
+  let g = 0;
   for (const f of G.sofas || []) {
     // the 客厅's own sofa is sized in % of the scene's width (its seat is 42% up its drawing too)
     const fi = floorOfY(f.y), wpx = f.w ? f.w * depthS(f.y, fi) / 100 * G.W : f.size * mh, half = wpx / 4 / G.W * 100;
-    G.seats.push({ x: f.x - half, y: f.y + .35, fi, lift: .4 * wpx }, { x: f.x + half, y: f.y + .35, fi, lift: .4 * wpx });
+    G.seats.push({ x: f.x - half, y: f.y + .35, fi, lift: .4 * wpx, g, pc: f.id, k: 0, kind: 'sofa' }, { x: f.x + half, y: f.y + .35, fi, lift: .4 * wpx, g, pc: f.id, k: 1, kind: 'sofa' });
+    g++;
   }
   // a bed seen from its foot: the two pillows are 17.5% either side of the middle, 56% up the drawing. Lying down you are a
   // little smaller (ZS) and lifted until your eyes are on the pillow; the duvet (duvets()) covers you from the chin down.
   (G.beds || []).forEach((b, bi) => {
     const fi = floorOfY(b.y), ds = depthS(b.y, fi), bw = b.w * ds, bpx = bw / 100 * G.W, y = b.y + .3, sa = depthS(y, fi), chPx = .09 * G.W * 1.12 * sa;
     const lift = .56 * bpx + .3 / 100 * G.H - .554 * ZS * chPx;
-    for (const side of [-1, 1]) G.seats.push({ x: b.x + side * bw * .2, y, fi, bed: bi, side, lift });
+    for (const side of [-1, 1]) G.seats.push({ x: b.x + side * bw * .2, y, fi, bed: bi, side, lift, g, pc: b.id, k: side < 0 ? 0 : 1, kind: 'bed' });
+    g++;
   });
   // the bench upstairs: its seat is 36% up the drawing (bench art: the seat board at y 64)
   for (const b of G.benches || []) {
     const fi = floorOfY(b.y), wpx = b.w * depthS(b.y, fi) / 100 * G.W, half = wpx / 4 / G.W * 100;
-    G.seats.push({ x: b.x - half, y: b.y + .35, fi, lift: .3 * wpx }, { x: b.x + half, y: b.y + .35, fi, lift: .3 * wpx });
+    G.seats.push({ x: b.x - half, y: b.y + .35, fi, lift: .3 * wpx, g, pc: b.id, k: 0, kind: 'bench' }, { x: b.x + half, y: b.y + .35, fi, lift: .3 * wpx, g, pc: b.id, k: 1, kind: 'bench' });
+    g++;
+  }
+  // the garden's and the rooms' own seats: the swing, the two chairs at a table, the picnic mat, the rocker, the beanbag
+  for (const d of G.dseats || []) {
+    const S = SEAT[d.key], fi = floorOfY(d.y), wpx = d.w * depthS(d.y, fi) / 100 * G.W, sc = d.w * depthS(d.y, fi);
+    // a garden piece may stand further forward than anyone walks (the lawn in front of the house): the seat is at the
+    // nearest place you can stand, and the lift (and the swing's pivot) make up the difference, so you still sit ON it
+    const [yb0, yb1] = band(fi), sy = Math.min(yb1, Math.max(yb0, d.y + .35)), dy = (d.y + .35 - sy) / 100 * G.H;
+    S.xs.forEach((fx, k) => {
+      const m = d.fl ? -1 : 1, face = S.face ? S.face[k] * m : 0;
+      G.seats.push({ x: d.x + fx * m * sc, y: sy, fi, pw: sc, lift: (94 - S.top) / 100 * wpx - dy, g, pc: d.id, k, kind: d.key, pose: S.pose || '', face,
+        pv: S.pv != null ? (94 - S.pv) / 100 * wpx - dy : 0 });
+    });
+    g++;
   }
   bedRestore();
   for (const k of ['cs', 'yy']) if (P[k]) poseSit(P[k]);
@@ -2019,6 +2090,11 @@ function seatsUpdate() {
   sitLabel();
 }
 const ZS = .8;   // how much smaller you are lying down: two heads fit on the two pillows
+// the other seat of the same piece (-1: it has one seat), and a seat named by its piece and slot (a phone whose save is a
+// moment behind may number the seats differently; the piece and slot mean the same on both)
+const mate = (i) => { const q = G.seats && G.seats[i]; if (!q) return -1; return G.seats.findIndex((r, j) => j !== i && r.g === q.g); };
+const seatOf = (s, pc, k) => { if (typeof pc === 'string' && Number.isInteger(k) && G.seats) { const i = G.seats.findIndex(q => q.pc === pc && q.k === k); if (i >= 0) return i; } return Number.isInteger(s) && G.seats && G.seats[s] ? s : -1; };
+const seatMsg = (i) => { const q = G.seats && G.seats[i]; return q ? { s: i, pc: q.pc, k: q.k } : { s: i }; };
 const isBed = (i) => !!(G.seats && G.seats[i] && G.seats[i].bed != null);
 // the seat your partner is on — sitting, asleep in front of you, or asleep since they left (they are not here, but the spot is)
 const peerSeat = () => { const b = P[peerK()]; return b && (G.partner.on || b.zAway) ? b.sit : -1; };
@@ -2051,14 +2127,45 @@ function poseSit(a) {
   duvets();
   // the lift is inside the drawing, which is drawn smaller further back
   if (s) a.el.style.setProperty('--hm-lift', (s.lift / depthS(s.y, s.fi || 0)).toFixed(1) + 'px');
+  const pose = s && !bed ? s.pose || '' : '';
+  for (const q of ['swing', 'rock', 'bag', 'low']) a.el.classList.toggle('hm-r-' + q, pose === q);
+  if (pose === 'swing') a.el.style.setProperty('--hm-pv', (s.pv / depthS(s.y, s.fi || 0)).toFixed(1) + 'px');
+  if (s && s.face) { const f = s.face < 0; if (a.flip !== f) { a.flip = f; a.el.classList.toggle('hm-flip', f); } }
+  useMark();
   if (a.k === meK()) sitLabel();
+}
+// a swing or a rocker keeps the same time on both phones, and the one sitting on it with it: where it is in its swing comes
+// from the clock (each animation's start is set back to the last whole swing), not from when anyone sat down
+const SWING_MS = { 'hm-swg': 5200, 'hm-swg2': 5200, 'hm-rock': 3800 };
+function animSync() {
+  requestAnimationFrame(() => {
+    if (!UI.props || !document.timeline) return;
+    const now = document.timeline.currentTime, ep = performance.timeOrigin + now;
+    const els = [...$$('.hm-dz-item.hm-used', UI.props), ...['cs', 'yy'].map(k => P[k] && P[k].el).filter(Boolean)];
+    for (const el of els) for (const an of el.getAnimations({ subtree: true })) { const per = SWING_MS[an.animationName]; if (per) an.startTime = now - (ep % per); }
+  });
+}
+// which pieces someone is on now: the swing swings (higher with two), the rocker rocks, the beanbag gives
+function useMark() {
+  if (!UI.props) return;
+  const n = {};
+  for (const k of ['cs', 'yy']) { const a = P[k], q = a && a.sit >= 0 && G.seats ? G.seats[a.sit] : null; if (q && q.pc && (k === meK() || G.partner.on || a.zAway)) n[q.pc] = (n[q.pc] || 0) + 1; }
+  for (const el of $$('.hm-dz-item', UI.props)) {
+    const c = n[el.dataset.dz] || 0, was = el.classList.contains('hm-used'), was2 = el.classList.contains('hm-used2');
+    const part = was && !c ? el.querySelector('.hm-dz-u-swg,.hm-dz-u-rock') : null, cur = part ? parseFloat(getComputedStyle(part).rotate) || 0 : 0;
+    el.classList.toggle('hm-used', c > 0); el.classList.toggle('hm-used2', c > 1);
+    if (part) { const sw = part.classList.contains('hm-dz-u-swg'); settle(part, cur, sw ? (was2 ? 14 : 8) : 4, sw ? 2600 : 1600); }
+  }
+  const two = (k) => { const a = P[k], q = a && a.sit >= 0 && G.seats ? G.seats[a.sit] : null; return !!(q && q.pc && n[q.pc] > 1); };
+  for (const k of ['cs', 'yy']) if (P[k]) P[k].el.classList.toggle('hm-r2', two(k));
+  animSync();
 }
 // the 坐下 button says what it will do: get up, or sit / lie down on whatever is nearest
 function sitLabel() {
   if (!UI.sit || !P.cs) return;
   const a = P[meK()], s = a.sit >= 0 && G.seats ? G.seats[a.sit] : null, n = s ? null : nearestSeat(a);
   const h = s ? (s.bed != null ? '<i>☀️</i><span>起床</span>' : '<i>🧍</i><span>站起来</span>')
-    : n >= 0 && isBed(n) ? (G.night ? '<i>😴</i><span>睡觉</span>' : '<i>🛌</i><span>躺会儿</span>') : '<i>🛋️</i><span>坐下</span>';
+    : n >= 0 && isBed(n) ? (G.night ? '<i>😴</i><span>睡觉</span>' : '<i>🛌</i><span>躺会儿</span>') : n >= 0 && G.seats[n].kind === 'swing' ? '<i>🌸</i><span>荡秋千</span>' : '<i>🛋️</i><span>坐下</span>';
   if (UI.sit.dataset.h !== h) { UI.sit.dataset.h = h; UI.sit.innerHTML = h; }
 }
 function nearestSeat(a) {
@@ -2088,14 +2195,82 @@ const DUVET = `<svg viewBox="0 0 100 100" aria-hidden="true"><path d="M8.6 51.2Q
   <path d="M2 79h96l-1 9.5q-48 2.6-94 0z" fill="url(#hmRbf)" stroke="#B26E83" stroke-width="1"/></svg>`;
 function standUp(a) {
   if (a.sit < 0 && a.sitWant < 0) return;
+  const q = a.sit >= 0 && G.seats ? G.seats[a.sit] : null, chair = !!(q && q.bed == null);
+  const hop = chair ? hopFrom(a) : null, cx = chair ? seatDrawX(a) : a.x, side = q && q.k ? 1 : -1, wasX = a.x + (a.sx || 0), wasY = a.y + (a.sy || 0);
   a.sit = -1; a.sitWant = -1; poseSit(a);
-  // sitting, you stand where the seat is — in the sofa, behind the 茶几; up, you step out to the nearest free spot (both
-  // phones do the same sum; a walk that follows replaces the step)
+  if (hop) hopDown(a, hop);
+  // off a seat you get DOWN: a step forward from where you sat (the middle, when you were alone on it), or with no room in
+  // front (a swing on the front lawn) a step out to your side — never up on the same spot (asked 2026-12-06: 「make it real
+  // like really come down from the 秋千」). Both phones do the same sum; a walk that follows replaces the step.
+  if (chair && a.fi >= 0 && !a.path.length) {
+    const o = a === P.cs ? P.yy : P.cs, ot = o && o.sit < 0 && (o.path.length ? o.path[o.path.length - 1] : o), avoid = o && o.fi === a.fi && ot ? { x: ot.x, y: ot.y } : null;
+    const [, y1] = band(a.fi), [x0, x1] = xRange(a.fi);
+    let x = cx, y = a.y;
+    // (out past the piece's own edge: a step that leaves you standing over the swing's leg is still on the swing)
+    if (y1 - a.y >= 1) y = Math.min(y1, a.y + 1.6); else x = Math.min(x1, Math.max(x0, cx + side * (q.pw ? q.pw / 2 + 1.6 : 2.2)));
+    if (blocked(x, y, a.fi) || wallAt(a.fi, x, y) || (avoid && Math.abs(x - avoid.x) < 6 && Math.abs(y - avoid.y) < 8)) [x, y] = nearFree(a.fi, x, y, avoid);
+    if (Math.hypot(x - wasX, y - wasY) < 4) { a.sx = wasX - x; a.sy = wasY - y; a.x = x; a.y = y; }   // a hop down, not a walk: drawn from the seat
+    else { a.sx = wasX - cx; a.sy = wasY - a.y; a.x = cx; a.path = [{ x, y, fi: a.fi }]; }   // down where you sat, then a few steps out
+    return;
+  }
+  // out of bed, you stand where you lay — in the bed; up, you step out to the nearest free spot
   if (a.fi >= 0 && !a.path.length && blocked(a.x, a.y, a.fi)) {
     // …and not onto your partner, who may be standing right by the sofa (they walked up to ask you to dance)
     const o = a === P.cs ? P.yy : P.cs, ot = o && (o.path.length ? o.path[o.path.length - 1] : o), avoid = o && o.fi === a.fi && ot ? { x: ot.x, y: ot.y } : null;
     const [x, y] = nearFree(a.fi, a.x, a.y, avoid); if (x !== a.x || y !== a.y) a.path = [{ x, y, fi: a.fi }];
   }
+}
+const fi0 = (a) => a.fi < 0 ? 0 : a.fi;
+// on a seat for two (the sofa, a bench, the swing, the picnic mat) one alone sits in the middle, and when the other sits down
+// each slides to their own side (asked 2026-12-06: 「if one person sit can make it at center then if two then left right」).
+// Drawn only — a.sx / a.sy, eased to where you should be — and worked out on each phone from who sits where, so nothing is
+// sent; where you are (a.x) stays the seat. The two chairs at a table are two seats, not one for two.
+const PAIR = new Set(['sofa', 'bench', 'swing', 'picnic']);
+function pairOf(a) {
+  const q = a.sit >= 0 && G.seats ? G.seats[a.sit] : null;
+  if (!q || !PAIR.has(q.kind)) return null;
+  const j = mate(a.sit), r = j >= 0 ? G.seats[j] : null; if (!r) return null;
+  const o = P[a.k === 'cs' ? 'yy' : 'cs'];
+  return { q, r, mid: (q.x + r.x) / 2, two: !!(o && o.sit === j && (o.k === meK() || G.partner.on || o.zAway)) };
+}
+const seatDrawX = (a) => { const p = pairOf(a); return p && !p.two ? p.mid : a.x; };
+function seatSlide(a, dt) {
+  const k = REDUCE ? 1 : Math.min(1, dt * 7), tx = a.sit >= 0 ? seatDrawX(a) - a.x : 0, sx = a.sx || 0, sy = a.sy || 0;
+  a.sx = Math.abs(tx - sx) < .02 ? tx : sx + (tx - sx) * k;
+  a.sy = Math.abs(sy) < .02 ? 0 : sy - sy * k;
+  // the swing turns about the middle of its bar, so one sitting at its side turns about that point too, not their own middle
+  const p = a.sit >= 0 && G.seats[a.sit] && G.seats[a.sit].kind === 'swing' ? pairOf(a) : null;
+  const v = (p ? (p.mid - a.x - a.sx) / 100 * G.W / depthS(a.y, fi0(a)) : 0).toFixed(1);
+  if (v !== a.ox) { a.ox = v; a.el.style.setProperty('--hm-ox', v + 'px'); }
+}
+// climbing on: from the ground, a little over the seat, and down onto it
+const cinOf = (a) => a.el && a.el.querySelector('.hm-cin');
+function hopUp(a) {
+  const q = a.sit >= 0 && G.seats ? G.seats[a.sit] : null, c = cinOf(a);
+  if (REDUCE || !q || q.bed != null || !c || !c.animate) return;
+  const L = q.lift / depthS(q.y, q.fi || 0);
+  c.animate([{ translate: `0 ${L.toFixed(1)}px`, easing: 'cubic-bezier(.2,.7,.4,1)' }, { translate: '0 -6px', offset: .62, easing: 'ease-in' }, { translate: '0 0' }], { duration: 420 });
+}
+// getting off: read where you are on the seat (its height, the swing's tilt and the point it turns about) before the pose goes,
+// then up a little and down to the ground, the tilt going out of you on the way
+function hopFrom(a) {
+  const q = a.sit >= 0 && G.seats ? G.seats[a.sit] : null, c = cinOf(a);
+  if (REDUCE || !q || q.bed != null || !c || !c.animate) return null;
+  const cs = getComputedStyle(c), r = cs.rotate, o = cs.transformOrigin.split(' ').map(parseFloat), L = q.lift / depthS(q.y, q.fi || 0);
+  return { L, rot: r && r !== 'none' ? r : '0deg', org: o.length >= 2 && o.every(isFinite) ? `${o[0]}px ${(o[1] + L).toFixed(1)}px` : '' };
+}
+function hopDown(a, f) {
+  const c = cinOf(a); if (!f || !c) return;
+  if (f.org) c.style.transformOrigin = f.org;
+  const an = c.animate([{ translate: `0 ${(-f.L).toFixed(1)}px`, rotate: f.rot, easing: 'cubic-bezier(.3,.6,.5,1)' },
+    { translate: `0 ${(-f.L - 5).toFixed(1)}px`, rotate: '0deg', offset: .3, easing: 'cubic-bezier(.55,0,.9,.5)' }, { translate: '0 0', rotate: '0deg' }], { duration: 440 });
+  an.onfinish = an.oncancel = () => { c.style.transformOrigin = ''; };
+}
+// nobody on it any more: a swing (or the rocker) goes on a few times, smaller each time, and comes to rest — not dead still at once
+function settle(part, cur, amp, ms) {
+  if (REDUCE || !part.animate) return;
+  const A = Math.max(Math.abs(cur), amp * .5), g = cur > 0 ? -1 : 1;
+  part.animate([{ rotate: cur + 'deg' }, { rotate: g * A * .62 + 'deg' }, { rotate: -g * A * .34 + 'deg' }, { rotate: g * A * .14 + 'deg' }, { rotate: '0deg' }], { duration: ms, easing: 'ease-in-out' });
 }
 function sitDown() {
   if (!G.seats || !G.seats.length) return;
@@ -2103,7 +2278,7 @@ function sitDown() {
   if (a.sit >= 0) { standUp(a); send('up', {}); return; }
   // the seat nearest you; next to your partner when they are sitting or asleep (seats come in pairs: a sofa, a bed)
   let best = nearestSeat(a);
-  if (taken >= 0 && G.seats[taken ^ 1] && (best < 0 || isBed(best) === isBed(taken))) best = taken ^ 1;
+  if (taken >= 0 && mate(taken) >= 0 && (best < 0 || isBed(best) === isBed(taken))) best = mate(taken);
   if (best < 0) return;
   walkMe(G.seats[best].x, G.seats[best].y, G.seats[best].fi || 0, { sit: best });
 }
@@ -2113,14 +2288,14 @@ function sofaSeatAt(tx, ty) {
   if (!G.seats || !G.seats.length) return -1;
   let top = null;
   for (const p of dzPieces()) {
-    if (p.def.cat === 'wall' || p.def.flat) continue;
-    const s = dzScale(p.def, p.y), w = p.def.w * s, h = drawnH(p.def, s);
+    if (p.def.cat === 'wall' || (p.def.flat && !(p.def.key && SEAT[p.def.key]))) continue;
+    const s = dzScale(p.def, p.y), w = p.def.w * s, h = p.def.flat ? w * .4 : drawnH(p.def, s);
     if (Math.abs(tx - p.x) > w * .46 || ty < p.y - h || ty > p.y + .4) continue;
     if (!top || p.y > top.y) top = p;
   }
-  if (!top || (top.def.builtin !== 'sofa2' && top.def.builtin !== 'bench')) return -1;
+  if (!top || top.def.builtin === 'bed') return -1;
   let best = -1, bd = Infinity;
-  G.seats.forEach((q, i) => { const d = Math.abs(q.x - tx); if (Math.abs(q.y - .35 - top.y) < .05 && d < bd) { bd = d; best = i; } });
+  G.seats.forEach((q, i) => { const d = Math.abs(q.x - tx); if (q.pc === top.id && d < bd) { bd = d; best = i; } });
   return best;
 }
 // the lamp under a tap (a floor lamp or a bedside lamp, the house's own), and the room it lights
@@ -2154,6 +2329,84 @@ function lightsRender() {
     el.style.cssText = `left:${r.x0}%;top:${r.top}%;width:${r.x1 - r.x0}%;height:${F[r.f].front - r.top}%;z-index:8400;` + (r.win ? `-webkit-mask:${m};mask:${m}` : '');
   }
 }
+// the piece under a tap that does something when used (USE, or the TV) — the nearest one drawn there
+function useAt(tx, ty) {
+  let top = null;
+  for (const p of dzPieces()) {
+    const k = p.def.key ? USE[p.def.key] : p.def.builtin === 'tv' ? 'tv' : '';
+    if (!k) continue;
+    const s = dzScale(p.def, p.y), w = p.def.w * s, h = p.def.cat === 'wall' ? w * (p.def.ar || 1) * 4 / 3 : drawnH(p.def, s);
+    if (Math.abs(tx - p.x) > Math.max(w * .46, 1.6) || ty < p.y - h - .6 || ty > p.y + .6) continue;
+    const z = p.def.cat === 'wall' ? -1 : p.y;
+    if (!top || z > top.z) top = { p, k, z };
+  }
+  return top && { id: top.p.id, k: top.k, x: top.p.x, y: top.p.y, wall: top.p.def.cat === 'wall', w: top.p.def.w * dzScale(top.p.def, top.p.y) };
+}
+// walk up to it (beside it, on your side; under it for something on the wall), then use it — at once when already there
+function useGo(u) {
+  const a = P[meK()], fi = floorOfY(u.y), [b0, f0] = band(fi);
+  const tx = u.wall ? u.x : u.x + (a.x < u.x ? -1 : 1) * (u.w * .5 + 2.6), ty = u.wall ? b0 + 1.6 : clamp(u.y + 1.2, b0, f0);
+  const [x, y] = nearFree(fi, tx, ty);
+  if (a.fi === fi && Math.hypot(a.x - x, a.y - y) < 3.5) { if (u.k !== 'sw' && u.k !== 'tv') face(a, u.x); return useDo(u.id, u.k, true); }
+  walkMe(x, y, fi, { use: { id: u.id, k: u.k } });
+}
+function face(a, x) { const f = x < a.x; if (a.flip !== f) { a.flip = f; a.el.classList.toggle('hm-flip', f); } }
+const pieceEl = (id) => UI.props && UI.props.querySelector(`.hm-dz-item[data-dz="${id}"]`);
+const flash = (id, cls, ms) => { const el = pieceEl(id); if (!el) return; el.classList.remove(cls); void el.offsetWidth; el.classList.add(cls); clearTimeout(el['_' + cls]); el['_hm_' + cls.slice(3)] = 1; el['_' + cls] = setTimeout(() => { el.classList.remove(cls); el['_hm_' + cls.slice(3)] = 0; }, ms); };
+const SEASON_FALL = { spring: '🌸', summer: '🍃', autumn: '🍂', winter: '❄️' };
+function useDo(id, k, mine) {
+  const p = dzPieces().find(q => q.id === id); if (!p) return;
+  const a = P[mine ? meK() : peerK()], s = dzScale(p.def, p.y), w = p.def.w * s, top = p.y - (p.def.cat === 'wall' ? w * 4 / 3 : drawnH(p.def, s));
+  if (k === 'sw') return swFlip(id);
+  if (k === 'tv') return tvNext();
+  if (mine && USE_KINDS.has(k) && k !== 'wish') send('use', { id, k });
+  if (a && a.fi >= 0) face(a, p.x);
+  if (k === 'wish') {
+    const key = `hm_wish_${G.today}_${a.k}`; let done = false;
+    if (mine) { try { done = !!localStorage.getItem(key); if (!done) localStorage.setItem(key, '1'); } catch (e) {} }
+    if (done) { bubble(a, '今天已经许过愿啦 ✨'); return; }
+    if (mine) send('use', { id, k });
+    fx(p.x, top + 4, '🪙'); later(() => { fx(p.x, top + 10, '✨'); flash(id, 'hm-plop', 1200); }, 500); bubble(a, '许了一个愿 ✨');
+  } else if (k === 'shake') {
+    flash(id, 'hm-shake', 900); const e = SEASON_FALL[G.season] || '🌸';
+    for (let i = 0; i < 6; i++) later(() => fx(p.x + (i % 3 - 1) * w * .28 + (i > 2 ? w * .1 : 0), top + 6 + (i % 2) * 6, e), i * 120);
+  } else if (k === 'spin') { flash(id, 'hm-spin', 3000); fx(p.x, top, '🌀'); }
+  else if (k === 'bird') { flash(id, 'hm-bird', 10000); later(() => fx(p.x + w * .2, top, '🎵'), 600); later(() => fx(p.x + w * .2, top - 2, '🎶'), 2600); }
+  else if (k === 'spark') { flash(id, 'hm-spark', 2400); bubble(a, '今天也很好看 ✨'); }
+  else if (k === 'doors') { flash(id, 'hm-open', 3600); bubble(a, a.k === 'cs' ? '穿哪件好呢' : '今天穿这件 👗'); }
+  else if (k === 'smell') { fx(p.x, top + 4, '🌸'); bubble(a, '好香～'); }
+}
+// a switch: on by itself after dark (fireplace, desk lamp, candle, garden and fairy lights); a tap turns it the other way for
+// both of you until dusk or dawn turns them all back to "by itself"
+const swOn = (p) => { const v = (G.sw || {})[p.id]; return v != null ? !!v : !!G.night; };
+function swFlip(id) {
+  const p = dzPieces().find(q => q.id === id); if (!p) return;
+  const on = !swOn(p); G.sw = G.sw || {}; G.sw[id] = on; swPaint(); send('sw', { id, on: on ? 1 : 0 });
+  bubble(P[meK()], p.def.key === 'fireplace' ? (on ? '🔥 生火' : '熄火') : on ? '💡 开灯' : '关灯');
+}
+function swPaint() {
+  if (!UI.props) return;
+  for (const p of dzPieces()) { if (!p.def.key || USE[p.def.key] !== 'sw') continue; const el = pieceEl(p.id); if (el) el.classList.toggle('hm-lit', swOn(p)); }
+}
+// 📺 the TV: a tap goes 关 → 海底 → 动画片 → 烟花 → 关, on both phones; at night the screen lights the room a little
+const TV_CH = 3, TV_N = ['', '海底世界', '动画片', '烟花'];
+function tvNext() { G.tvc = ((G.tvc || 0) + 1) % (TV_CH + 1); tvPaint(); send('tvs', { c: G.tvc }); bubble(P[meK()], G.tvc ? `📺 ${TV_N[G.tvc]}` : '关电视'); }
+function tvPaint() {
+  if (!UI.props) return;
+  for (const el of $$('.hm-dz-item[data-dz^="hm_b_tv"]', UI.props)) {
+    let sc = el.querySelector('.hm-tvs');
+    if (!G.tvc) { if (sc) sc.remove(); continue; }
+    if (!sc) { sc = document.createElement('div'); sc.className = 'hm-tvs'; sc.innerHTML = '<i></i><b></b>'; el.appendChild(sc); }
+    sc.dataset.c = G.tvc;
+  }
+}
+// 🐦 a bird comes to the birdhouse now and then by day — when, worked out from the couple and the time, so both phones agree
+function birdTick() {
+  if (!UI.props || G.night) return;
+  const t = Date.now(), slot = Math.floor(t / 40000), r = skyRng(`${(API && API.matchId) || 'demo'}:bird:${slot}`), at = r() < .55 ? Math.floor(r() * 28000) : -1, in40 = t % 40000;
+  const on = at >= 0 && in40 >= at && in40 < at + 9000;
+  for (const p of dzPieces()) if (p.def.key === 'birdhouse') { const el = pieceEl(p.id); if (el && !el._hm_bird) el.classList.toggle('hm-bird', on); }
+}
 // which bed spot a tap on a bed means (-1: not on a bed): the nearer pillow; only where the bed is the nearest thing drawn
 function bedSpotAt(tx, ty) {
   if (!G.seats || !G.beds || !G.beds.length) return -1;
@@ -2181,7 +2434,7 @@ function zMenu(i) {
   el.addEventListener('click', (e) => {
     const z = e.target.closest('[data-z]')?.dataset.z; if (!z) return;
     e.stopPropagation(); zMenuClose();
-    if (z === 'lie') return sitAt(i ^ 1);
+    if (z === 'lie') return sitAt(mate(i));
     if (z === 'tuck' || z === 'kiss') { const s = G.seats[i], fi = s.fi || 0, [x, y] = nearFree(fi, s.x + s.side * 3, s.y + 2.2); walkMe(x, y, fi, { zz: z, seat: i }); }
   });
   UI.root.appendChild(el); G.zMenu = el;
@@ -2203,6 +2456,8 @@ function zDo(z, by) {
 function bedTick() {
   if (!G.open || !G.seats) return;
   if (!G.night && G.lights && Object.keys(G.lights).length) { G.lights = {}; lightsRender(); }   // morning: the switches don't matter
+  if (G.swNight !== G.night) { if (G.swNight != null) G.sw = {}; G.swNight = G.night; swPaint(); }   // dusk and dawn: every switch back to "by itself"
+  birdTick();
   const me = P[meK()], pe = P[peerK()], sm = isBed(me.sit) ? G.seats[me.sit] : null, sp = isBed(pe.sit) && (G.partner.on || pe.zAway) ? G.seats[pe.sit] : null;
   const both = !!(sm && sp && sm.bed === sp.bed) && !me.awake && !pe.awake, want = !G.night || !sm || me.awake ? 0 : both ? 2 : 1;
   if (want !== G.bedWant) { G.bedWant = want; G.bedSince = Date.now(); }
@@ -2244,12 +2499,16 @@ function noteCheck() {
 function sitAt(i) {
   const a = P[meK()], taken = peerSeat();
   if (a.sit === i) { standUp(a); send('up', {}); return; }
-  if (i === taken) { const j = G.seats.findIndex((q, k) => k !== taken && Math.floor(k / 2) === Math.floor(i / 2)); if (j < 0 || j === a.sit) { say(`${nameOf(peerK())} 坐在那里了`); return; } i = j; }
+  if (i === taken) { const j = mate(i); if (j < 0 || j === a.sit) { say(`${nameOf(peerK())} 坐在那里了`); return; } i = j; }
   walkMe(G.seats[i].x, G.seats[i].y, G.seats[i].fi || 0, { sit: i });
 }
+const TOGETHER = { sofa: '一起坐在沙发上 💕', bench: '一起坐在长椅上 💕', swing: '一起荡秋千 💕', parasol: '面对面坐着 🍹', cafe: '一起喝咖啡 ☕', picnic: '一起野餐 🧺' };
 function together() {
-  const a = P.cs, b = P.yy;
-  if (a.sit >= 0 && b.sit >= 0 && Math.floor(a.sit / 2) === Math.floor(b.sit / 2) && G.partner.on) { fx((G.seats[a.sit].x + G.seats[b.sit].x) / 2, G.seats[a.sit].y - 20, '💕'); say(`一起坐在沙发上 💕`); }
+  const a = P.cs, b = P.yy, qa = a.sit >= 0 && G.seats ? G.seats[a.sit] : null, qb = b.sit >= 0 && G.seats ? G.seats[b.sit] : null;
+  if (qa && qb && qa.g === qb.g && qa.bed == null && G.partner.on) {
+    fx((qa.x + qb.x) / 2, qa.y - 20, '💕'); say(TOGETHER[qa.kind] || TOGETHER.sofa);
+    if (qa.kind === 'swing') hearts((qa.x + qb.x) / 2, qa.y - 18, 5);
+  }
 }
 
 /* ── people (and the pet) ─────────────────────────────────────────────────────────────────────── */
@@ -2492,7 +2751,15 @@ function onScenePointer(e) {
   if (avEl) { e.preventDefault(); return avTap(avEl); }
   const door = e.target.closest('[data-door]');
   if (door) { e.preventDefault(); return doorTap(); }
-  const [tx, ty] = sceneXY(e), hit = nearPot(tx, ty);
+  const [tx, ty] = sceneXY(e);
+  let hit = nearPot(tx, ty);
+  // a pot's tap zone is generous (beside it, the flower above it); a swing or a fountain standing IN FRONT of the pot is
+  // drawn over that zone, and a tap on its picture is for it (the pot itself still answers a tap right on it, above)
+  if (hit >= 0) {
+    const py = LVS[G.lv].pots[hit][1], s = sofaSeatAt(tx, ty), u = useAt(tx, ty);
+    const sp = s >= 0 ? dzPieces().find(p => p.id === G.seats[s].pc) : null;
+    if ((sp && sp.y > py) || (u && !u.wall && u.y > py)) hit = -1;
+  }
   if (hit >= 0) { e.preventDefault(); return potAction(hit); }
   const edge = e.target.closest('.hm-edge');
   // walk to the partner — to where they are going, if they are still on their way
@@ -2506,7 +2773,9 @@ function onScenePointer(e) {
   if (lamp) { e.preventDefault(); const a = P[meK()], fi = floorOfY(lamp.y), [x, y] = nearFree(fi, lamp.x + (a.x < lamp.x ? -2.5 : 2.5), lamp.y + 2);
     if (a.fi === fi && Math.hypot(a.x - x, a.y - y) < 4) lightFlip(lamp.room); else walkMe(x, y, fi, { lamp: lamp.room }); return; }
   const bs = bedSpotAt(tx, ty);
-  if (bs >= 0) { e.preventDefault(); if (bs === peerSeat() && !P[peerK()].awake) zMenu(bs); else sitAt(bs === peerSeat() ? bs ^ 1 : bs); return; }
+  if (bs >= 0) { e.preventDefault(); if (bs === peerSeat() && !P[peerK()].awake) zMenu(bs); else sitAt(bs === peerSeat() ? mate(bs) : bs); return; }
+  const use = useAt(tx, ty);
+  if (use) { e.preventDefault(); useGo(use); return; }
   const fi = floorOfY(ty), [b0, f0] = band(fi);
   let [mx, my] = clampPos(tx, clamp(ty, b0, f0), fi);
   [mx, my] = nearFree(fi, mx, my);
@@ -2613,7 +2882,7 @@ function bubble(p, text) {
   if (!UI.actors || !p) return;
   const e = document.createElement('div'); e.className = 'hm-say'; e.textContent = text;
   const s = depthS(p.y, p.fi < 0 ? 0 : p.fi);
-  e.style.left = p.x + '%'; e.style.top = (p.y - 15.5 * s) + '%';
+  e.style.left = (p.x + (p.sx || 0)) + '%'; e.style.top = (p.y + (p.sy || 0) - 15.5 * s) + '%';
   UI.actors.appendChild(e); setTimeout(() => e.remove(), 2200);
 }
 function hearts(x, y, n) {
@@ -3706,13 +3975,18 @@ function onLive(m) {
   const toward = (q) => { b.path = route(b, q.x, q.y, q.fi); };
   switch (m.t) {
     case 'hi': avHello(); if (b.zAway) standUp(b);
+      if (m.sw && typeof m.sw === 'object' && !Object.keys(G.sw || {}).length) { G.sw = {}; for (const [id, on] of Object.entries(m.sw)) if (dzPieces().some(p => p.id === id && p.def.key && USE[p.def.key] === 'sw')) G.sw[id] = !!on; swPaint(); }
+      if (Number.isInteger(m.tvc) && m.tvc > 0 && m.tvc <= TV_CH && !G.tvc) { G.tvc = m.tvc; tvPaint(); }
       if (Array.isArray(m.lt) && !Object.keys(G.lights || {}).length && m.lt.length) { G.lights = {}; for (const id of m.lt) if (typeof id === 'string' && LVS[G.lv].rooms.some(q => q.id === id)) G.lights[id] = 1; lightsRender(); } if (okX(m.x)) { const q = at(m.x, m.y, m.f); if (!wasOn) jump(q); else if (off(q) > 7) toward(q); } seatFrom(b, m); beat(); if (m.lv && m.lv !== G.lv) refreshOwned(); break;
     case 'st': if (b.hv && !m.dx && !m.dy) b.hv = null; if (!b.path.length && !b.hv && b.sit < 0 && okX(m.x)) { const q = at(m.x, m.y, m.f); if (off(q) > 7) toward(q); } seatFrom(b, m); if (m.lv && m.lv > G.lv) refreshOwned(); avBehind(m); break;
     case 'zz': if ((m.k === 'tuck' || m.k === 'kiss') && peerSeat() < 0) { if (okX(m.x)) { const q = at(m.x, m.y, m.f); b.x = q.x; b.y = q.y; b.fi = q.fi; b.path = []; } zDo(m.k, peerK()); } break;
     case 'go': standUp(b); if (G.dance) stopDance(false); if (okX(m.tx)) { if (okX(m.x)) { const q = at(m.x, m.y, m.f); if (off(q) > 10) jump(q); } b.hv = null; toward(at(m.tx, m.ty, m.tf)); G.lead = 'peer'; } break;
     case 'hold': { standUp(b); if (G.dance && (m.dx || m.dy)) stopDance(false); const v = { x: dir1(m.dx), y: dir1(m.dy) }; if (okX(m.x)) { const q = at(m.x, m.y, m.f); if (off(q) > 4) jump(q); } b.path = []; b.hv = v.x || v.y ? v : null; G.lead = 'peer'; break; }
     case 'stop': b.hv = null; if (okX(m.x)) toward(at(m.x, m.y, m.f)); break;
-    case 'sit': if (Number.isInteger(m.s) && G.seats && G.seats[m.s]) { const q = G.seats[m.s]; if (G.dance) stopDance(false); b.hv = null; b.path = route(b, q.x, q.y, q.fi || 0); b.sitWant = m.s; } break;
+    case 'sit': { const si = seatOf(m.s, m.pc, m.k); if (si >= 0) { const q = G.seats[si]; if (G.dance) stopDance(false); b.hv = null; b.path = route(b, q.x, q.y, q.fi || 0); b.sitWant = si; } break; }
+    case 'use': if (typeof m.id === 'string' && USE_KINDS.has(m.k) && dzPieces().some(p => p.id === m.id)) useDo(m.id, m.k, false); break;
+    case 'sw': if (typeof m.id === 'string' && dzPieces().some(p => p.id === m.id && p.def.key && USE[p.def.key] === 'sw')) { G.sw = G.sw || {}; G.sw[m.id] = !!m.on; swPaint(); } break;
+    case 'tvs': if (Number.isInteger(m.c) && m.c >= 0 && m.c <= TV_CH) { G.tvc = m.c; tvPaint(); } break;
     case 'up': standUp(b); break;
     case 'wake': if (b.sit >= 0) { b.awake = true; poseSit(b); bubble(b, '早安 ☀️'); } break;
     case 'lt': if (typeof m.r === 'string' && LVS[G.lv].rooms.some(q => q.id === m.r) && !!(G.lights || {})[m.r] !== !!m.off) lightFlip(m.r, true); break;
@@ -3880,7 +4154,7 @@ function holdStep(a, dt) {
 // transforms only, and only when something changed
 function place(a) {
   const s = a.fi === -1 ? .88 : depthS(a.y, a.fi);
-  const t = `translate3d(${(a.x / 100 * G.W).toFixed(1)}px,${(a.y / 100 * G.H).toFixed(1)}px,0) translate(-50%,-100%) scale(${s.toFixed(3)})`;
+  const t = `translate3d(${((a.x + (a.sx || 0)) / 100 * G.W).toFixed(1)}px,${((a.y + (a.sy || 0)) / 100 * G.H).toFixed(1)}px,0) translate(-50%,-100%) scale(${s.toFixed(3)})`;
   if (t !== a.tf) { a.tf = t; a.el.style.transform = t; }
   // the two of you and the pet are drawn in front of every piece of furniture, wherever you stand (asked 2026-11-30:
   // 「the characters always front」); among yourselves the nearer one is in front
@@ -3897,11 +4171,13 @@ function frame(t) {
     const moving = stepActor(a, dt, 34);
     a.el.classList.toggle('hm-walk', moving && Math.hypot(a.vx, a.vy) > 3);
     if (Math.abs(a.vx) > 2) { const f = a.vx < 0; if (f !== a.flip) { a.flip = f; a.el.classList.toggle('hm-flip', f); } }
+    seatSlide(a, dt);
     place(a);
     if (k === meK() && !a.path.length && a.after) {
       const af = a.after; a.after = null;
       if (af.op) act(af.op);
-      if (af.sit != null && G.seats && G.seats[af.sit]) { a.sit = af.sit; poseSit(a); send('sit', { s: af.sit, x: r1(a.x) }); together(); }
+      if (af.sit != null && G.seats && G.seats[af.sit]) { a.sit = af.sit; poseSit(a); hopUp(a); send('sit', { ...seatMsg(af.sit), x: r1(a.x) }); together(); }
+      if (af.use) useDo(af.use.id, af.use.k, true);
       if (af.act && near()) { playAct(af.act, meK()); send('act', { k: af.act, x: r1(a.x), y: r1(a.y), f: a.fi }); }
       if (af.lamp) lightFlip(af.lamp);
       if (af.zz && af.seat === peerSeat()) {
@@ -3912,7 +4188,7 @@ function frame(t) {
       if (af.door === 'nest') goNest();
     }
     // the partner sits once their walk to the seat is done
-    if (k === peerK() && a.sitWant >= 0 && !a.path.length) { a.sit = a.sitWant; a.sitWant = -1; poseSit(a); together(); }
+    if (k === peerK() && a.sitWant >= 0 && !a.path.length) { a.sit = a.sitWant; a.sitWant = -1; poseSit(a); hopUp(a); together(); }
   }
   together3(dt);
   { const a = P.cs, b = P.yy, close = a.fi === b.fi && Math.abs(a.x - b.x) < 7.5 && Math.abs(a.y - b.y) < 3, right = a.x > b.x ? a : b;
@@ -4533,7 +4809,84 @@ html[data-theme="dark"] .hm-root{--hm-ink:#F0EAF8;--hm-sub:#CFC5E6;--hm-line:rgb
 @keyframes hm-hop{50%{transform:translateY(-3px)}}
 @keyframes hm-hopf{0%,100%{transform:scaleX(-1)}50%{transform:scaleX(-1) translateY(-3px)}}
 .hm-cin{position:relative}
+.hm-dz-u-swg{transform-box:view-box;transform-origin:50px 10px}.hm-dz-u-rock{transform-box:view-box;transform-origin:50px 92px}
 .hm-ch.hm-sit .hm-cin{transform:translateY(calc(var(--hm-lift,0px) * -1))}
+/* 🪑 the furniture's own moving parts: hidden until they happen (a bird, a sparkle), lit after dark (lamps, fire, candle) */
+.hm-dz-item .hm-dz-u-glow,.hm-dz-item .hm-dz-u-bird,.hm-dz-item .hm-dz-u-spk,.hm-dz-item .hm-dz-u-snow{opacity:0;transition:opacity .6s}
+.hm-dz-item.hm-lit .hm-dz-u-glow,.hm-dz-item.hm-bird .hm-dz-u-bird,.hm-dz-item.hm-spark .hm-dz-u-spk,.hm-s-winter .hm-dz-u-snow{opacity:1}
+.hm-dz-item.hm-sw:not(.hm-lit) .hm-dz-u-fire,.hm-dz-item:not(.hm-lit) .hm-dz-u-fire,.hm-dz-item:not(.hm-lit) .hm-dz-u-flame{opacity:0}
+.hm-dz-u-fire,.hm-dz-u-flame{transition:opacity .5s}
+.hm-night .hm-props .hm-dz-item.hm-lit{filter:none}
+.hm-dz-item.hm-used .hm-dz-u-bag{transform-box:view-box;transform-origin:50px 94px;scale:1.07 .9;transition:scale .3s}
+.hm-dz-u-bag{transition:scale .3s}
+.hm-dz-item.hm-open .hm-dz-u-dl{transform-box:view-box;transform-origin:16px 50px;scale:.16 1}
+.hm-dz-item.hm-open .hm-dz-u-dr{transform-box:view-box;transform-origin:84px 50px;scale:.16 1}
+.hm-dz-u-dl,.hm-dz-u-dr{transition:scale .45s ease-in-out}
+.hm-ch.hm-r-low .hm-cin{transform:translateY(calc(var(--hm-lift,0px) * -1)) scaleY(.94);transform-origin:50% 100%}
+.hm-ch.hm-r-bag .hm-cin{transform:translateY(calc(var(--hm-lift,0px) * -1)) scale(1.02,.95);transform-origin:50% 100%}
+.hm-s-summer .hm-dz-u-bloom .hm-dz-u-b1{fill:#A9DA92}.hm-s-summer .hm-dz-u-bloom .hm-dz-u-b2{fill:#80BE70}.hm-s-summer .hm-dz-u-bloom .hm-dz-u-b3{fill:#5F9E58}
+.hm-s-autumn .hm-dz-u-bloom .hm-dz-u-b1{fill:#FFCB72}.hm-s-autumn .hm-dz-u-bloom .hm-dz-u-b2{fill:#F29E4C}.hm-s-autumn .hm-dz-u-bloom .hm-dz-u-b3{fill:#D6733C}
+.hm-s-summer .hm-dz-u-bloom .hm-dz-u-b0,.hm-s-autumn .hm-dz-u-bloom .hm-dz-u-b0,.hm-s-summer .hm-dz-u-pet,.hm-s-winter .hm-dz-u-bloom,.hm-s-winter .hm-dz-u-pet,.hm-s-winter .hm-dz-u-flw{display:none}
+.hm-s-autumn .hm-dz-u-pet ellipse{fill:#F29E4C}
+.hm-tvs{position:absolute;left:13%;top:15%;width:74%;height:38%;overflow:hidden;border-radius:1px;pointer-events:none;box-shadow:0 0 14px 3px rgba(150,205,255,.45)}
+.hm-tvs i,.hm-tvs b{position:absolute;inset:0;display:block}
+.hm-tvs[data-c="1"]{background:linear-gradient(#3C9AD0,#0D3D66)}
+.hm-tvs[data-c="1"] i{background:radial-gradient(circle at 20% 80%,rgba(255,255,255,.7) 0 3%,transparent 4%),radial-gradient(circle at 70% 60%,rgba(255,255,255,.6) 0 2%,transparent 3%),radial-gradient(circle at 45% 90%,rgba(255,255,255,.6) 0 2.5%,transparent 3.5%)}
+.hm-tvs[data-c="1"] b{left:-30%;width:26%;top:42%;height:22%;inset:auto auto auto -30%;background:radial-gradient(ellipse at 40% 50%,#FF9A4D 0 55%,transparent 57%);border-radius:50%}
+.hm-tvs[data-c="2"]{background:linear-gradient(#9ED8F7 0 62%,#86C77A 62%)}
+.hm-tvs[data-c="2"] i{background:radial-gradient(ellipse at 30% 115%,#6DB563 0 45%,transparent 46%),radial-gradient(circle at 82% 22%,#FFE07A 0 9%,transparent 10%)}
+.hm-tvs[data-c="2"] b{width:18%;height:32%;left:40%;top:30%;inset:30% auto auto 40%;border-radius:50%;background:radial-gradient(circle at 35% 35%,#FFC2D6,#F0709A)}
+.hm-tvs[data-c="3"]{background:linear-gradient(#141B3A,#2B2350)}
+.hm-tvs[data-c="3"] i{background:radial-gradient(circle at 30% 40%,rgba(255,180,90,.95) 0 3%,rgba(255,120,150,.6) 8%,transparent 16%),radial-gradient(circle at 72% 30%,rgba(140,220,255,.95) 0 3%,rgba(160,140,255,.5) 9%,transparent 17%)}
+.hm-tvs[data-c="3"] b{background:radial-gradient(circle at 55% 65%,rgba(255,240,140,.95) 0 3%,rgba(255,170,90,.5) 9%,transparent 18%)}
+@media (prefers-reduced-motion:no-preference){
+  .hm-dz-item.hm-used .hm-dz-u-swg{animation:hm-swg 2.6s ease-in-out 0s infinite alternate}
+  .hm-dz-item.hm-used2 .hm-dz-u-swg,.hm-ch.hm-r-swing.hm-r2 .hm-cin{animation-name:hm-swg2}
+  .hm-ch.hm-r-swing .hm-cin{transform-origin:calc(50% + var(--hm-ox,0px)) calc(100% - var(--hm-pv,0px));animation:hm-swg 2.6s ease-in-out 0s infinite alternate}
+  .hm-dz-item.hm-used .hm-dz-u-rock{animation:hm-rock 1.9s ease-in-out 0s infinite alternate}
+  .hm-ch.hm-r-rock .hm-cin{transform-origin:50% 100%;animation:hm-rock 1.9s ease-in-out 0s infinite alternate}
+  .hm-dz-u-water{stroke-dasharray:4 3;animation:hm-water .8s linear infinite}
+  .hm-dz-u-rip ellipse{transform-box:fill-box;transform-origin:50% 50%;animation:hm-rip 2.6s ease-out infinite}
+  .hm-dz-u-rip ellipse:nth-child(2){animation-delay:-.9s}.hm-dz-u-rip ellipse:nth-child(3){animation-delay:-1.7s}
+  .hm-dz-u-pin{transform-box:view-box;transform-origin:50px 30px;animation:hm-spin 5s linear infinite}
+  .hm-dz-item.hm-spin .hm-dz-u-pin{animation-duration:.45s}
+  .hm-dz-u-pet ellipse{animation:hm-petal 7s linear infinite}.hm-dz-u-pet ellipse:nth-child(2){animation-delay:-2.4s}.hm-dz-u-pet ellipse:nth-child(3){animation-delay:-4.8s}
+  .hm-dz-item.hm-shake .hm-dz-u-bloom{transform-box:view-box;transform-origin:50px 90px;animation:hm-shake .3s ease-in-out 3}
+  .hm-dz-u-fish{animation:hm-fish 8s ease-in-out infinite alternate}.hm-dz-u-fish2{animation:hm-fish 6s ease-in-out -3s infinite alternate-reverse}
+  .hm-dz-u-bub circle{animation:hm-bub 3s ease-in infinite}.hm-dz-u-bub circle:nth-child(2){animation-delay:-1s}.hm-dz-u-bub circle:nth-child(3){animation-delay:-2s}
+  .hm-dz-item.hm-lit .hm-dz-u-fire{transform-box:fill-box;transform-origin:50% 100%;animation:hm-fire .45s ease-in-out infinite alternate}
+  .hm-dz-item.hm-lit .hm-dz-u-flame{transform-box:fill-box;transform-origin:50% 100%;animation:hm-fire .7s ease-in-out infinite alternate}
+  .hm-dz-item.hm-lit .hm-dz-u-tw circle,.hm-dz-item.hm-lit .hm-dz-u-tw polygon{animation:hm-tw 1.6s ease-in-out infinite alternate}
+  .hm-dz-item.hm-lit .hm-dz-u-tw :nth-child(2n){animation-delay:-.8s}.hm-dz-item.hm-lit .hm-dz-u-tw :nth-child(3n){animation-delay:-1.3s}
+  .hm-dz-u-steam path{animation:hm-steam 2.8s ease-out infinite}.hm-dz-u-steam path:nth-child(2){animation-delay:-1.4s}
+  .hm-dz-u-sway{transform-box:view-box;transform-origin:50px 94px;animation:hm-sway 5s ease-in-out infinite alternate}
+  .hm-dz-item.hm-bird .hm-dz-u-bird{animation:hm-hop .9s ease-in-out infinite alternate}
+  .hm-dz-item.hm-spark .hm-dz-u-spk path{transform-box:fill-box;transform-origin:50% 50%;animation:hm-spk .6s ease-in-out 4 alternate}
+  .hm-dz-item.hm-plop .hm-dz-u-rip ellipse{animation-duration:.7s}
+  .hm-tvs[data-c="1"] b{animation:hm-tvfish 6s linear infinite}.hm-tvs[data-c="1"] i{animation:hm-tvbub 3s linear infinite}
+  .hm-tvs[data-c="2"] b{animation:hm-tvball 1.1s cubic-bezier(.3,0,.7,1) infinite alternate}
+  .hm-tvs[data-c="3"] i{animation:hm-tvfw 1.8s ease-out infinite}.hm-tvs[data-c="3"] b{animation:hm-tvfw 1.8s ease-out -.9s infinite}
+}
+@keyframes hm-swg{from{rotate:-8deg}to{rotate:8deg}}
+@keyframes hm-swg2{from{rotate:-14deg}to{rotate:14deg}}
+@keyframes hm-rock{from{rotate:-4deg}to{rotate:4deg}}
+@keyframes hm-water{to{stroke-dashoffset:-7}}
+@keyframes hm-rip{0%{scale:.4;opacity:.9}100%{scale:1.4;opacity:0}}
+@keyframes hm-spin{to{rotate:360deg}}
+@keyframes hm-petal{0%{translate:0 -10px;opacity:0}12%{opacity:1}100%{translate:-14px 34px;opacity:0}}
+@keyframes hm-shake{0%,100%{rotate:0deg}25%{rotate:-3deg}75%{rotate:3deg}}
+@keyframes hm-fish{from{translate:-14px 0}to{translate:16px -3px}}
+@keyframes hm-bub{0%{translate:0 0;opacity:0}20%{opacity:.8}100%{translate:1px -14px;opacity:0}}
+@keyframes hm-fire{from{scale:1 1}to{scale:1.06 .9}}
+@keyframes hm-tw{from{opacity:1}to{opacity:.45}}
+@keyframes hm-steam{0%{translate:0 2px;opacity:0}30%{opacity:.8}100%{translate:1px -7px;opacity:0}}
+@keyframes hm-sway{from{rotate:-1.6deg}to{rotate:1.6deg}}
+@keyframes hm-hop{from{translate:0 0}to{translate:0 -1.6px}}
+@keyframes hm-spk{from{scale:.4;opacity:.3}to{scale:1.3;opacity:1}}
+@keyframes hm-tvfish{to{left:110%}}
+@keyframes hm-tvbub{from{translate:0 0}to{translate:0 -30%}}
+@keyframes hm-tvball{from{top:20%}to{top:58%}}
+@keyframes hm-tvfw{0%{scale:.3;opacity:0}20%{opacity:1}100%{scale:1.3;opacity:0}}
 .hm-ch.hm-sit .hm-shadow{opacity:0}
 .hm-ch.hm-sit .hm-bd{animation:none!important}
 .hm-ch .hm-zeyes,.hm-ch .hm-zz{display:none}
@@ -5080,11 +5433,12 @@ function hello() {
   const go = () => { G.helloT = 0; if (!G.open || document.hidden) return; if (send('hi', helloData())) return; if (++tries < 30) G.helloT = setTimeout(go, 600); };
   G.helloT = setTimeout(go, 300);
 }
-const helloData = () => { const a = P[meK()]; return { x: r1(a.x), y: r1(a.y), f: a.fi, lv: G.lv, s: a.sit, w: a.awake ? 1 : 0, lt: Object.keys(G.lights || {}) }; };
+const helloData = () => { const a = P[meK()], q = a.sit >= 0 && G.seats ? G.seats[a.sit] : null; return { x: r1(a.x), y: r1(a.y), f: a.fi, lv: G.lv, s: a.sit, sp: q ? q.pc : undefined, sk: q ? q.k : undefined, w: a.awake ? 1 : 0, lt: Object.keys(G.lights || {}), sw: G.sw, tvc: G.tvc || 0 }; };
 // where the partner sits or lies, as their phone says (hello, heartbeat): a phone that came home late still sees them in bed
 function seatFrom(b, m) {
   if (!Number.isInteger(m.s) || b.path.length || b.hv) return;
-  if (m.s >= 0 && G.seats && G.seats[m.s]) { if (b.sit !== m.s || !!b.awake !== !!m.w) { const q = G.seats[m.s]; b.sit = m.s; b.sitWant = -1; b.x = q.x; b.y = q.y; b.fi = q.fi; b.awake = !!m.w; poseSit(b); } }
+  const si = m.s >= 0 ? seatOf(m.s, m.sp, m.sk) : -1;
+  if (si >= 0) { if (b.sit !== si || !!b.awake !== !!m.w) { const q = G.seats[si]; b.sit = si; b.sitWant = -1; b.x = q.x; b.y = q.y; b.fi = q.fi; b.awake = !!m.w; poseSit(b); } }
   else if (m.s < 0 && b.sit >= 0) standUp(b);
 }
 // the date this phone is on: thirst resets at midnight, festivals come and go
@@ -5158,7 +5512,7 @@ function open(api) {
   loadSave(!!api.initial);
   G.raf = requestAnimationFrame(frame);
   G.avT = setInterval(avTick, 250);
-  G.bedT = setInterval(bedTick, 1000); G.bedLvl = 0; G.bedWant = 0; G.petBed = null; G.lights = {};
+  G.bedT = setInterval(bedTick, 1000); G.bedLvl = 0; G.bedWant = 0; G.petBed = null; G.lights = {}; G.sw = {}; G.tvc = 0; G.swNight = null;
   later(noteCheck, 900);
   songsLoad();
 }
@@ -5217,7 +5571,7 @@ function flushOnClose() {
 }
 const pendKeyFor = (api) => `hm_pending_${api && api.matchId || 'demo'}_${CHAR[G.me]}`;
 
-const actorTest = (a) => ({ x: a.x, y: a.y, f: a.fi, where: where(a), path: a.path.length, hold: a.hv ? [a.hv.x, a.hv.y] : 0, s: a.fi === -1 ? .88 : depthS(a.y, a.fi), z: +a.el.style.zIndex || 0, sit: a.sit });
+const actorTest = (a) => ({ x: a.x, y: a.y, f: a.fi, where: where(a), path: a.path.length, hold: a.hv ? [a.hv.x, a.hv.y] : 0, s: a.fi === -1 ? .88 : depthS(a.y, a.fi), z: +a.el.style.zIndex || 0, sit: a.sit, flip: !!a.flip });
 css();   // when the file loads (its own task), so opening doesn't also pay for restyling the page
 window.HomeGame = {
   open, close: () => close(),
@@ -5245,7 +5599,7 @@ window.HomeGame = {
     bed: () => ({ lvl: G.bedLvl, want: G.bedWant, petBed: clone(G.petBed), beds: clone(G.beds || []), notes: clone((G.view && G.view.notes) || []),
       me: { sit: P[meK()].sit, awake: !!P[meK()].awake }, peer: { sit: P[peerK()].sit, awake: !!P[peerK()].awake, away: !!P[peerK()].zAway },
       label: UI.sit ? UI.sit.textContent : '', duvets: $$('.hm-duvet').length, dim: (() => { const e = $('.hm-bdim'); return e ? (e.classList.contains('hm-on2') ? 2 : e.classList.contains('hm-on1') ? 1 : 0) : 0; })() }),
-    bedSince: (ms) => { G.bedSince = Date.now() - ms; bedTick(); }, lampAt: (x, y) => lampAt(x, y), lights: () => Object.keys(G.lights || {}), lightFlip: (r) => lightFlip(r), peerSeat: (s, w) => { const b = P[peerK()]; seatFrom(b, { s, w }); },
+    bedSince: (ms) => { G.bedSince = Date.now() - ms; bedTick(); }, useAt: (x, y) => useAt(x, y), useDo: (id, k) => useDo(id, k, true), sw: () => ({ ...G.sw }), tvc: () => G.tvc || 0, mate: (i) => mate(i), lampAt: (x, y) => lampAt(x, y), lights: () => Object.keys(G.lights || {}), lightFlip: (r) => lightFlip(r), peerSeat: (s, w) => { const b = P[peerK()]; seatFrom(b, { s, w }); },
     // a partner who is home, on this phone only (the two-phone tests do it for real)
     fakePeer: (x, y, f = 0) => { G.partner.on = true; G.partner.at = Date.now() + 1e9; const b = P[peerK()]; b.el.classList.remove('hm-off'); b.fi = f; [b.x, b.y] = clampPos(x, y != null ? y : G0, f); b.path = []; b.hv = null; status(); },
     peerWalk: (x, f = 0, y) => { const b = P[peerK()]; b.path = route(b, x, y != null ? y : (f ? G1 : G0), f); G.lead = "peer"; },
