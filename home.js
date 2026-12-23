@@ -1815,7 +1815,8 @@ const ACTOR_Z = 2000;   // above everything on the floors (furniture, pieces, po
 function doorHtml(x, y, w) {
   const f = THING_FOOT.pethouse; if (f && G.obst) addObst(x, y, w * depthS(y, 0) * f[0], f[1], 0, 'pethouse');
   let nm = '小窝'; try { nm = (API.nestName && API.nestName()) || nm; } catch (e) {}
-  return `<div class="hm-abs hm-thing hm-door" data-door="nest" role="button" tabindex="-1" aria-label="去${esc(nm)}" style="left:${x}%;top:${y}%;width:${(w * depthS(y, 0)).toFixed(2)}%;z-index:${Math.round(y * 10)}">${art('pethouse')}<span class="hm-door-tag">🐾 ${esc(nm)}</span></div>`;
+  const zz = !!(pet && pet.home);
+  return `<div class="hm-abs hm-thing hm-door${zz ? ' hm-dsleep' : ''}" data-door="nest" role="button" tabindex="-1" aria-label="去${esc(nm)}${zz ? '（在睡觉）' : ''}" style="left:${x}%;top:${y}%;width:${(w * depthS(y, 0)).toFixed(2)}%;z-index:${Math.round(y * 10)}">${art('pethouse')}<span class="hm-door-tag"><span class="hm-door-tn">${esc(zz ? doorZText() : '🐾 ' + nm)}</span><span class="hm-zz hm-door-zz" aria-hidden="true"><i>z</i><i>z</i><i>Z</i></span></span></div>`;
 }
 function doorTap() {
   const L = LVS[G.lv], d = L.garden_things.find(t => t[0] === 'pethouse'); if (!d) return;
@@ -2452,7 +2453,8 @@ function zDo(z, by) {
   } else { bubble(doer, '晚安 😘'); later(() => bubble(sleeper, '💗'), 500); }
 }
 // 🌙 at night, in bed: alone, the bedroom dims after 8 s; both of you in the same bed, after 6 s the light goes out, 「晚安」, and
-// 呆呆 curls up at the foot of the bed. The same sum on both phones (who lies where is shared), so nothing is sent.
+// 呆呆 goes home to its 宠物屋 in the garden to sleep (no 宠物屋: it curls up at the foot of the bed). The same sum on both phones
+// (who lies where is shared), so nothing is sent.
 function bedTick() {
   if (!G.open || !G.seats) return;
   if (!G.night && G.lights && Object.keys(G.lights).length) { G.lights = {}; lightsRender(); }   // morning: the switches don't matter
@@ -2479,8 +2481,29 @@ function bedTick() {
   } else if (el) { el.classList.toggle('hm-on1', false); el.classList.toggle('hm-on2', false); }
   if (lvl === 2 && was !== 2 && b) {
     for (const a of [me, pe]) if (a === me || G.partner.on) bubble(a, '晚安 🌙');
-    const fi = floorOfY(b.y), [x, y] = nearFree(fi, b.x + b.w * .32, b.y + 1.4); G.petBed = { x, y, fi };
+    G.petBed = petHome();
+    if (!G.petBed) { const fi = floorOfY(b.y), [x, y] = nearFree(fi, b.x + b.w * .32, b.y + 1.4); G.petBed = { x, y, fi }; }   // no 宠物屋: the foot of the bed
   } else if (lvl !== 2) G.petBed = null;
+}
+// both of you asleep: 呆呆 (or the baby) goes home to sleep too — out to its own 宠物屋 in the garden and in at its door,
+// and z z z rise over the roof; when one of you gets up it comes back out (asked 2026-12-06: 「if we both sleep then we pet
+// or baby should go back and sleep」). Worked out on each phone from who is asleep, like the lights, so nothing is sent.
+function petHome() {
+  const d = LVS[G.lv].garden_things.find(t => t[0] === 'pethouse'); if (!d) return null;
+  const [b0, b1] = band(0), [x, y] = nearFree(0, d[1], clamp(d[2] + .9, b0, b1));
+  return { x, y, fi: 0, home: 1 };
+}
+const petNm = () => { try { return (API.petName && API.petName()) || (API.pet && API.pet.name) || '小宝贝'; } catch (e) { return '小宝贝'; } };   // an older app.js has no petName(): its pet's own name, never a made-up one
+const doorZText = () => `💤 ${petNm()}睡着了`;
+function doorSleep(on) {
+  const d = UI.props && $('.hm-door', UI.props);
+  if (d) {
+    d.classList.toggle('hm-dsleep', on); d.setAttribute('aria-label', d.getAttribute('aria-label').replace(/（在睡觉）$/, '') + (on ? '（在睡觉）' : ''));
+    let nm = '小窝'; try { nm = (API.nestName && API.nestName()) || nm; } catch (e) {}
+    const t = $('.hm-door-tn', d); if (t) t.textContent = on ? doorZText() : '🐾 ' + nm;
+  }
+  // the view stays on the two of you in bed, so on a phone 呆呆 just walks off the screen: say where it went
+  if (on && G.open) say(`💤 ${petNm()}回自己的小窝睡觉了`);
 }
 // 盖被子 left for you while you were away: said once, then gone from the save (on every phone)
 function noteCheck() {
@@ -4198,14 +4221,16 @@ function frame(t) {
     const lead = G.lead === 'peer' && G.partner.on ? P[peerK()] : P[meK()];
     const end = lead.path.length ? lead.path[lead.path.length - 1] : lead; let lf = end.fi >= 0 ? end.fi : Math.max(0, lead.fi);
     let [b0, f0] = band(lf), bx = lead.x + (lead.flip ? 5.5 : -5.5), by = clamp(lead.y - 1.4, b0, f0);   // a little behind you
-    if (G.petBed) { bx = G.petBed.x; by = G.petBed.y; lf = G.petBed.fi; }   // lights out: curled up at the foot of the bed
+    if (G.petBed) { bx = G.petBed.x; by = G.petBed.y; lf = G.petBed.fi; }   // lights out: home to its 宠物屋 (petHome)
     const tgt = pet.path.length ? pet.path[pet.path.length - 1] : pet;
     if (pet.fi !== -1 && (Math.abs(tgt.x - bx) > 3 || Math.abs(tgt.y - by) > 2.5 || (tgt.fi != null ? tgt.fi : pet.fi) !== lf)) pet.path = route(pet, bx, by, lf);
     const pm = stepActor(pet, dt, 40);
     pet.el.classList.toggle('hm-walk', pm && Math.hypot(pet.vx, pet.vy) > 3);
     if (Math.abs(pet.vx) > 2) { const f = pet.vx < 0; if (f !== pet.flip) { pet.flip = f; pet.el.classList.toggle('hm-flip', f); } }
     place(pet);
-    const curl = !!G.petBed && !pm && !pet.path.length; if (curl !== !!pet.curl) { pet.curl = curl; pet.el.classList.toggle('hm-pcurl', curl); }
+    const rest = !!G.petBed && !pm && !pet.path.length, curl = rest && !G.petBed.home, home = rest && !!G.petBed.home;
+    if (curl !== !!pet.curl) { pet.curl = curl; pet.el.classList.toggle('hm-pcurl', curl); }
+    if (home !== !!pet.home) { pet.home = home; pet.el.classList.toggle('hm-phome', home); doorSleep(home); }
   }
   camera(dt);
   edges();
@@ -4907,6 +4932,9 @@ html[data-theme="dark"] .hm-root{--hm-ink:#F0EAF8;--hm-sub:#CFC5E6;--hm-line:rgb
 .hm-bdim{pointer-events:none;background:linear-gradient(180deg,rgba(10,12,40,.78),rgba(14,14,46,.66));opacity:0;transition:opacity 2.6s ease}
 .hm-bdim.hm-on1{opacity:.42}.hm-bdim.hm-on2{opacity:1}
 .hm-pet.hm-pcurl .hm-pin{transform:scale(1.08,.8);transform-origin:50% 100%;transition:transform .8s ease}
+.hm-pet{transition:opacity .5s ease}.hm-pet .hm-pin{transition:scale .6s ease,translate .6s ease}
+.hm-pet.hm-phome{opacity:0;transition:opacity .6s ease .15s}.hm-pet.hm-phome .hm-pin{scale:.62;translate:0 -9%;transform-origin:50% 100%}
+.hm-door-zz{display:none}.hm-door.hm-dsleep .hm-door-zz{display:block;position:absolute;left:calc(100% - 4px);bottom:40%;width:2.6em;height:2.6em;pointer-events:none}
 .hm-zmenu{position:absolute;left:50%;bottom:calc(112px + env(safe-area-inset-bottom));translate:-50% 0;z-index:80;min-width:min(300px,92vw);padding:12px 14px 14px;border-radius:20px;
   background:rgba(32,28,62,.94);color:#fff;box-shadow:0 14px 40px rgba(0,0,0,.35);text-align:center}
 .hm-zm-t{font-weight:800;font-size:14px;margin:0 26px 10px;opacity:.92}
@@ -5599,7 +5627,8 @@ window.HomeGame = {
     tvWin: () => { const w = UI.tvWin; if (!w || w.hidden) return null; const r = w.getBoundingClientRect(), b = UI.tvBox.getBoundingClientRect(); return { mode: w.classList.contains('hm-tv-dock') ? 'dock' : 'mini', side: w.classList.contains('hm-tv-side'), x: r.left, y: r.top, w: r.width, h: r.height, bx: b.left, by: b.top, bw: b.width, bh: b.height, title: UI.tvT.textContent, area: (() => { const A = tvArea(); return { x0: A.x0, x1: A.x1, y0: A.y0, y1: A.y1 }; })() }; },
     nearFree: (f, x, y) => nearFree(f, x, y), builtins: () => builtins(), seatsNow: () => clone(G.seats || []), sofaSeatAt: (x, y) => sofaSeatAt(x, y),
     bedSpotAt: (x, y) => bedSpotAt(x, y), sitAt: (i) => sitAt(i), sitDown: () => sitDown(), zMenu: (i) => zMenu(i),
-    bed: () => ({ lvl: G.bedLvl, want: G.bedWant, petBed: clone(G.petBed), beds: clone(G.beds || []), notes: clone((G.view && G.view.notes) || []),
+    redraw: () => tickDay(true),
+    bed: () => ({ lvl: G.bedLvl, want: G.bedWant, petBed: clone(G.petBed), petHome: !!(pet && pet.home), pet: pet ? { x: pet.x, y: pet.y, fi: pet.fi } : null, beds: clone(G.beds || []), notes: clone((G.view && G.view.notes) || []),
       me: { sit: P[meK()].sit, awake: !!P[meK()].awake }, peer: { sit: P[peerK()].sit, awake: !!P[peerK()].awake, away: !!P[peerK()].zAway },
       label: UI.sit ? UI.sit.textContent : '', duvets: $$('.hm-duvet').length, dim: (() => { const e = $('.hm-bdim'); return e ? (e.classList.contains('hm-on2') ? 2 : e.classList.contains('hm-on1') ? 1 : 0) : 0; })() }),
     bedSince: (ms) => { G.bedSince = Date.now() - ms; bedTick(); }, useAt: (x, y) => useAt(x, y), useDo: (id, k) => useDo(id, k, true), sw: () => ({ ...G.sw }), tvc: () => G.tvc || 0, mate: (i) => mate(i), lampAt: (x, y) => lampAt(x, y), lights: () => Object.keys(G.lights || {}), lightFlip: (r) => lightFlip(r), peerSeat: (s, w) => { const b = P[peerK()]; seatFrom(b, { s, w }); },

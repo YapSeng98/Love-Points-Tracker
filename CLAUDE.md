@@ -2019,8 +2019,12 @@ night, phone and laptop) came back 「yes, build it」, with T1 from the 家 pla
 - **Who sits or lies where rides `hi` and the heartbeat** (`s`, `w`, `seatFrom`): a phone that comes home late sees its
   partner in bed. `HOME_V` 7 — seat numbers moved.
 - **Night:** in bed alone, the room dims after 8 s; both in one bed, after 6 s the light goes out (`.hm-bdim`, a hole at
-  the window so the moon still shows), 「晚安 🌙」, 呆呆 curls up at the foot (`G.petBed`). Worked out on each phone from
-  shared state; nothing sent. By day nothing dims.
+  the window so the moon still shows), 「晚安 🌙」, and 呆呆 goes home to sleep (v-118, asked 2026-12-06): `G.petBed =
+  petHome()` sends it to its 宠物屋 in the garden (downstairs too, from 两层小楼's upstairs bed); at the door it goes in and
+  fades out (`.hm-phome`), z z z rise over the roof and the door tag says 「💤 呆呆睡着了」(`doorSleep`, `.hm-dsleep`, aria-label ends
+  「（在睡觉）」), and the house says 「💤 呆呆回自己的小窝睡觉了」. One gets up: it comes back out. No 宠物屋: it curls up at
+  the foot of the bed as before. Its name comes from `API.petName()` (app.js), then `API.pet.name`, then 「小宝贝」.
+  Worked out on each phone from shared state; nothing sent. By day nothing dims. Tests: `tools/bed-test.js` (night, pethome).
 - **Asleep after you leave:** leaving from bed asleep writes `pos.z` and `pos.zt` (when you lay down). The partner's phone
   draws you asleep there at full strength for 12 h (`Z_KEEP`, `bedRestore`), 「🌙 YY 在睡觉 · 21:52 睡下的」; older, 「上次在
   床上 · 2 天前」. Opened yourself within 12 h, you wake up in bed: a stretch, 「早安」, ☀️ 起床.

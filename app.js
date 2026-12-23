@@ -40,8 +40,8 @@ const App = (() => {
     sub: '很快就好，等一下再来看看吧',
   };
 
-  const APP_VERSION = 'v2026.12.06-117';  // bump on each deploy — shown in ⚙️设置 + console
-  const APP_BUILT = '2026-12-06 17:25';   // when this version went live, Singapore time — bump WITH APP_VERSION (设置 shows it)
+  const APP_VERSION = 'v2026.12.23-118';  // bump on each deploy — shown in ⚙️设置 + console
+  const APP_BUILT = '2026-12-23 09:57';   // when this version went live, Singapore time — bump WITH APP_VERSION (设置 shows it)
   // which version this is, as people say it: 'v-100', and when it went live: '11月29日 10:30'
   const appVer = () => { const n = (APP_VERSION.match(/-(\d+)$/) || [])[1], m = /^\d{4}-(\d\d)-(\d\d) (\d\d:\d\d)/.exec(APP_BUILT); return { n: n ? 'v-' + n : APP_VERSION, when: m ? `${+m[1]}月${+m[2]}日 ${m[3]}` : '' }; };
 
@@ -3432,6 +3432,7 @@ html[data-theme="dark"] .pz-size[aria-pressed="true"]{background:linear-gradient
       toast: showToast,
       openNest: () => { showPetHome(); },
       nestName: () => nestName(),
+      petName: () => (S.petSpecies ? petName() : ''),
       onClose: () => { try { Live.want('home', false); _homeCard(); renderPetBanner(); } catch (e) {} _gameCover(); },
     };
   }

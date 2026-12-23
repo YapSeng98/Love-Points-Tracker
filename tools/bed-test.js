@@ -1,6 +1,6 @@
-// 我们的家 · T1 the bed (2026-12-06): lying down, the duvet, lights out at night, 呆呆 at your feet, asleep after you leave,
+// 我们的家 · T1 the bed (2026-12-06): lying down, the duvet, lights out at night, 呆呆 off to its own 宠物屋 to sleep, asleep after you leave,
 // 盖被子 / 晚安吻 / 一起睡 for a sleeping partner, the note they find, waking up in bed. Demo data, a fixed clock.
-// Serve the repo on :8765 first (or APP_URL=…).  node tools/bed-test.js   (ONLY=bed,night,away,wake,note,tuck,rules,fit,light)
+// Serve the repo on :8765 first (or APP_URL=…).  node tools/bed-test.js   (ONLY=bed,night,pethome,away,wake,note,tuck,rules,fit,light)
 const path = require('path');
 const { chromium } = require(process.env.PW || path.join(process.env.HOME, '.npm/_npx/e41f203b7505f1fb/node_modules/playwright-core'));
 const APP_URL = process.env.APP_URL || 'http://localhost:8765/index.html';
@@ -94,13 +94,31 @@ const scr = (H, x, y) => H((t, x, y) => { const s = t.state(), r = document.quer
     await H(t => t.fakePeer(100, 88)); await H((t, i) => t.peerSeat(i, 0), bs[1].i);
     await sleep(1200); await H(t => t.bedSince(6100)); await sleep(400);
     const st = await H(t => t.bed());
-    T(st.dim === 2 && !!st.petBed, 'both of you: the light goes out after 6 s, 呆呆 goes to the foot of the bed', JSON.stringify(st));
+    T(st.dim === 2 && !!st.petBed && st.petBed.home === 1 && st.petBed.fi === 0, 'both of you: the light goes out after 6 s, and 呆呆 sets off for its own 宠物屋', JSON.stringify(st));
     const mask = await p.evaluate(() => getComputedStyle(document.querySelector('.hm-bdim')).maskImage || getComputedStyle(document.querySelector('.hm-bdim')).webkitMaskImage);
     T(/radial-gradient/.test(mask), 'the moon still comes in at the window', mask);
-    await sleep(3500);
-    T(await p.evaluate(() => document.querySelector('.hm-pet')?.classList.contains('hm-pcurl')), '呆呆 curls up there');
-    await H((t) => t.peerSeat(-1, 0)); await sleep(1300);
-    T((await H(t => t.bed())).dim !== 2 && !(await H(t => t.bed())).petBed, 'one gets up: the light comes back on');
+    // asked 2026-12-06: 「if we both sleep then we pet or baby should go back and sleep」
+    const gone = await p.waitForFunction(() => HomeGame.test.bed().petHome, null, { timeout: 40000, polling: 250 }).then(() => true, () => false);
+    await sleep(1200);
+    const home = await p.evaluate(() => { const pe = document.querySelector('.hm-pet'), d = document.querySelector('.hm-door'), z = d && d.querySelector('.hm-door-zz'), b = HomeGame.test.bed(), r = d.getBoundingClientRect(), q = pe.getBoundingClientRect();
+      return { op: +getComputedStyle(pe).opacity, zz: !!(z && getComputedStyle(z).display !== 'none'), label: d.getAttribute('aria-label'), curl: pe.classList.contains('hm-pcurl'),
+        tag: d.querySelector('.hm-door-tn').textContent, toast: (document.querySelector('.hm-toast:not([hidden])') || {}).textContent || '',
+        atDoor: Math.abs((q.x + q.width / 2) - (r.x + r.width / 2)) < r.width, pet: b.pet }; });
+    T(gone && home.atDoor && home.pet.fi === 0, '呆呆 walks out to the garden, to its 宠物屋\'s door', JSON.stringify(home));
+    T(home.op < .05 && home.zz && !home.curl, 'and goes in to sleep: gone inside, z z z over the roof', JSON.stringify(home));
+    T(home.tag === '💤 呆呆睡着了' && /（在睡觉）$/.test(home.label), `its door says so: 「${home.tag}」 (and 「${home.label}」 to a screen reader)`);
+    T(/呆呆回自己的小窝睡觉了/.test(home.toast), `the view stays on you in bed, so the house says where it went: 「${home.toast}」`);
+    await H(t => t.redraw()); await sleep(400);
+    T(await p.evaluate(() => !!document.querySelector('.hm-door.hm-dsleep')), 'still asleep after the house is drawn again');
+    await H((t) => t.peerSeat(-1, 0));
+    await p.waitForFunction(() => +getComputedStyle(document.querySelector('.hm-pet')).opacity > .9, null, { timeout: 3000, polling: 100 }).catch(() => {});   // out of its house: wait for it, not a fixed time
+    const up = await H(t => t.bed());
+    T(up.dim !== 2 && !up.petBed, 'one gets up: the light comes back on', JSON.stringify(up));
+    const out = await p.evaluate(() => ({ op: +getComputedStyle(document.querySelector('.hm-pet')).opacity, zz: !!document.querySelector('.hm-door.hm-dsleep'), tag: document.querySelector('.hm-door-tn').textContent }));
+    T(!up.petHome && out.op > .9 && !out.zz && out.tag === '🐾 呆呆的小窝', '…and 呆呆 comes back out of its house', JSON.stringify(out));
+    await sleep(2500);
+    const back = await H(t => t.bed());
+    T(back.pet && (back.pet.fi !== 0 || Math.abs(back.pet.x - home.pet.x) > 3), '…and comes back to you', JSON.stringify([home.pet, back.pet]));
     T(!errs.length, 'no page errors', errs.join(' | '));
     await ctx.close();
     // by day, no darkness
@@ -111,6 +129,59 @@ const scr = (H, x, y) => H((t, x, y) => { const s = t.state(), r = document.quer
     await d.H((t, i) => t.sitAt(i), b2[0].i); await sleep(3200); await sleep(1200); await d.H(t => t.bedSince(9000));
     T((await d.H(t => t.bed())).dim === 0, 'by day the room never dims');
     await d.ctx.close();
+  }
+
+  if (on('pethome')) {
+    console.log('呆呆 goes home to sleep: upstairs, reduced motion, a phone');
+    // both of you in the bed: you walk there and lie down (waited for, not a fixed time), YY is already in it, and the light goes out
+    const bothAsleep = async ({ p, H }) => {
+      await p.waitForFunction(() => HomeGame.test.seatsNow().filter(s => s.bed != null).length === 2, null, { timeout: 8000, polling: 200 }).catch(() => {});   // the house is built
+      const bs = await bedSeats(H);
+      if (bs.length < 2) return bs;
+      await H((t, i) => t.sitAt(i), bs[0].i);
+      await p.waitForFunction((i) => HomeGame.test.bed().me.sit === i, bs[0].i, { timeout: 12000, polling: 200 }).catch(() => {});
+      await H(t => t.fakePeer(100, 88)); await H((t, i) => t.peerSeat(i, 0), bs[1].i);
+      await p.waitForFunction(() => HomeGame.test.bed().want === 2, null, { timeout: 3000, polling: 100 }).catch(() => {});   // the house has seen you both lie down
+      return bs;
+    };
+    const homeNow = (p) => p.evaluate(() => { const pe = document.querySelector('.hm-pet'), d = document.querySelector('.hm-door'), z = d && d.querySelector('.hm-door-zz'), r = d.getBoundingClientRect(), q = pe.getBoundingClientRect();
+      return { op: +getComputedStyle(pe).opacity, zz: !!(z && getComputedStyle(z).display !== 'none'), anim: z ? getComputedStyle(z.querySelector('i')).animationName : '', sleep: d.classList.contains('hm-dsleep'),
+        atDoor: Math.abs((q.x + q.width / 2) - (r.x + r.width / 2)) < r.width, pet: HomeGame.test.bed().pet }; });
+
+    // 两层小楼: the bed is upstairs, the 宠物屋 is in the garden: 呆呆 comes down the stairs and out
+    const u = await house(browser, { lv: 3 });
+    const ub = await bothAsleep(u);
+    T(ub.length === 2 && ub[0].fi === 1 && (await u.H(t => t.bed())).me.sit === ub[0].i, 'upstairs: the two of you in the bed on the first floor', JSON.stringify(ub));
+    const upstairs = await u.p.waitForFunction(() => HomeGame.test.bed().pet.fi === 1, null, { timeout: 15000, polling: 200 }).then(() => true, () => false);
+    T(upstairs, '呆呆 has followed you up the stairs', JSON.stringify((await u.H(t => t.bed())).pet));
+    await u.H(t => t.bedSince(6100));
+    T((await u.H(t => t.bed())).petBed?.fi === 0, 'lights out: it sets off for the 宠物屋 on the ground floor', JSON.stringify((await u.H(t => t.bed())).petBed));
+    const uGone = await u.p.waitForFunction(() => HomeGame.test.bed().petHome, null, { timeout: 40000, polling: 250 }).then(() => true, () => false);
+    const uh = await homeNow(u.p);
+    T(uGone && uh.pet.fi === 0 && uh.atDoor && uh.sleep, '…walks down the stairs and out to its door, and goes in to sleep', JSON.stringify(uh));
+    T(!u.errs.length, 'upstairs: no page errors', u.errs.join(' | '));
+    await u.ctx.close();
+
+    // reduced motion: no walk to watch, no fade: it is gone inside at once, and the z z z over the roof hold still
+    const r = await house(browser, { reduce: true });
+    await bothAsleep(r); await r.H(t => t.bedSince(6100));
+    const rGone = await r.p.waitForFunction(() => HomeGame.test.bed().petHome, null, { timeout: 8000, polling: 'raf' }).then(() => true, () => false);
+    const rh = await homeNow(r.p);
+    T(rGone && rh.op < .05, 'reduced motion: 呆呆 is gone inside at once (no fade)', JSON.stringify(rh));
+    T(rh.zz && rh.anim === 'none', 'reduced motion: the z z z over its roof hold still', JSON.stringify(rh));
+    T(!r.errs.length, 'reduced motion: no page errors', r.errs.join(' | '));
+    await r.ctx.close();
+
+    // a phone: the view stays on you in bed, and the line that says where 呆呆 went fits on the screen
+    const [w, h] = [390, 844];
+    const ph = await house(browser, { w, h });
+    await bothAsleep(ph); await ph.H(t => t.bedSince(6100));
+    const said = await ph.p.waitForFunction(() => { const e = document.querySelector('.hm-toast:not([hidden])'); return !!e && /回自己的小窝睡觉了/.test(e.textContent); }, null, { timeout: 40000, polling: 100 }).then(() => true, () => false);
+    const tm = await ph.p.evaluate(() => { const e = document.querySelector('.hm-toast:not([hidden])'); if (!e) return null; const b = e.getBoundingClientRect();
+      return { text: e.textContent, l: b.left, r: b.right, t: b.top, b: b.bottom, sw: e.scrollWidth, cw: e.clientWidth }; });
+    T(said && !!tm && tm.l >= 0 && tm.r <= w && tm.t >= 0 && tm.b <= h && tm.sw <= tm.cw + 1, `${w}×${h}: 「${tm ? tm.text : ''}」 fits on the screen`, JSON.stringify(tm));
+    T(!ph.errs.length, `${w}×${h}: no page errors`, ph.errs.join(' | '));
+    await ph.ctx.close();
   }
 
   if (on('away')) {
