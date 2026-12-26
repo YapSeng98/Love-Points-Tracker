@@ -1,5 +1,6 @@
 import "@supabase/functions-js/edge-runtime.d.ts";
 import { serve, json, getCaller } from "../_shared/util.ts";
+import { nd } from "./nd.ts";
 
 // game-save — one small JSON save per couple per game (我们的家 first).
 //
@@ -21,7 +22,8 @@ import { serve, json, getCaller } from "../_shared/util.ts";
 //     its owner may write it (the partner may read it);
 //   · a save is at most 16 KB;
 //   · 我们的家's `picked` (flowers ever picked; each is pet EXP and so 小窝币)
-//     only grows, and by at most one flower per pot per write.
+//     only grows, and by at most one flower per pot per write;
+//   · 💭 你懂我吗 (`nd`, one slot each) is written only through its ops, with its own rules (nd.ts).
 
 const MAX_BYTES = 16 * 1024;
 const GC_DAY = 30;   // 🪙 the most a person's games pay in a day (app.js GC_DAY)
@@ -123,6 +125,9 @@ serve(async (req) => {
   const q = new URL(req.url).searchParams;
   const game = String((body ? body.game : q.get("game")) ?? "");
   const slot = String((body ? body.slot : q.get("slot")) ?? "");
+  // 💭 你懂我吗 keeps its own rules in nd.ts (picks that can't change, TA's hidden until you answer, the server's
+  // Singapore date); a request for it never reaches the code below, so every other game runs exactly as before
+  if (game === "nd") return nd(req.method, body, slot, { matchId, charId, admin });
   const def = Object.prototype.hasOwnProperty.call(GAMES, game) ? GAMES[game] : null;
   if (!def) return json({ error: "unknown game" }, 400);
   if (!SLOT_RE.test(slot)) return json({ error: "bad slot" }, 400);
