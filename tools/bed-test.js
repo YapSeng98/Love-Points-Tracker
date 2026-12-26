@@ -110,6 +110,14 @@ const scr = (H, x, y) => H((t, x, y) => { const s = t.state(), r = document.quer
     T(/呆呆回自己的小窝睡觉了/.test(home.toast), `the view stays on you in bed, so the house says where it went: 「${home.toast}」`);
     await H(t => t.redraw()); await sleep(400);
     T(await p.evaluate(() => !!document.querySelector('.hm-door.hm-dsleep')), 'still asleep after the house is drawn again');
+    // 2026-12-24: the house drawn again (a new day at midnight) replaced the lights-out with nothing, and bedTick saw no change
+    const dimNow = () => p.evaluate(() => { const e = document.querySelector('.hm-bdim:not(.hm-rdark)'); if (!e) return { el: false };
+      const r = e.getBoundingClientRect(); return { el: true, on2: e.classList.contains('hm-on2'), op: +getComputedStyle(e).opacity, w: Math.round(r.width), h: Math.round(r.height) }; });
+    const dr = await dimNow();
+    T(dr.el && dr.on2 && dr.op > .95 && dr.w > 40 && dr.h > 40 && (await H(t => t.bed())).dim === 2, 'the light stays out after the house is drawn again (at once, no fade)', JSON.stringify(dr));
+    await p.clock.setSystemTime(new Date(Date.parse('2026-12-07T00:00:30+08:00'))); await H(t => t.tick());
+    const mid = await dimNow(), day = await H(t => t.state().today || '');
+    T(mid.el && mid.on2 && mid.op > .95 && (await H(t => t.bed())).dim === 2, 'midnight: a new day, and the light is still out', JSON.stringify({ mid, day }));
     await H((t) => t.peerSeat(-1, 0));
     await p.waitForFunction(() => +getComputedStyle(document.querySelector('.hm-pet')).opacity > .9, null, { timeout: 3000, polling: 100 }).catch(() => {});   // out of its house: wait for it, not a fixed time
     const up = await H(t => t.bed());
@@ -297,6 +305,8 @@ const scr = (H, x, y) => H((t, x, y) => { const s = t.state(), r = document.quer
       return { on: e.classList.contains('hm-on2'), mask: cs.maskImage || cs.webkitMaskImage || '', taps: cs.pointerEvents }; }, hit.room);
     T(!!dk && dk.on && /radial-gradient/.test(dk.mask), 'the room goes dark, the moon still at its window', JSON.stringify(dk));
     T(!!dk && dk.taps === 'none', 'the dark takes no taps');
+    await H(t => t.redraw());
+    T(await p.evaluate(r => { const e = document.querySelector(`.hm-rdark[data-room="${r}"]`); return !!e && e.classList.contains('hm-on2'); }, hit.room), 'the house drawn again (a new day at midnight): the room is still dark');
     await p.mouse.click(bb.x + bb.width / 2, bb.y + bb.height * .35); await sleep(600);
     T((await H(t => t.lights())).length === 0 && !(await p.$('.hm-rdark')), 'tapped again (standing by it): the light comes back at once');
     await H((t, r) => t.hear({ t: 'lt', r, off: 1 }), hit.room); await sleep(200);

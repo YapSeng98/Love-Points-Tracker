@@ -1058,7 +1058,9 @@ all of this:
 - **Tokens:** the channel is handed a fresh token (`access_token`) before the
   old one expires, so an hour-long game doesn't go quiet for a few seconds.
 
-### 30 levels, each with its own puzzles (2026-11-22)
+### Levels, each with its own puzzles (30 in six worlds on 2026-11-22; 50 in ten worlds since 2026-11-24)
+
+(The count below is the one of that day; 自由选关 has 50 levels in 10 worlds now: see the world list above.)
 
 Reported: some levels felt duplicated — they were. 20 levels were stitched from
 ~40 pieces and the puzzle pieces came back again and again (the stack wall in
@@ -1397,6 +1399,60 @@ a level it doesn't have.
 a restart there; the beam on and off, one button of two, the gate staying open; stuck, the five taps, a partner beside
 you and on your head doing nothing, the pop together and its height); §3 plays all 24; `coop-story-live-test.js` §6–8
 does the stove, the photo and the syrup across two phones on the live backend; the stars oracle covers the 24.
+
+### Levels retuned, 难度 and 「我来带路」 (2026-12-23, spec `.claude/team/review/spec-levels.md`)
+
+Asked for: 「improve … the game level」. The PM's difficulty map found 夜 (the finale, M26–M30) used three two-person
+mechanics against 火山's six, while punishing more (M26–M28: 84–92 tiles, no flag); and M26 still said 「新：跷跷板」,
+though the seesaw is first met at M38 since 糖果/海底 went in before 夜.
+
+- **Flags** after the 2nd piece in M26, M27, M32 and M36 (`cp`, whose `*` is a heart there). **A flag shifts `stars`**:
+  they index chunks in `seq`, so each changed level's `stars` was renumbered to keep the same 3 stars in the same order
+  (M26 `[1, 2, 4]`). The star items are numbered in reading order of the star pieces, which did not move: saved `sm`
+  still means the same stars.
+- **Two new night pieces**: `N_cannon` (M29, after its flag): an 8-tile pit in the dark that only the cannon crosses
+  (vx 12, vy 26 lands ~11.6 on, at the far lantern the first one over lights); the near button is a tile clear of the
+  cannon, because whoever stood on a button right beside it was fired too when the far one was pressed (the bot found
+  it). `N_fire` (M30, before the flag and the boss): two vents (`jets: [0, 0.5]`) under a 5-high ledge; the box pushed
+  onto them puts them out and is the step up; two blocks over cols 8–9 stop a stack beside the vents reaching the ledge.
+  Both stay out of the endless road (`NOT_ENDLESS`), so its seeds give the same roads; 两年的路 is untouched.
+- **The 50 seeds are positions** and the boss's clock runs from the level's start, so a new piece before the boss moved
+  the moment the bot arrives: its stack was knocked off by the rain round after round. The bot now waits out from under
+  the rain until the cloud is about to come down, and steps out from under a falling drop (`coop-bot.js` boss). The
+  stars oracle had the same blind spot: the cloud is part of the way to the boss's two stars, and it was wherever the
+  level's clock had put it, so one star turned "perfect only". Each try now starts the cloud at the far end of its run
+  and again down beside the star (`coop-stars-test.js`); v-118 and this build give the same answers that way.
+- **难度** (`diff` 1–3 per level in LEVELS, the PM's table) on every card of 自由选关: ● 轻松 / ●● 普通 / ●●● 挑战 on
+  the star row — dots and a word, never colour alone, one line, the card no taller at 320.
+- **「我来带路」** (`guide*`): GUIDE_AFTER (3) hearts lost on one piece → the pet's bubble (`.cg-guide`, z 4, 44 px
+  buttons; below the `.cg-net` banner when that shows) offers 好呀 / 不用. A heart counts on the piece it was lost on:
+  `loseHp(fromNet, at)` gets the x of the one who fell or was hit (the guest's `hit` event carries it as `x`), so when one
+  waits behind and the other keeps falling further on, the help is for the piece ahead. Hearts are counted per piece
+  (`G.gd.by`) and survive a restart of the same level; if the 3rd was the last heart, the offer comes on the next try as
+  soon as one of you is back at that piece (`G.gd.pend`; the boss waits for a heart lost there). The spot (`guideSpot`:
+  the lowest floor two columns wide — ground, block or **ice** — with two clear rows, so never on a ceiling) is worked out
+  before offering: no spot, no offer. 好呀 takes whoever is behind the spot there (one already further on stays: never
+  taken backwards; nobody behind → 「看，你们已经走过来了」 and nothing withheld — only on the phone that decides: on two
+  phones the guest always applies the host's 「go」, even if its own player already walked past, so both know the try was
+  helped), keeps what you carry (a key, the stove; a held one's home moves to the spot), lets balloons go, and brings an
+  unheld key or stove left behind to the spot when a lock of its kind waits ahead before any unused one of its kind
+  (S13's stove; S1's Q1_high has its own key). Each heart lost keeps its own place (`G.gdAt` is a list). The respawn point
+  moves there. On the boss it fills the hearts instead, once a try (not a skip). Never on the endless road or a made
+  level. 不用: again only after 3 more. Fixes from the reviews of 2026-12-23/24 (M1 ice, S1 one hanging back, N1 carried
+  things, N2 the banner, N3 the last heart; 24 Dec: M1 the lagging guest, N-a/N-b keys, N-c hearts):
+  `tools/coop-levels-test.js` §6c and §6d.
+  **The star rule is one constant, `GUIDED_CLEAR_COUNTS`** (false = the PM's pick while the owner decides): a helped
+  clear pays its 🪙 and opens the next level, but no ★, no 最快, no first-clear +1 (those wait for a clear of your own);
+  a story level passed with help opens the next on this phone (`passed()`), its chapter's photo still waits (`chDone`).
+  A flag's snapshot keeps `gd`, so a restart from a flag reached after the help is still helped.
+- **Two phones**: the host decides and applies; the offer, the guest's ask and the move are one `gd` event with a
+  sub-kind `g` — not `k`, which `netEv` already uses for the event's own kind (the first draft's `k` overwrote it).
+  `NET_V` is 11.
+- **The counters** (tries, hearts lost, hearts run out, the play time until the first clear) live in `cg_stat_<me>`,
+  which Prog does not list, so they are never synced or sent; 「📊 闯关记录」 in 自由选关 shows them.
+
+`tools/coop-levels-test.js` checks each acceptance item (two phones on a local BroadcastChannel, no backend);
+`tools/coop-probe.js` prints the bot's time and hearts lost for all 50, twice (step 1 of the spec).
 
 ### Points
 
@@ -2019,7 +2075,8 @@ night, phone and laptop) came back 「yes, build it」, with T1 from the 家 pla
 - **Who sits or lies where rides `hi` and the heartbeat** (`s`, `w`, `seatFrom`): a phone that comes home late sees its
   partner in bed. `HOME_V` 7 — seat numbers moved.
 - **Night:** in bed alone, the room dims after 8 s; both in one bed, after 6 s the light goes out (`.hm-bdim`, a hole at
-  the window so the moon still shows), 「晚安 🌙」, and 呆呆 goes home to sleep (v-118, asked 2026-12-06): `G.petBed =
+  the window so the moon still shows; drawn by `bedDim`, and put back at once by `renderHouse` — a new day at midnight
+  redraws the house and used to wipe it, as it did a room switched off: `lightsRender(true)`, 2026-12-24), 「晚安 🌙」, and 呆呆 goes home to sleep (v-118, asked 2026-12-06): `G.petBed =
   petHome()` sends it to its 宠物屋 in the garden (downstairs too, from 两层小楼's upstairs bed); at the door it goes in and
   fades out (`.hm-phome`), z z z rise over the roof and the door tag says 「💤 呆呆睡着了」(`doorSleep`, `.hm-dsleep`, aria-label ends
   「（在睡觉）」), and the house says 「💤 呆呆回自己的小窝睡觉了」. One gets up: it comes back out. No 宠物屋: it curls up at
@@ -3479,7 +3536,7 @@ What made the difference, and what must not come back:
   coop-story-live-test.js, kartbomb-test.js, kartbomb-app-test.js, kartbomb-net-test.js,
   kartbomb-live-test.js, anniv2-test.js, home-test.js,
   home-live-test.js, sync-live-test.js, nav-test.js, version-test.js, icon-test.js, coins-test.js, update-test.js,
-  part1-test.js, part2-test.js, bed-test.js, furniture-test.js — serve the repo
+  part1-test.js, part2-test.js, bed-test.js, furniture-test.js, coop-levels-test.js — serve the repo
   on :8765 first, or any port with APP_URL=http://localhost:PORT/index.html;
   loader-test.js and speed-test.js serve it themselves)
 □ node supabase/cleanup-test-accounts.mjs --yes   (the suites leave couples behind)
@@ -3591,6 +3648,8 @@ whoever was already signed in keeps using a half-updated build).
 | `node tools/coop-editor-live-test.js` | The same on two logged-in phones, live backend: A1 makes, clears and sends a level (it reaches A1's save), B2 lists it, both play it together, B2's result comes back to A1's card, a made level with bad rows on the wire is ignored |
 | `node tools/coop-endless-test.js` | ♾️ 一直走下去 on one phone: 4000 made stretches checked for fairness (gaps, runways, steps, spikes, no springs), 200 段 of specs (a new world each 段, storms, the dark, 1→2→3 puzzles, each from its own world), the wire refusing junk, the bot walking 144 段 in both modes and most with real hits, the run (card, next 段 by itself, hearts that carry over, 这一段重来, stopping, running out, the record), points at 3 / 6 / 10 段, the sync merge, 360–820 both themes. `RUNS`/`DMAX`/`ONLY` |
 | `node tools/coop-endless-live-test.js` | The same on two logged-in phones, live backend: 一起出发 starts the same 段 on both, a 段 walked and the next one on both, the hearts the same on both, the guest hurrying it on, stopping from either phone, another run from the guest, running out, both records, an unknown piece on the wire ignored (sent with this version — it was sent as v 6, which the other phone drops for its version, so it tested nothing); 💞 两年的路 with the couple's start date two years ago today: the same stretch on both, its card on both, the next on both by itself, 先走到这里 from the guest ending it on both |
+| `node tools/coop-levels-test.js` | The level work of 2026-12-23 (`ONLY=labels,flags,pieces,dot,guide,spots,two,old,counters`; §6d `spots` = the review fixes of 2026-12-24: a spot in every piece of all 74 levels, one hanging back both ways, S13's stove, the net banner, the last heart, the count over a restart; §6c also the guest's hit far ahead): M38's 「新：跷跷板」 and tip, the new flags with the same stars, the two night pieces, the 难度 dot at 390/320/1366 both themes, 「我来带路」 (the offer, the move, the pay rules, the boss, never on the endless road or a made level, a story level, two phones on a local channel, an old phone told to reopen), an old save, the counters on the phone only |
+| `node tools/coop-probe.js` | Not pass/fail except the two runs agreeing: the bot's time (no hits) and hearts lost (real hits) on each of the 50, two people and one playing both (`LEVELS=M26,…`, `OUT=` to keep it) |
 | `node tools/coop-stars-test.js` | Every ⭐ and 💗 in 一起回家 — the 50 and the story's 24 — can be taken, with the real physics: jumps, stacks, springs, updrafts, rides, lifts, balloons (rise, then drift to meet it), at high tide where there is one, with and without the partner holding the buttons (and using the keys) — and no star only by a perfect jump (a 10% weaker jump must still do it) |
 | `node tools/coop-story-test.js` | 📖 故事模式 · 自由选关 · 一直走下去 2.0 on one phone (`ONLY=…`, `BROWSER=webkit`): the start screen, the story screen, the prologue and a chapter's opening before its first level (once), each new thing on its own (keys only for their owner, locks, a key home after a fall, a checkpoint keeping locks open, balloons, the tide and swimming from the seabed, clock buttons, the frame — not lifted by walking past it; §9: the stove and its ice, the flag keeping it, the mirrors and the booth, syrup — alone and together), all 24 levels by the bot (two on a phone and one person, real hits), a chapter through to its ending and your photo (no photos / a dead link → a drawing), the next chapter, points once, 自由选关 (worlds, random, short of stars, story levels), blessings, camps, the road of the day, events, the save merge, 360–820 both themes |
 | `node tools/coop-story-live-test.js` | The story on two logged-in phones, live backend: the comic on both and either turns the page, then the level starts on both; keys carried and locks opened across the phones; a balloon held and let go on both; a clock button holding the gate open on both and shutting it on both; the frame up on both heads, carried between the phones and opening the gate on both; the stove carried and the ice melted on both; the booth's photo opening the gate on both; stuck in syrup on both and one press popping you both; junk comics on the wire ignored |
@@ -3611,7 +3670,8 @@ whoever was already signed in keeps using a half-updated build).
 | `node tools/coop-net-test.js` | The same two phones over a simulated phone network: how evenly the partner moves (good / 4G / poor), stacking and the box on 4G, nothing lost when a socket drops (heart, star, flag, hit, win), a locked phone pausing both through a 27 s call, a partner gone for good, simultaneous picks, 下一关/重来 with a lost request, falls, gift blocks, crumbling clouds, stomps, the same login on an iPad, token renewal and refusal, 默契拍拍 verdicts through jitter and a drop, a 90 s soak, two slow phones. `PHONE_B=webkit` for an iPhone partner |
 | `node tools/nav-test.js` | 首页 · 积分 · ＋ · 一起 · 商店 (§7.36, `ONLY=…`, `LOOK=classic`; §10: the night sky above the card, 流星 head first and never behind it): the bar in order in both looks, every page and pane and the old names landing in them, 今天's rows and each button (and YY's side), 本月 = the score card, the four tiles staying put, every 一起 tile opening its place, the shop under the bar, ＋ on top from every page, 320–1280 by day and night with nothing under the bar or off the side, keyboard, reduced motion, HTML_V = the meta |
 | `node tools/home-test.js` | 我们的家 on demo data and a faked clock (`ONLY=…` sections, `BROWSER=webkit`; §16 is v-109 and v-113: the video in a small window — a skip on its player kept and sent to both, sized from any edge or corner (laptop, iPad), put down anywhere, 最大 by a double tap —, the app's song waiting, the house's own furniture moved and walked round, 跳舞 together; §15 is 🔊 音箱 · 💻 电脑 · 🎹 小钢琴: the songs, where you stand, the music box, the screens, the keys; §14 is the night sky: thirty stars twinkling, the real moon, 流星 the same on every phone, the meteor-shower calendar, a wish by a tap on the sky; §13 is 🎨 布置: the 35 pieces, the 小店's tabs, putting them anywhere the house's logic allows, front and back, two layouts of the tray; §12 is the two of you: 💞 互动's four actions, walking up and facing each other, hand in hand with either leading and letting go on the stairs, walking round the sofa and never through it, the clock keeping time, birds / fireflies / butterflies, reduced motion): the garden rules on their own (five waterings, two a day together, three dry days droop, the saving watering doesn't count, one flower picked once), a week of tapping through it, seeds opening with flowers and festivals, every way to move (a tap anywhere on a floor, the stick, the keys incl. diagonals, walls with doorways, smaller further back, behind and in front of the sofa) incl. stairs and the view following, upgrades and festival pieces from the one wallet, festivals by date (12-24 is both 周年 and 圣诞), a save whose answer is lost, offline actions kept across closing, the 客厅 = the 小窝, the full-screen layout at 360×740 / 390×844 / 430×932 / 844×390 / 820×1180 / 1280×800 both themes (the house under the top buttons, the bottom buttons off the floor), reduced motion, and the screen used only by its buttons: the welcome, every menu closed four ways, a whole week of gardening by the 「下一步」 chip alone, and a laptop playing it all from the keyboard (§11: held walking, blur, stairs, Space, E, H/J/K, 1–4, Esc, ⌘ left alone, the key labels — and none on a phone) |
-| `node tools/bed-test.js` | 我们的家 T1 (2026-12-06): the bed's two spots, lying down (head on the pillow, the duvet over you), lights out at night with 呆呆 at the foot, asleep after leaving (12 h), 盖被子 / 晚安吻 / 一起睡 and the note found next time, waking up in bed, the save's note rules, the lamp switch, phones, upstairs, reduced motion |
+| `node tools/bed-test.js` | 我们的家 T1 (2026-12-06): the bed's two spots, lying down (head on the pillow, the duvet over you), lights out at night with 呆呆 at the foot, asleep after leaving (12 h), 盖被子 / 晚安吻 / 一起睡 and the note found next time, waking up in bed, the save's note rules, the lamp switch, phones, upstairs, reduced motion; the dark (lights out in bed, a room switched off) still there after the house is drawn again and at midnight (2026-12-24) |
+| `node tools/polish-test.js` | The quality pass of 2026-12-24 (`ONLY=fonts,contrast,taps,map,errors`): no `font: … inherit` shorthand left (browsers drop it) and the real buttons' computed size/weight, text contrast ≥ 4.5:1 sampled behind the glyphs (首页 chips, 小游戏 cards, 一起回家 cards, 自由选关 ★/time/coins, the story map's ✓, the comic's buttons) in both themes, taps ≥ 44 (去玩, ✓ chips, `.cg-seg`), the level cards' small text ≥ 12 px, the story map's circles apart with every ✓ in sight at 360/390/820, 0 page errors |
 | `node tools/furniture-test.js` | 我们的家's furniture (2026-12-06, v-116): every piece in the real look, seats on the swing, café, parasol table, picnic mat, rocker and beanbag (sitting ON them, swinging in time with the seat and on both phones), every tap action, the switches and the TV on both phones, the sakura's seasons, reduced motion, 390 / 844×390 / 1280 |
 | `node tools/part2-test.js` | 我们的时光's ‹ 返回, years + months, no start date → 设置, the photo viewer (‹ › keys swipe Esc, delete only there); 小窝 on its side (two columns, the room there) |
 | `node tools/home-live-test.js` | 我们的家 on two logged-in phones, live backend (§9e: 跳舞 on both phones with a partner standing up from the sofa, a moved 茶几 followed; §9d: the same song at the same second, coming home mid-song, a piano note across, a video on both, a skip on one player reaching the other; §9c: the same 流星 on both, a wish seen on the other, both on one → hearts; §9b: 🎨 布置 — a piece bought, put out, dragged, turned and put away on one phone and followed on the other): arriving and leaving, tap and hold walking mirrored, wave, 💞 互动 on both phones (a hug in the same place on both, a kiss with the right one blushing, hand in hand following on both, 放手 from either), one garden across phones, both watering at the same instant (both count), both picking one flower (picked once, the loser told who), two seeds for one pot, an upgrade built on both, watering a pot the partner planted a moment ago before their save arrives (§8a — it waits, it is not lost), sitting together, the off-screen tag walking you to your partner, where you left |

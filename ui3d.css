@@ -212,7 +212,7 @@ html.ui3d .u3d-add::before {
 }
 html.ui3d .u3d-add:active { transform: scale(.9); }
 html.ui3d .u3d-settle-chip {
-  margin-left: auto; min-height: 34px; font: 800 12.5px/1 inherit; font-family: inherit; color: #245E94; padding: 0 12px; border-radius: 999px;
+  margin-left: auto; min-height: 34px; font-weight: 800; font-size: 12.5px; line-height: 1; font-family: inherit; color: #245E94; padding: 0 12px; border-radius: 999px;
   border: 0; cursor: pointer; background: rgba(255, 255, 255, .94);
   box-shadow: inset 0 1px 0 #fff, 0 4px 10px -4px rgba(20, 60, 120, .45);
   transition: transform .45s var(--u-spring);
@@ -241,7 +241,7 @@ html[data-theme="dark"] .u3d-sheet { background: linear-gradient(180deg, rgba(40
 .u3d-seg { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-bottom: 12px; }
 .u3d-seg button {
   min-height: 44px; border-radius: 14px; border: 1.5px solid rgba(120, 110, 170, .2); background: transparent;
-  font: 800 14px/1 inherit; color: inherit; font-family: inherit; cursor: pointer; transition: all .3s var(--u-spring, ease);
+  font-weight: 800; font-size: 14px; line-height: 1; color: inherit; font-family: inherit; cursor: pointer; transition: all .3s var(--u-spring, ease);
 }
 .u3d-seg button.on { color: #fff; border-color: transparent; background: linear-gradient(180deg, #73ACE3, #3F7FC4); box-shadow: inset 0 1px 0 rgba(255, 255, 255, .45), 0 8px 16px -8px rgba(60, 120, 200, .85); }
 .u3d-seg button.on[data-c="char2"] { background: linear-gradient(180deg, #F68DB8, #DA5490); box-shadow: inset 0 1px 0 rgba(255, 255, 255, .45), 0 8px 16px -8px rgba(220, 80, 140, .85); }
@@ -249,7 +249,7 @@ html[data-theme="dark"] .u3d-sheet { background: linear-gradient(180deg, rgba(40
 .u3d-cats { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 9px; margin-bottom: 14px; }
 .u3d-cat {
   display: flex; flex-direction: column; align-items: center; gap: 4px; padding: 10px 4px 9px; border-radius: 16px; cursor: pointer;
-  border: 1.5px solid transparent; background: rgba(255, 255, 255, .7); font: 600 12.5px/1.2 inherit; font-family: inherit; color: inherit;
+  border: 1.5px solid transparent; background: rgba(255, 255, 255, .7); font-weight: 600; font-size: 12.5px; line-height: 1.2; font-family: inherit; color: inherit;
   box-shadow: 0 6px 14px -10px rgba(86, 64, 150, .45); transition: transform .45s var(--u-spring), border-color .2s;
 }
 html[data-theme="dark"] .u3d-cat { background: rgba(255, 255, 255, .06); }
@@ -264,27 +264,27 @@ html[data-theme="dark"] .u3d-cat b { color: #85B3E6; } html[data-theme="dark"] .
 html[data-theme="dark"] .u3d-cat.on { background: rgba(242, 102, 159, .2); }
 .u3d-cat.on::after {
   content: "✓"; position: absolute; top: 6px; right: 6px; width: 20px; height: 20px; border-radius: 50%; z-index: 1; pointer-events: none;
-  display: grid; place-items: center; font: 800 12px/1 inherit; color: #fff;
+  display: grid; place-items: center; font-weight: 800; font-size: 12px; line-height: 1; color: #fff;
   background: linear-gradient(180deg, #F57FB0, #E0508F); box-shadow: 0 3px 6px -2px rgba(220, 70, 140, .8);
 }
 .u3d-sheet h3 small { font-size: 12.5px; font-weight: 700; opacity: .6; margin-left: 6px; }
 .u3d-seg button { position: relative; }
 .u3d-seg button i {
   position: absolute; top: -6px; right: -4px; min-width: 20px; height: 20px; padding: 0 5px; border-radius: 10px; pointer-events: none;
-  display: grid; place-items: center; font: 800 11.5px/1 inherit; font-style: normal; color: #fff;
+  display: grid; place-items: center; font-weight: 800; font-size: 12px; line-height: 1; font-style: normal; color: #fff;
   background: #E0508F; box-shadow: 0 0 0 2px #fff;
 }
 html[data-theme="dark"] .u3d-seg button i { box-shadow: 0 0 0 2px #28243E; }
 .u3d-go:disabled { background: rgba(120, 110, 150, .22); box-shadow: none; color: inherit; opacity: .75; cursor: default; font-size: 14.5px; }
 .u3d-go {
   width: 100%; min-height: 54px; border: 0; border-radius: 18px; cursor: pointer; color: #fff;
-  font: 800 17px/1 inherit; font-family: inherit;
+  font-weight: 800; font-size: 17px; line-height: 1; font-family: inherit;
   background: linear-gradient(180deg, #F57FB0, #E0508F); box-shadow: inset 0 2px 0 rgba(255, 255, 255, .45), 0 12px 22px -10px rgba(220, 70, 140, .75);
   transition: transform .4s var(--u-spring);
 }
 .u3d-go:active { transform: scale(.97); }
 .u3d-more { display: block; margin: 10px auto 0; min-height: 40px; padding: 0 14px; border: 0; background: transparent; cursor: pointer;
-  font: 700 13.5px/1 inherit; font-family: inherit; color: #2E6DA6; }
+  font-weight: 700; font-size: 13.5px; line-height: 1; font-family: inherit; color: #2E6DA6; }
 html[data-theme="dark"] .u3d-more { color: #85B3E6; }
 .u3d-sheet .u3d-empty { grid-column: 1 / -1; text-align: center; padding: 18px 0; font-size: 13.5px; opacity: .7; }
 /* Never taller than the screen (12-05: held sideways the sheet was 646px in a 390px screen, its top 256px above the
@@ -559,7 +559,7 @@ html.ui3d:root #modal-add #add-cat-select.u3d-has-chips { position: absolute; op
 .u3d-chip {
   display: inline-flex; align-items: center; gap: 5px; min-height: 40px; padding: 0 12px; border-radius: 999px; cursor: pointer;
   border: 1.5px solid var(--u-row-line, rgba(120,110,180,.14)); background: var(--u-row, rgba(255,255,255,.78)); color: var(--u-ink, #2D2A45);
-  font: 600 13.5px/1 inherit; font-family: inherit; white-space: nowrap; transition: transform .4s var(--u-spring, ease), border-color .2s, box-shadow .2s;
+  font-weight: 600; font-size: 13.5px; line-height: 1; font-family: inherit; white-space: nowrap; transition: transform .4s var(--u-spring, ease), border-color .2s, box-shadow .2s;
 }
 .u3d-chip b { font-weight: 800; color: #2E6DA6; }
 .u3d-chip.neg b { color: #C0392F; }

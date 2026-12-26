@@ -853,6 +853,40 @@ const CHUNKS = {
     '........................',
     '###..................###',
     '###..................###'] },
+  // ── 2026-12-23 (spec-levels §3): 夜 gets two later mechanics — a cannon in the dark (M29) and the box on fire vents (M30) ──
+  // 8 tiles of pit: a running jump carries ~6.1 (6.5 with the edge's grace), so only the cannon crosses. The shot (vx 12,
+  // vy 26) comes down ~11.6 tiles on, at the far lantern, which the first one over lights for the second. The near button
+  // is a tile clear of the cannon: one standing on it must not be fired too when the far one is pressed
+  N_cannon: { sign: '黑漆漆的，看不清对面：一个人站进大炮，另一个踩按钮把 TA 打过去。落地的人会点亮那边的灯笼，再踩那边的按钮，把另一个也打过来！', cannon: { vx: 12, vy: 26 }, rows: [
+    '........................',
+    '........................',
+    '........................',
+    '........................',
+    '........................',
+    '........................',
+    '........................',
+    '........................',
+    '...h..................h.',
+    '........................',
+    '.Hl...A.o.........lo....',
+    '#########........#######',
+    '#########........#######'] },
+  // the ledge is 5 up (a jump climbs 4.2): from the box on the two vents it is 3. The blocks over cols 8–9 stop a stack
+  // from beside the vents reaching it, so the box is the way up — and it is too heavy for one
+  N_fire: { sign: '台子下面在喷火：两个人一起把箱子推到喷火口上压住火，再踩着箱子跳上去！', boxMax: 10, jets: [0, 0.5], rows: [
+    '........................',
+    '........................',
+    '........................',
+    '..............h.........',
+    '........BB..............',
+    '........................',
+    '............############',
+    '............############',
+    '............############',
+    '....X.......############',
+    '.H..........############',
+    '##########vv############',
+    '########################'] },
   // ── 2026-11-24: 糖果乐园 and 海底世界 ──
   G_sprinkle: { rows: [
     '....................',
@@ -1524,75 +1558,76 @@ for (const id in CHUNKS) {
 }
 
 const LEVELS = [
-  { id: 'M1', name: '樱花小路', world: 0, seq: ["start", "P_flat", "P_gap2", "P_gifts", "C_stack", "goal"], stars: [1, 3, 4],
+  { id: 'M1', name: '樱花小路', world: 0, diff: 1, seq: ["start", "P_flat", "P_gap2", "P_gifts", "C_stack", "goal"], stars: [1, 3, 4],
     tip: { art: 'stack', title: '两个人一起回家', text: '两个人都走进小屋才算过关。你们不会互相挡路，还能站到对方头上：墙太高的时候，一个人站好，另一个跳到 TA 头上再跳。' } },
-  { id: 'M2', name: '蒲公英坡', world: 0, seq: ["start", "P_pyramid", "C_relay", "P_float", "goal"], stars: [1, 2, 3],
+  { id: 'M2', name: '蒲公英坡', world: 0, diff: 1, seq: ["start", "P_pyramid", "C_relay", "P_float", "goal"], stars: [1, 2, 3],
     tip: { art: 'plate', title: '踩住按钮', text: '黄色按钮要有人一直踩着，门才会开。先过去的人，再去踩那边的按钮，帮另一个人开门。' } },
-  { id: 'M3', name: '小溪石头', world: 0, seq: ["start", "P_gap3", "C_bridge", "P_spikes", "goal"], stars: [1, 2, 3],
+  { id: 'M3', name: '小溪石头', world: 0, diff: 1, seq: ["start", "P_gap3", "C_bridge", "P_spikes", "goal"], stars: [1, 2, 3],
     tip: { art: 'plate', title: '按钮变出桥', text: '有人踩住按钮，桥才会出来。踩的人别乱跑！' } },
-  { id: 'M4', name: '蝴蝶花园', world: 0, seq: ["start", "P_puffy", "S_pair1", "P_stairs_pit", "goal"], stars: [1, 2, 3],
+  { id: 'M4', name: '蝴蝶花园', world: 0, diff: 1, seq: ["start", "P_puffy", "S_pair1", "P_stairs_pit", "goal"], stars: [1, 2, 3],
     tip: { art: 'pair', title: '同心锁', text: '两个爱心按钮要同时被踩下，门才会打开，而且会一直开着。分开站好，一起踩！' } },
-  { id: 'M5', name: '樱花迷宫', world: 0, seq: ["start", "P_puffy2", "S_tall", "cp", "S_pair2", "P_float2", "goal"], stars: [1, 2, 4] },
-  { id: 'M6', name: '沙滩散步', world: 1, seq: ["start", "U_spring", "U_raft", "C_elev", "goal"], stars: [1, 2, 3],
+  { id: 'M5', name: '樱花迷宫', world: 0, diff: 1, seq: ["start", "P_puffy2", "S_tall", "cp", "S_pair2", "P_float2", "goal"], stars: [1, 2, 4] },
+  { id: 'M6', name: '沙滩散步', world: 1, diff: 1, seq: ["start", "U_spring", "U_raft", "C_elev", "goal"], stars: [1, 2, 3],
     tip: { art: 'lift', title: '弹簧和电梯', text: '跳上弹簧会弹得很高。电梯要有人踩着按钮才会上去：一个人踩，载另一个人上去，上面也有按钮可以帮回来。' } },
-  { id: 'M7', name: '浮木跳跳', world: 1, seq: ["start", "U_raft2", "U_alarm", "B_belt1", "goal"], stars: [1, 2, 3],
+  { id: 'M7', name: '浮木跳跳', world: 1, diff: 1, seq: ["start", "U_raft2", "U_alarm", "B_belt1", "goal"], stars: [1, 2, 3],
     tip: { art: 'belt', title: '传送带', text: '传送带会推着你走：顺着走更快，逆着走要用力。别被送进海里！' } },
-  { id: 'M8', name: '椰子林', world: 1, seq: ["start", "U_chili", "P_giftQ", "U_pair", "goal"], stars: [1, 2, 3],
+  { id: 'M8', name: '椰子林', world: 1, diff: 1, seq: ["start", "U_chili", "P_giftQ", "U_pair", "goal"], stars: [1, 2, 3],
     tip: { art: 'wings', title: '小翅膀', text: '顶开蓝色礼物盒会掉出道具：小翅膀可以在空中再跳一次，泡泡能挡一下伤害。' } },
-  { id: 'M9', name: '海边灯塔', world: 1, seq: ["start", "B_belt2", "U_tower", "cp", "U_spring2", "goal"], stars: [1, 2, 4] },
-  { id: 'M10', name: '大浪来了', world: 1, seq: ["start", "U_wave", "U_bridge2", "cp", "U_raft3", "goal"], stars: [1, 2, 4] },
-  { id: 'M11', name: '枫叶小径', world: 2, seq: ["start", "A_chestnut", "K_teach", "K_ride", "goal"], stars: [1, 2, 3],
+  { id: 'M9', name: '海边灯塔', world: 1, diff: 1, seq: ["start", "B_belt2", "U_tower", "cp", "U_spring2", "goal"], stars: [1, 2, 4] },
+  { id: 'M10', name: '大浪来了', world: 1, diff: 1, seq: ["start", "U_wave", "U_bridge2", "cp", "U_raft3", "goal"], stars: [1, 2, 4] },
+  { id: 'M11', name: '枫叶小径', world: 2, diff: 1, seq: ["start", "A_chestnut", "K_teach", "K_ride", "goal"], stars: [1, 2, 3],
     tip: { art: 'color', title: '蓝色和粉色', text: '蓝色方块只有 CS 能踩，粉色方块只有 YY 能踩。过不去的时候，站到对方头上，让 TA 背你过去！刺栗子不能踩。' } },
-  { id: 'M12', name: '秋风起', world: 2, seq: ["start", "A_crumble", "F_fan3", "F_fan2", "goal"], stars: [1, 2, 3],
+  { id: 'M12', name: '秋风起', world: 2, diff: 1, seq: ["start", "A_crumble", "F_fan3", "F_fan2", "goal"], stars: [1, 2, 3],
     tip: { art: 'wind', title: '风扇', text: '站进风里会被吹上去，按住跳升得更快。旁边有按钮的风扇，要有人踩着按钮才会吹；没有按钮的一直在吹。' } },
-  { id: 'M13', name: '栗子山', world: 2, seq: ["start", "A_cloud", "K_stairs", "cp", "F_leaf", "goal"], stars: [1, 2, 4] },
-  { id: 'M14', name: '红叶桥', world: 2, seq: ["start", "K_ride2", "A_crumble2", "cp", "K_pair", "goal"], stars: [1, 2, 4] },
-  { id: 'M15', name: '秋风山顶', world: 2, seq: ["start", "A_chest2", "F_tower", "cp", "A_crumble3", "goal"], stars: [1, 2, 4] },
-  { id: 'M16', name: '第一场雪', world: 3, seq: ["start", "W_ice", "X_plate", "W_ice2", "goal"], stars: [1, 2, 3],
+  { id: 'M13', name: '栗子山', world: 2, diff: 1, seq: ["start", "A_cloud", "K_stairs", "cp", "F_leaf", "goal"], stars: [1, 2, 4] },
+  { id: 'M14', name: '红叶桥', world: 2, diff: 1, seq: ["start", "K_ride2", "A_crumble2", "cp", "K_pair", "goal"], stars: [1, 2, 4] },
+  { id: 'M15', name: '秋风山顶', world: 2, diff: 1, seq: ["start", "A_chest2", "F_tower", "cp", "A_crumble3", "goal"], stars: [1, 2, 4] },
+  { id: 'M16', name: '第一场雪', world: 3, diff: 1, seq: ["start", "W_ice", "X_plate", "W_ice2", "goal"], stars: [1, 2, 3],
     tip: { art: 'box', title: '一起推', text: '箱子太重了，要两个人一起推才动。一个人玩的时候，先「牵手」，两个人就会一起走。冰面很滑，冰柱会掉下来！' } },
-  { id: 'M17', name: '冰镜洞', world: 3, seq: ["start", "W_icepit", "W_portal1", "W_icicles", "goal"], stars: [1, 2, 3],
+  { id: 'M17', name: '冰镜洞', world: 3, diff: 1, seq: ["start", "W_icepit", "W_portal1", "W_icicles", "goal"], stars: [1, 2, 3],
     tip: { art: 'portal', title: '传送门', text: '走进传送门，会从同样颜色的另一扇门出来。旁边有按钮的传送门，要有人踩着才会开。' } },
-  { id: 'M18', name: '冰柱洞', world: 3, seq: ["start", "X_tower", "cp", "W_portal2", "W_icepit2", "goal"], stars: [1, 3, 4] },
-  { id: 'M19', name: '雪人谷', world: 3, seq: ["start", "W_slope", "X_bridge", "cp", "X_pair", "goal"], stars: [1, 2, 4] },
-  { id: 'M20', name: '雪山顶', world: 3, seq: ["start", "W_blizzard", "cp", "W_portal3", "goal"], stars: [1, 2, 3] },
-  { id: 'M21', name: '旋转木马', world: 4, seq: ["start", "Y_belt", "Y_wheel1", "Y_hearts", "goal"], stars: [1, 2, 3],
+  { id: 'M18', name: '冰柱洞', world: 3, diff: 2, seq: ["start", "X_tower", "cp", "W_portal2", "W_icepit2", "goal"], stars: [1, 3, 4] },
+  { id: 'M19', name: '雪人谷', world: 3, diff: 2, seq: ["start", "W_slope", "X_bridge", "cp", "X_pair", "goal"], stars: [1, 2, 4] },
+  { id: 'M20', name: '雪山顶', world: 3, diff: 2, seq: ["start", "W_blizzard", "cp", "W_portal3", "goal"], stars: [1, 2, 3] },
+  { id: 'M21', name: '旋转木马', world: 4, diff: 1, seq: ["start", "Y_belt", "Y_wheel1", "Y_hearts", "goal"], stars: [1, 2, 3],
     tip: { art: 'wheel', title: '游乐园', text: '摩天轮一直在转：等吊舱转到低处跳上去，到高处再跳下来。旁边有按钮的摩天轮，要有人踩着才会转。' } },
-  { id: 'M22', name: '摩天轮', world: 4, seq: ["start", "Y_mirror", "Y_wheel2", "cp", "Y_coaster", "goal"], stars: [1, 2, 4] },
-  { id: 'M23', name: '拍照亭', world: 4, seq: ["start", "Y_photo", "cp", "Y_lift", "goal"], stars: [1, 2, 3] },
-  { id: 'M24', name: '过山车', world: 4, seq: ["start", "Y_cups", "Y_drop", "cp", "Y_wheel3", "goal"], stars: [1, 2, 4] },
-  { id: 'M25', name: '烟花广场', world: 4, seq: ["start", "Y_maze2", "cp", "Y_finale", "goal"], stars: [1, 2, 3] },
-  { id: 'M31', name: '糖果小镇', world: 5, seq: ["start", "G_sprinkle", "G_jelly", "G_pair1", "goal"], stars: [1, 2, 3],
+  { id: 'M22', name: '摩天轮', world: 4, diff: 2, seq: ["start", "Y_mirror", "Y_wheel2", "cp", "Y_coaster", "goal"], stars: [1, 2, 4] },
+  { id: 'M23', name: '拍照亭', world: 4, diff: 2, seq: ["start", "Y_photo", "cp", "Y_lift", "goal"], stars: [1, 2, 3] },
+  { id: 'M24', name: '过山车', world: 4, diff: 3, seq: ["start", "Y_cups", "Y_drop", "cp", "Y_wheel3", "goal"], stars: [1, 2, 4] },
+  { id: 'M25', name: '烟花广场', world: 4, diff: 3, seq: ["start", "Y_maze2", "cp", "Y_finale", "goal"], stars: [1, 2, 3] },
+  { id: 'M31', name: '糖果小镇', world: 5, diff: 1, seq: ["start", "G_sprinkle", "G_jelly", "G_pair1", "goal"], stars: [1, 2, 3],
     tip: { art: 'candy', title: '糖果乐园', text: '果冻弹簧会把你弹得很高，饼干云踩一下就会碎。一起去糖果城堡吧！' } },
-  { id: 'M32', name: '棉花糖桥', world: 5, seq: ["start", "G_hop", "G_belt", "G_relay", "goal"], stars: [1, 2, 3] },
-  { id: 'M33', name: '饼干城堡', world: 5, seq: ["start", "G_crumble", "cp", "G_boxfan", "goal"], stars: [1, 2, 3] },
-  { id: 'M34', name: '巧克力河', world: 5, seq: ["start", "G_choco", "cp", "G_portal", "goal"], stars: [1, 2, 3] },
-  { id: 'M35', name: '糖果城堡', world: 5, seq: ["start", "G_wheel", "cp", "G_finale", "goal"], stars: [1, 2, 3] },
-  { id: 'M36', name: '珊瑚礁', world: 6, seq: ["start", "O_reef", "O_bubble", "O_pair", "goal"], stars: [1, 2, 3],
+  { id: 'M32', name: '棉花糖桥', world: 5, diff: 2, seq: ["start", "G_hop", "G_belt", "cp", "G_relay", "goal"], stars: [1, 2, 4] },
+  { id: 'M33', name: '饼干城堡', world: 5, diff: 2, seq: ["start", "G_crumble", "cp", "G_boxfan", "goal"], stars: [1, 2, 3] },
+  { id: 'M34', name: '巧克力河', world: 5, diff: 2, seq: ["start", "G_choco", "cp", "G_portal", "goal"], stars: [1, 2, 3] },
+  { id: 'M35', name: '糖果城堡', world: 5, diff: 3, seq: ["start", "G_wheel", "cp", "G_finale", "goal"], stars: [1, 2, 3] },
+  { id: 'M36', name: '珊瑚礁', world: 6, diff: 1, seq: ["start", "O_reef", "O_bubble", "cp", "O_pair", "goal"], stars: [1, 2, 4],
     tip: { art: 'sea', title: '海底世界', text: '在水里跳得更高、落得更慢，能跳得更远。站上冒泡的气泡口会被托上去。' } },
-  { id: 'M37', name: '海草森林', world: 6, seq: ["start", "O_kelp", "cp", "O_vent", "goal"], stars: [1, 2, 3] },
-  { id: 'M38', name: '沉船宝藏', world: 6, seq: ["start", "O_ship", "cp", "O_seesaw", "goal"], stars: [1, 2, 3] },
-  { id: 'M39', name: '海流', world: 6, seq: ["start", "O_current", "cp", "O_color", "goal"], stars: [1, 2, 3] },
-  { id: 'M40', name: '海底宫殿', world: 6, seq: ["start", "O_crumble", "cp", "O_palace", "goal"], stars: [1, 2, 3] },
-  { id: 'M41', name: '沙丘小路', world: 7, seq: ["start", "J_dune", "J_sand1", "J_cannon1", "goal"], stars: [1, 2, 3],
+  { id: 'M37', name: '海草森林', world: 6, diff: 2, seq: ["start", "O_kelp", "cp", "O_vent", "goal"], stars: [1, 2, 3] },
+  { id: 'M38', name: '沉船宝藏', world: 6, diff: 1, seq: ["start", "O_ship", "cp", "O_seesaw", "goal"], stars: [1, 2, 3],
+    tip: { art: 'seesaw', title: '跷跷板', text: '一个人站在低的那头，另一个跳到高的那头，就能把 TA 弹上去！' } },
+  { id: 'M39', name: '海流', world: 6, diff: 1, seq: ["start", "O_current", "cp", "O_color", "goal"], stars: [1, 2, 3] },
+  { id: 'M40', name: '海底宫殿', world: 6, diff: 2, seq: ["start", "O_crumble", "cp", "O_palace", "goal"], stars: [1, 2, 3] },
+  { id: 'M41', name: '沙丘小路', world: 7, diff: 2, seq: ["start", "J_dune", "J_sand1", "J_cannon1", "goal"], stars: [1, 2, 3],
     tip: { art: 'cannon', title: '大炮和流沙', text: '站进大炮，让另一个人去踩按钮——砰，会被打得又高又远！流沙会让人走得慢、跳不高。' } },
-  { id: 'M42', name: '仙人掌谷', world: 7, seq: ["start", "J_cactus", "J_cannon2", "J_stack", "goal"], stars: [1, 2, 3] },
-  { id: 'M43', name: '金字塔', world: 7, seq: ["start", "J_pyramid", "cp", "J_cannon3", "goal"], stars: [1, 2, 3] },
-  { id: 'M44', name: '绿洲', world: 7, seq: ["start", "J_oasis", "cp", "J_sand2", "goal"], stars: [1, 2, 3] },
-  { id: 'M45', name: '沙漠驼队', world: 7, seq: ["start", "J_crumble", "cp", "J_finale", "goal"], stars: [1, 2, 3] },
-  { id: 'M46', name: '熔岩小径', world: 8, seq: ["start", "V_jets1", "V_crumble", "V_jets2", "goal"], stars: [1, 2, 3],
+  { id: 'M42', name: '仙人掌谷', world: 7, diff: 3, seq: ["start", "J_cactus", "J_cannon2", "J_stack", "goal"], stars: [1, 2, 3] },
+  { id: 'M43', name: '金字塔', world: 7, diff: 3, seq: ["start", "J_pyramid", "cp", "J_cannon3", "goal"], stars: [1, 2, 3] },
+  { id: 'M44', name: '绿洲', world: 7, diff: 3, seq: ["start", "J_oasis", "cp", "J_sand2", "goal"], stars: [1, 2, 3] },
+  { id: 'M45', name: '沙漠驼队', world: 7, diff: 3, seq: ["start", "J_crumble", "cp", "J_finale", "goal"], stars: [1, 2, 3] },
+  { id: 'M46', name: '熔岩小径', world: 8, diff: 2, seq: ["start", "V_jets1", "V_crumble", "V_jets2", "goal"], stars: [1, 2, 3],
     tip: { art: 'fire', title: '喷火口', text: '喷火口会一阵一阵地喷火，看准火停的时候再过。旁边有按钮的，有人踩着按钮火就会停；坑底是熔岩，别掉下去！' } },
-  { id: 'M47', name: '火山口', world: 8, seq: ["start", "V_heat", "cp", "V_box", "goal"], stars: [1, 2, 3] },
-  { id: 'M48', name: '黑曜石桥', world: 8, seq: ["start", "V_rafts", "cp", "V_pair", "goal"], stars: [1, 2, 3] },
-  { id: 'M49', name: '炮台', world: 8, seq: ["start", "V_steps", "cp", "V_cannon", "goal"], stars: [1, 2, 3] },
-  { id: 'M50', name: '火山之心', world: 8, seq: ["start", "V_walk", "cp", "V_finale", "goal"], stars: [1, 2, 3] },
-  { id: 'M26', name: '星星路', world: 9, seq: ["start", "N_clouds", "N_seesaw", "N_float", "goal"], stars: [1, 2, 3],
-    tip: { art: 'seesaw', title: '跷跷板', text: '一个人站在低的那头，另一个跳到高的那头，就能把 TA 弹上天。云朵站一下就会散，快走！' } },
-  { id: 'M27', name: '萤火森林', world: 9, seq: ["start", "D_lamps1", "D_pair", "D_clouds", "goal"], stars: [1, 2, 3], dark: true,
+  { id: 'M47', name: '火山口', world: 8, diff: 2, seq: ["start", "V_heat", "cp", "V_box", "goal"], stars: [1, 2, 3] },
+  { id: 'M48', name: '黑曜石桥', world: 8, diff: 3, seq: ["start", "V_rafts", "cp", "V_pair", "goal"], stars: [1, 2, 3] },
+  { id: 'M49', name: '炮台', world: 8, diff: 3, seq: ["start", "V_steps", "cp", "V_cannon", "goal"], stars: [1, 2, 3] },
+  { id: 'M50', name: '火山之心', world: 8, diff: 3, seq: ["start", "V_walk", "cp", "V_finale", "goal"], stars: [1, 2, 3] },
+  { id: 'M26', name: '星星路', world: 9, diff: 3, seq: ["start", "N_clouds", "N_seesaw", "cp", "N_float", "goal"], stars: [1, 2, 4],
+    tip: { art: 'night', title: '夜里的回家路', text: '天黑了，快到家了！夜里的云朵站一下就会散，快走。跷跷板还记得吗？一个站低的那头，一个跳上高的那头。走过旗子以后，心用完了也能从旗子那里再来。' } },
+  { id: 'M27', name: '萤火森林', world: 9, diff: 3, seq: ["start", "D_lamps1", "D_pair", "cp", "D_clouds", "goal"], stars: [1, 2, 4], dark: true,
     tip: { art: 'dark', title: '萤火森林', text: '夜里很黑，只有你们身边有一点光。走过的灯笼会亮起来，替后面的人照路。靠在一起走！' } },
-  { id: 'M28', name: '快跑！暴风雨', world: 9, seq: ["start", "R_run1", "R_run2", "R_run3", "goal"], stars: [1, 2, 3], chase: { x0: 2, start: 3.5, speed: 1.7 },
+  { id: 'M28', name: '快跑！暴风雨', world: 9, diff: 3, seq: ["start", "R_run1", "R_run2", "R_run3", "goal"], stars: [1, 2, 3], chase: { x0: 2, start: 3.5, speed: 1.7 },
     tip: { art: 'chase', title: '快跑！', text: '暴风雨从后面追上来了！两个人一起往前跑，被追上会掉一颗心，还会被推着走。' } },
-  { id: 'M29', name: '云朵阶梯', world: 9, seq: ["start", "N_clouds2", "N_seesaw2", "cp", "goal"], stars: [1, 2, 3], dark: true },
-  { id: 'M30', name: '回家的烟花', world: 9, seq: ["start", "N_stars", "cp", "boss", "goal"], stars: [1, 3], final: true,
+  { id: 'M29', name: '云朵阶梯', world: 9, diff: 3, seq: ["start", "N_clouds2", "N_seesaw2", "cp", "N_cannon", "goal"], stars: [1, 2, 3], dark: true },
+  { id: 'M30', name: '回家的烟花', world: 9, diff: 3, seq: ["start", "N_stars", "N_fire", "cp", "boss", "goal"], stars: [1, 4], final: true,
     tip: { art: 'boss', title: '最后一关', text: '大乌云只有沉下来的时候才踩得到，可它还是太高：一个人站到另一个人头上再跳。踩三下，就能一起回家看烟花。' } },
 ];
 
@@ -2304,7 +2339,8 @@ function genRows(seed, df, run, lamps) {
   return Array.from({ length: 13 }, (_, r) => cols.map(c => c.at[r] || (c.top != null && r >= c.top ? '#' : '.')).join(''));
 }
 // each world's own puzzle pieces (from its levels) for the 段 that world gets; the boss and the storm's run pieces stay out
-const NOT_ENDLESS = new Set(['start', 'goal', 'cp', 'boss', 'R_run1', 'R_run2', 'R_run3']);
+// (N_cannon and N_fire, 2026-12-23, stay out too: the endless road and its seeds are unchanged by the level work)
+const NOT_ENDLESS = new Set(['start', 'goal', 'cp', 'boss', 'R_run1', 'R_run2', 'R_run3', 'N_cannon', 'N_fire']);
 const POOL = WORLDS.map((w, k) => [...new Set(LEVELS.filter(L => L.world === k).flatMap(L => L.seq))].filter(id => !NOT_ENDLESS.has(id)));
 function shuffled(a, seed) { const r = mulberry(seed), b = a.slice(); for (let i = b.length - 1; i > 0; i--) { const j = Math.floor(r() * (i + 1)); [b[i], b[j]] = [b[j], b[i]]; } return b; }
 function chunkFor(id) {
@@ -3106,19 +3142,21 @@ function fall(p) {
   if (p.key) dropKey(p, true);
   if (p.balloon) letBalloon(p, true, 'pop');
   sfx('fall'); p.dead = 0.75; p.waitT = 0; p.vx = p.vy = 0; p.wings = false; p.shield = false; G.hold = false; syncHold();
-  loseHp();
+  loseHp(false, p.x + p.w / 2);
 }
 // the shared hearts live on the host's phone; the other phone says what happened to it
 function hurt(p, fromX) {
   if (p.dead || p.inv > 0 || G.state !== 'play') return;
   if (p.shield) { p.shield = false; p.inv = 1; sfx('pop'); sparkle(p.x + p.w / 2, p.y + p.h / 2, '#9FE3FF', 14); return; }
   p.inv = 1.4; p.lock = 0.22; p.vx = (p.x + p.w / 2 < fromX ? -1 : 1) * 6; p.vy = -10; p.grounded = false; p.ground = null; p.launch = null; p.wings = false;
-  G.hold = false; syncHold(); sfx('hurt'); loseHp();
+  G.hold = false; syncHold(); sfx('hurt'); loseHp(false, p.x + p.w / 2);
 }
-function loseHp(fromNet) {
+// at: where it happened (the middle of the one who fell or was hit), for 「我来带路」: the piece is the one the heart was lost on
+function loseHp(fromNet, at) {
   if (G.god) return;   // play-testing only: knock-backs still happen, hearts don't drop
   G.shake = fromNet ? G.shake : 0.25;
-  if (ONLINE() && !isHost()) { if (!fromNet) { G.hp = Math.max(0, G.hp - 1); netEv('hit', {}); } return; }
+  if (G.gdAt && G.gdAt.length < HP_MAX) G.gdAt.push(fin(at) ? at : null);   // one place per heart (in order): two lost in the same frame count on their own pieces (review N-c)
+  if (ONLINE() && !isHost()) { if (!fromNet) { G.hp = Math.max(0, G.hp - 1); netEv('hit', fin(at) ? { x: r3(at) } : {}); } return; }
   G.hp = Math.max(0, G.hp - 1);
   if (G.hp <= 0 && G.state === 'play') { G.state = 'dying'; G.failT = 0.9; netEv('fail', {}); }
 }
@@ -3530,6 +3568,7 @@ function step(dt) {
   }
   updateCrumbs(dt);
   checkDoor(dt);
+  guideTick();
   for (const g of G.bumps) g.t -= dt;
   if (G.bumps.length && G.bumps[0].t <= 0) G.bumps = G.bumps.filter(g => g.t > 0);
   if (G.failT > 0) { G.failT -= dt; if (G.failT <= 0) showFail(); }
@@ -5253,7 +5292,7 @@ html[data-theme="dark"] .cg-home{background:linear-gradient(180deg,#1E1A33,#2A1C
 html[data-theme="dark"] .cg-card{background:rgba(255,255,255,.07);border-color:rgba(200,180,255,.2)}
 .cg-lab{font-size:12.5px;font-weight:800;opacity:.72;letter-spacing:.04em}
 .cg-seg{display:flex;flex-wrap:wrap;gap:6px}
-.cg-seg button{min-height:42px;padding:0 12px;border-radius:13px;border:1.5px solid rgba(150,120,190,.35);background:transparent;color:inherit;font:800 13.5px/1.2 sans-serif;font-family:inherit;cursor:pointer}
+.cg-seg button{min-height:44px;padding:0 12px;border-radius:13px;border:1.5px solid rgba(150,120,190,.35);background:transparent;color:inherit;font:800 13.5px/1.2 sans-serif;font-family:inherit;cursor:pointer}
 .cg-seg button[aria-pressed="true"]{background:rgba(255,143,179,.22);border-color:#E0508F}
 .cg-seg button:disabled{opacity:.4;cursor:default}
 .cg-line{font-size:13.5px;line-height:1.5;opacity:.85;margin:0}
@@ -5272,10 +5311,14 @@ html[data-theme="dark"] .cg-pay{color:#FF9CC4}
 html[data-theme="dark"] .cg-lv{background:rgba(255,255,255,.05)}
 .cg-lv .n{font-size:20px;font-weight:900}
 .cg-lv .nm{font-weight:800;font-size:13.5px}
-.cg-lv .st{font-size:13px;letter-spacing:1px;color:#D08A16}
+.cg-lv .st{font-size:13px;letter-spacing:1px;color:#9A5B00}
 html[data-theme="dark"] .cg-lv .st{color:#F2C46B}
-.cg-lv .bt{font-size:11.5px;opacity:.72;font-variant-numeric:tabular-nums}
-.cg-lv .co{font-size:11.5px;font-weight:800;color:#B23A72}
+.cg-lv .bt{font-size:12px;opacity:.72;font-variant-numeric:tabular-nums}
+.cg-lv .sd{display:flex;align-items:baseline;justify-content:space-between;gap:4px;white-space:nowrap}
+.cg-lv .df{font-style:normal;font-size:12px;font-weight:800;letter-spacing:0;color:#6B4E8C;white-space:nowrap}
+.cg-lv .df b{font-weight:400;letter-spacing:-1px}
+html[data-theme="dark"] .cg-lv .df{color:#DCCBF6}
+.cg-lv .co{font-size:12px;font-weight:800;color:#B23A72}
 html[data-theme="dark"] .cg-lv .co{color:#FF9CC4}
 .cg-lv[disabled]{opacity:.45;cursor:default}
 .cg-bless{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:7px;margin:4px 0}
@@ -5327,12 +5370,12 @@ html[data-theme="dark"] .cg-mode .ic{background:rgba(255,143,179,.18)}html[data-
 .cg-mode .go{font-weight:900;font-size:14px;color:#fff;background:#E0508F;border-radius:999px;padding:9px 15px;white-space:nowrap}
 html[data-theme="dark"] .cg-mode .go{background:#FF8DBE;color:#2A1030}
 .cg-bar{display:block;height:7px;border-radius:4px;background:rgba(150,120,190,.2);overflow:hidden;margin-top:3px}.cg-bar i{display:block;height:100%;background:#E0508F;border-radius:4px}
-.cg-smap{position:relative;border-radius:22px;background:linear-gradient(160deg,#20265E,#3D2F72);padding:26px 6px 12px;overflow:hidden}
+.cg-smap{position:relative;border-radius:22px;background:linear-gradient(160deg,#20265E,#3D2F72);padding:34px 6px 12px;overflow:hidden}
 .cg-smap svg{display:block;width:100%;height:auto}
 .cg-node{position:absolute;width:44px;height:44px;margin:-22px 0 0 -22px;border-radius:50%;border:2.5px solid #FFB3CF;background:#FFE1EE;font-size:20px;display:grid;place-items:center;cursor:pointer;padding:0;line-height:1}
 .cg-node[disabled]{background:#2E3270;border-color:#4A4F9A;cursor:default;font-size:15px}
 .cg-node.on{border-color:#FF6FA8;box-shadow:0 0 0 5px rgba(255,111,168,.35)}
-.cg-node i{position:absolute;right:-4px;bottom:-4px;width:18px;height:18px;border-radius:50%;background:#3DBE7A;color:#fff;font:900 11px/18px sans-serif;font-style:normal}
+.cg-node i{position:absolute;right:-4px;bottom:-4px;width:18px;height:18px;border-radius:50%;background:#2E7D52;color:#fff;font:900 12px/18px sans-serif;font-style:normal}
 .cg-smap-lab{position:absolute;left:14px;top:10px;font-size:12px;font-weight:800;color:#C9C3F0}
 .cg-ch-t{margin:0;font-size:19px;font-weight:900}
 .cg-slots{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:6px}
@@ -5358,7 +5401,7 @@ html[data-theme="dark"] .cg-sc-box{border-top-color:#05061A}
 .cg-sc-box p{margin:0;font-size:16px;line-height:1.55;font-weight:700}
 .cg-sc-b{display:flex;align-items:center;gap:8px;justify-content:flex-end}
 .cg-sc-b span{margin-right:auto;font-size:12.5px;font-weight:800;opacity:.6}
-.cg-sc-b button{min-height:44px;padding:0 18px;border-radius:14px;border:0;font:900 15px/1 sans-serif;font-family:inherit;cursor:pointer;background:#E0508F;color:#fff}
+.cg-sc-b button{min-height:44px;padding:0 18px;border-radius:14px;border:0;font:900 15px/1 sans-serif;font-family:inherit;cursor:pointer;background:#B83C74;color:#fff}
 .cg-sc-b button.alt{background:rgba(150,120,190,.16);color:inherit}
 html[data-theme="dark"] .cg-sc-b button:not(.alt){background:#FF8DBE;color:#2A1030}
 .cg-sc-photo{width:100%;height:100%;display:grid;place-items:center;background:radial-gradient(circle at 50% 45%,#FFF4C8,#FFE1EE 70%)}
@@ -5433,6 +5476,19 @@ html[data-theme="dark"] .cg-ed-t{background:rgba(255,255,255,.07)}
 .cg-edge.l{left:8px}.cg-edge.r{right:8px}
 .cg-turn,.cg-net{position:absolute;z-index:2;top:10px;left:50%;transform:translateX(-50%);padding:6px 12px;border-radius:14px;background:rgba(20,16,40,.66);font:800 13px/1.3 sans-serif;font-family:inherit;pointer-events:none;white-space:nowrap}
 .cg-net{top:44px;background:rgba(160,60,100,.75)}
+.cg-guide{position:absolute;z-index:4;top:50px;left:50%;transform:translateX(-50%);width:max-content;max-width:calc(100% - 20px);box-sizing:border-box;display:flex;flex-wrap:wrap;align-items:center;justify-content:center;gap:6px 10px;padding:8px 10px 8px 14px;border-radius:18px;background:#FFFDF8;color:#3A2F3C;box-shadow:0 6px 18px rgba(0,0,0,.28);font-weight:800;font-size:14px;line-height:1.35;font-family:inherit}
+.cg-guide[hidden]{display:none}
+.cg-net:not([hidden])~.cg-guide{top:84px}
+.cg-guide .gb{display:flex;gap:8px}
+.cg-guide button{min-height:44px;min-width:64px;padding:0 14px;border:0;border-radius:14px;background:#C2306E;color:#fff;font-weight:900;font-size:14px;font-family:inherit;cursor:pointer}
+.cg-guide button.alt{background:rgba(120,90,150,.16);color:#4A3A5C}
+.cg-guide button:focus-visible{outline:3px solid #3F7FC4;outline-offset:2px}
+.cg-guide.cg-gt{pointer-events:none;padding:8px 14px}
+html[data-theme="dark"] .cg-guide{background:#2E2640;color:#F4ECFB}
+html[data-theme="dark"] .cg-guide button.alt{background:rgba(255,255,255,.14);color:#F4ECFB}
+.cg-stats{display:flex;flex-direction:column;gap:8px}
+.cg-srow{display:flex;flex-direction:column;gap:2px;font-size:13px;line-height:1.4}
+.cg-srow span{font-size:12.5px;opacity:.85}
 .cg-keys{position:absolute;z-index:2;left:0;right:0;bottom:10px;display:flex;justify-content:center;gap:14px;flex-wrap:wrap;font-size:13px;font-weight:800;color:rgba(255,255,255,.88);pointer-events:none;transition:opacity .6s;padding-inline:10px}
 .cg-keys kbd{font:800 12px/1 sans-serif;font-family:inherit;padding:3px 6px;border-radius:6px;background:rgba(255,255,255,.14);border:1.5px solid rgba(255,255,255,.3);border-bottom-width:3px;color:#fff}
 .cg-ctl{position:relative;z-index:3;display:flex;justify-content:space-between;align-items:flex-end;gap:10px;padding:10px max(14px,env(safe-area-inset-right,0px)) calc(env(safe-area-inset-bottom,0px) + 14px) max(14px,env(safe-area-inset-left,0px))}
@@ -5528,6 +5584,7 @@ function buildStage() {
     <div class="cg-view" data-r="view"><canvas class="cg-back" aria-hidden="true"></canvas><canvas class="cg-main"></canvas><canvas class="cg-dark" aria-hidden="true" hidden></canvas><div class="cg-vig" aria-hidden="true"></div>
       <div class="cg-bubble" data-r="b1" hidden></div><div class="cg-bubble" data-r="b2" hidden></div>
       <div class="cg-edge" data-r="edge" hidden></div><div class="cg-turn" data-r="turn" hidden></div><div class="cg-net" data-r="net" hidden></div>
+      <div class="cg-guide" data-r="guide" role="status" hidden></div>
       <div class="cg-keys" data-r="keys" hidden></div><div class="cg-rot" data-r="rot" hidden>两个人一起玩：把手机横过来，一人一边</div>
       <div class="cg-sticks" data-r="sticks" hidden><div class="cg-zone l" data-z="0"><span class="lab"></span></div><div class="cg-zone r" data-z="1"><span class="lab"></span></div></div>
       <div class="cg-veil" data-r="veil" hidden><div class="cg-panel" data-r="panel" role="dialog" aria-modal="true"></div></div></div>
@@ -5544,7 +5601,174 @@ function buildStage() {
   wireControls();
 }
 
+/* ══════════════ 🐾 「我来带路」 and the counters (2026-12-23, spec-levels §5) ══════════════
+   Lose GUIDE_AFTER hearts (falls or hits) without the two of you getting past a piece, and your pet offers to take you
+   to the start of the next one. On the boss it offers, once a try, to fill the hearts instead. Never on the endless road
+   or a made level. 不用: offered again only after GUIDE_AFTER more. On two phones the host decides and applies it, as a
+   numbered event (NET_V 11); either phone may answer. The counters (tries, hearts lost, hearts run out, the time played
+   until the first clear) stay on this phone (`cg_stat_<me>`, not one of the keys Prog syncs) and are never sent. */
+// The star rule is the owner's to decide. false (the PM's recommendation, built 2026-12-23): a level cleared with the
+// pet's help pays its coins and opens the next level, but its ★, its 最快 and its first-clear +1 wait for a clear without
+// help. true: a helped clear counts like any other. (The boss's refill isn't a skip: it never changes what a clear counts.)
+const GUIDED_CLEAR_COUNTS = false;
+const GUIDE_AFTER = 3;
+const guideOk = () => !!(G.L && G.L.i >= 0 && !G.L.spec.endless && !G.L.spec.custom);
+// the piece you are on: where the one further BEHIND has got to (you are past a piece when you are both past it). Only
+// used when a heart's place isn't known; a heart lost counts on the piece it was lost on (loseHp's `at`), so when one of
+// you waits behind and the other keeps falling further on, the help is for the piece ahead (review S1, 2026-12-24)
+function guidePiece() { const L = G.L, far = Math.min(G.gdFar[0], G.gdFar[1]); return L.chunkOf[clamp(Math.floor(far), 0, L.w - 1)]; }
+const pieceAt = (x) => G.L.chunkOf[clamp(Math.floor(x), 0, G.L.w - 1)];
+const petLine = (withPet, plain) => (G.petImg ? `${G.petName || '小家伙'} ${withPet}` : plain);
+function guideTick() {
+  if (!G.gd || !G.gdFar) return;
+  for (const p of G.players) if (!p.dead) { const x = p.x + p.w / 2; if (x > G.gdFar[p.idx]) G.gdFar[p.idx] = x; }
+  if (G.hp < G.hpSeen) heartsLost(G.hpSeen - G.hp);   // falls and hits here, and on the guest the host's world too
+  G.hpSeen = G.hp;
+  // the try before ran out of hearts on the 3rd one lost on a piece: offered as soon as one of you is back at it
+  // (past it already: not needed). The boss's refill waits for a heart lost there instead (full hearts need no refill).
+  const pd = G.gd.pend;
+  if (pd != null && G.state === 'play' && !G.gdOffer && guideOk() && !(ONLINE() && !isHost())) {
+    const pc = pieceAt(Math.max(G.gdFar[0], G.gdFar[1]));
+    if (pc >= pd) { G.gd.pend = null; if (pc === pd) { G.gd.ch = pd; guideOffer(pd); } }
+  }
+}
+function heartsLost(n) {
+  const L = G.L, ats = G.gdAt || []; G.gdAt = [];
+  if (L.i >= 0) statBump(L.spec.id, (e) => { e.fa = (e.fa | 0) + n; });
+  if (!guideOk() || (ONLINE() && !isHost())) return;   // two phones: the host's phone decides; its offer shows on both
+  // hearts are counted per piece and carried over a restart of the level (G.gd.by), so a heart lost on an earlier piece
+  // on the next try doesn't wipe what was lost on the one you got stuck on (review N3). Each heart on its own place.
+  const by = G.gd.by;
+  for (let k = 0; k < n; k++) {
+    const ch = fin(ats[k]) ? pieceAt(ats[k]) : guidePiece();
+    by[ch] = (by[ch] || 0) + 1; G.gd.ch = ch; G.gd.lost = by[ch];
+    if (G.gd.lost < GUIDE_AFTER || G.gdOffer) continue;
+    if (G.state === 'play') guideOffer(ch);
+    else if (L.chunks[ch] && L.chunks[ch].ch.id !== 'boss') G.gd.pend = ch;   // that heart was the last one: offered on the next try
+  }
+}
+function guideOffer(ch, fromNet) {
+  const L = G.L, c = L.chunks[ch]; if (!c) return;
+  const boss = c.ch.id === 'boss';
+  if (boss ? G.gd.refilled : ch + 1 >= L.chunks.length) return;   // the house is the last piece: there is nothing past it
+  // where the help would take you is worked out first: no place to stand there, no offer (review M1)
+  const at = boss ? null : guideSpot(ch + 1); if (!boss && !at) return;
+  G.gdOffer = { ch, boss, at };
+  guideShow();
+  if (!fromNet && ONLINE() && isHost()) netEv('gd', { g: 'offer', ch, b: boss ? 1 : 0 });
+}
+// the pet's bubble (the offer), or for a moment a line saying what happened
+function guideShow(toast) {
+  const el = UI.R && UI.R('guide'); if (!el) return;
+  clearTimeout(guideShow.t);
+  if (toast) { el.className = 'cg-guide cg-gt'; el.textContent = toast; el.hidden = false; guideShow.t = setTimeout(() => guideShow(), 2600); return; }
+  const o = G.gdOffer;
+  el.className = 'cg-guide';
+  if (!o) { el.hidden = true; el.innerHTML = ''; return; }
+  const who = G.petImg ? `🐾 ${esc(G.petName || '小家伙')}：` : '🐾 ';
+  el.innerHTML = `<span class="gq">${who}${o.boss ? '卡住了？我给你们把爱心补满' : '卡住了？我来带路'}</span><span class="gb"><button type="button" data-g="yes">好呀</button><button type="button" class="alt" data-g="no">不用</button></span>`;
+  el.hidden = G.state !== 'play';
+}
+function guideYes() {
+  const o = G.gdOffer; if (!o || G.state !== 'play') return;
+  if (ONLINE() && !isHost()) { G.gdOffer = null; guideShow(`等 ${nameOf(other(API.me))} 的手机…`); netEv('gd', { g: 'ask', ch: o.ch, b: o.boss ? 1 : 0 }); return; }
+  guideApply(o.ch, o.boss, o.at);
+}
+function guideNo(fromNet) {
+  if (!G.gdOffer) return;
+  const ch = G.gdOffer.ch; G.gdOffer = null; G.gd.lost = 0; G.gd.by[ch] = 0; guideShow();
+  if (!fromNet && ONLINE()) netEv('gd', { g: 'no' });
+}
+function guideApply(ch, boss, at, fromNet) {
+  G.gdOffer = null;
+  if (boss) {
+    if (G.gd.refilled) return;
+    G.gd.refilled = true; G.gd.lost = 0; G.gd.by[ch] = 0; G.hp = HP_MAX; G.hpSeen = HP_MAX;
+    sfx('life'); for (const p of G.players) if (!p.dead) sparkle(p.x + p.w / 2, p.y + p.h / 2, '#FF8FB3', 14);
+    guideShow(petLine('给你们把爱心补满了 ❤', '爱心补满了 ❤'));
+    if (!fromNet && ONLINE() && isHost()) netEv('gd', { g: 'go', ch, b: 1 });
+    return;
+  }
+  const L = G.L, nx = L.chunks[ch + 1]; if (!nx) return;   // (the house is the last piece: a message saying otherwise is ignored)
+  at = at || guideSpot(ch + 1); if (!at) return;
+  const x0 = nx.x0, behind = G.players.filter(p => p.x + p.w / 2 < at.x + 0.5);
+  // both past it already (one who fell came back beside the other): nothing to do, nothing withheld. Only the phone that
+  // decides says so; the other one applies what that phone decided even when, on its own screen, nobody is behind any
+  // more (its player walked past the spot while the host's copy of it lagged): else one phone knew the clear was helped
+  // and the other recorded its ★ and paid its first-clear point (review M1, 2026-12-24)
+  if (!behind.length && !fromNet) { guideShow(petLine('看，你们已经走过来了', '你们已经走过来了')); return; }
+  // whoever is behind the spot is taken there; one of you already further on stays put (never taken backwards, review S1).
+  // What you carry comes with you (a key, the stove); a balloon is let go, back to its piece.
+  for (const p of behind) {
+    if (isLocal(p) && p.balloon) letBalloon(p, true, 'let');
+    p.x = p.px = at.x + (p.idx ? 0.45 : -0.45) - p.w / 2; p.y = p.py = at.y - p.h;
+    p.vx = p.vy = 0; p.vox = p.voy = 0; p.grounded = false; p.ground = null; p.launch = null; p.springy = false; p.stuck = 0; p.wig = 0; p.unstick = 0; p.push = null;
+    p.dead = 0; p.inv = Math.max(p.inv || 0, 1); p.coyote = 0; p.jbuf = 0;
+    G.gdFar[p.idx] = p.x + p.w / 2;
+    sparkle(p.x + p.w / 2, p.y + p.h / 2, '#FFE08A', 12);
+  }
+  // Keys and the stove. Both phones do the same with the same items, so nothing more is sent.
+  // · One held, whose home is behind the spot: its home is now the spot, so if its carrier falls it comes back where you
+  //   now start, not behind it (review N-a). By where its home is, not by who was moved: the two phones agree on that.
+  // · One nobody holds, left behind the next piece while a lock of its kind still waits further on, is brought to the spot
+  //   (else the level could no longer be finished: S13's stove behind I1_intro's ice, review N1), but only when that lock
+  //   comes before any unused one of its kind lying further on: else the lock has its own key (S1's Q1_high, review N-b).
+  const kind = (it) => (it.col === 2 ? T_ICEW : it.col ? T_LOCKP : T_LOCKB);
+  const free = L.items.filter(it => it.type === 'key' && !it.used && !it.parked && it.held == null);
+  const keyAt = {};   // per kind: where the first unused one lying from the next piece on is (worked out before any is moved)
+  for (const it of free) if (it.x >= x0 && !(keyAt[kind(it)] <= it.x)) keyAt[kind(it)] = it.x;
+  const lockAt = (want) => { for (let x = x0; x < L.w; x++) for (let r = 0; r < R; r++) if (code(x, r) === want) return x; return -1; };
+  for (const it of L.items) if (it.type === 'key' && !it.used && it.held != null && it.ox < at.x) { it.ox = at.x; it.oy = at.y - 0.5; }
+  for (const it of free) {
+    if (it.x >= x0) continue;
+    const want = kind(it), lx = lockAt(want);
+    if (lx < 0 || keyAt[want] < lx) continue;   // no lock of its kind further on, or that lock's own key lies before it
+    it.got = false; it.x = it.ox = at.x; it.y = it.oy = at.y - 0.5; it.rise = 0;
+    sparkle(it.x, it.y, '#FFE08A', 8);
+  }
+  G.hold = false; syncHold();
+  G.cp = { x: at.x, y: at.y };   // a fall from here comes back here, not to before the piece you were taken past
+  G.guided = true; G.gd.by[ch] = 0; G.gd.ch = ch + 1; G.gd.lost = 0; G.gd.pend = null;
+  G.progX = at.x; G.stuckT = 0; G.hint = null;
+  updateCamera(0, true); sfx('power');
+  guideShow(petLine('带你们过了这一段', '带你们过了这一段'));
+  if (!fromNet && ONLINE() && isHost()) netEv('gd', { g: 'go', ch, x: r3(at.x), y: r3(at.y) });
+}
+// where the next piece starts: the first two columns side by side with a floor (ground, a block, ice: nothing that burns,
+// sinks or crumbles) and two clear rows over it — the lowest such floor in each column, so never on top of a ceiling.
+// Every piece of every level has one in its first 4 columns (coop-levels-test §6d checks all of them).
+function guideSpot(n) {
+  const L = G.L, c = L.chunks[n]; if (!c) return null;
+  const floor = (x, r) => { const t = code(x, r); return t === T_GROUND || t === T_BLOCK || t === T_USED || t === T_ICE; };
+  const lowest = (x) => { for (let r = R - 1; r >= 3; r--) if (floor(x, r) && code(x, r - 1) === 0) return r; return -1; };
+  for (let x = c.x0; x < c.x0 + c.ch.w - 1; x++) {
+    const r = lowest(x);
+    if (r < 0 || lowest(x + 1) !== r) continue;
+    if ([x, x + 1].some(q => code(q, r - 1) || code(q, r - 2))) continue;
+    if (L.boxes.some(b => b.x < x + 2 && b.x + b.w > x && b.y < r && b.y + b.h > r - 2)) continue;
+    return { x: x + 1, y: r };
+  }
+  return null;
+}
+// the counters, on this phone only
+const statKey = () => `cg_stat_${API.me}`;
+function statGet() { const s = API ? store.get(statKey(), null) : null; return s && typeof s === 'object' && !Array.isArray(s) ? s : {}; }
+function statBump(id, f) {
+  if (!id || !API) return;
+  const s = statGet(), e = s[id] && typeof s[id] === 'object' ? s[id] : {};
+  f(e); s[id] = e; store.set(statKey(), s);
+}
+// the play time of the try under way since it was last counted adds up toward the first clear
+function statTime() {
+  const L = G.L; if (!L || L.i < 0 || !(G.time > (G.statT0 || 0))) return;
+  const dt = G.time - (G.statT0 || 0); G.statT0 = G.time;
+  statBump(L.spec.id, (e) => { if (e.ft == null) e.pt = Math.round(((e.pt || 0) + dt) * 10) / 10; });
+}
+// cleared without a record before, or with the pet's help (a helped clear opens the next story level on this phone)
+const passed = (id) => !!G.save.best[id] || !!(statGet()[id] || {}).g;
+
 function startLevel(i) {
+  statTime();   // the try that just ended (a restart, the next level): its play time counts toward that level's first clear
   if (i < 0) { const seq = specOf(i).seq; for (const id in CHUNKS) if (CHUNKS[id].gen && !seq.includes(id)) delete CHUNKS[id]; }   // made stretches (and made levels) no longer in play
   G.L = buildLevel(i);
   G.chanOn = new Uint8Array(G.L.chunks.length); G.chanA = new Float32Array(G.L.chunks.length);
@@ -5557,6 +5781,12 @@ function startLevel(i) {
   G.hp = i === -1 && G.run ? clamp(G.run.hp, 1, HP_MAX) : HP_MAX; G.hearts = 0; G.stars = [false, false, false]; G.time = 0; G.clock = 0; G.wt = 0; G.active = 0; G.hold = false;
   G.segDone = false;
   G.failT = 0; G.wonT = 0; G.resultShown = false; G.petPos = null; G.shake = 0; G.paidLine = ''; G.progX = 0; G.stuckT = 0; G.hint = null; G.flash = 0;
+  // 🐾 hearts lost on one piece carry over a restart of the same level (a try that ran out there still counts); the help
+  // itself does not: each try is a clear of its own
+  G.gd = G.gd && G.gd.lv === i ? { lv: i, ch: G.gd.ch, lost: G.gd.lost, by: G.gd.by || {}, pend: G.gd.pend, refilled: false } : { lv: i, ch: -1, lost: 0, by: {}, pend: null, refilled: false };
+  G.gdOffer = null; G.guided = false; G.hpSeen = G.hp; G.tryOn = false; G.statT0 = 0; G.gdAt = [];
+  G.gdFar = G.players.map(p => p.x + p.w / 2);
+  guideShow();
   if (ONLINE()) { G.active = G.meIdx; netLevelReset(); }
   V.spr.clear();
   syncHold();
@@ -5567,7 +5797,7 @@ function startLevel(i) {
     for (const p of G.players) { if (nx.wings) p.wings = true; if (nx.shield) p.shield = true; }
   }
 }
-function snapAtCp() { G.cpSnap = { cp: { ...G.cp }, hearts: G.hearts, stars: G.stars.slice(), time: G.time, got: G.L.items.map(it => (it.got && !(it.type === 'key' && !it.used) ? 1 : 0)).join(''), opened: (G.opened || []).map(o => o.slice()), placed: G.L.frames.map(f => (f.st === 'placed' ? 1 : 0)).join('') }; }
+function snapAtCp() { G.cpSnap = { cp: { ...G.cp }, hearts: G.hearts, stars: G.stars.slice(), time: G.time, got: G.L.items.map(it => (it.got && !(it.type === 'key' && !it.used) ? 1 : 0)).join(''), opened: (G.opened || []).map(o => o.slice()), placed: G.L.frames.map(f => (f.st === 'placed' ? 1 : 0)).join(''), gd: G.guided ? 1 : 0 }; }
 function applySnap(snap) {
   if (!snap) return;
   G.cp = { ...snap.cp }; G.hearts = snap.hearts; G.stars = snap.stars.slice(); G.time = snap.time; G.cpSnap = snap;
@@ -5576,6 +5806,7 @@ function applySnap(snap) {
   if (typeof snap.placed === 'string') G.L.frames.forEach((f, k) => { if (snap.placed[k] === '1') frameSet(f, 'placed', null, true); });
   for (const k of G.L.cps) if (k.x <= snap.cp.x + 0.01) k.on = true;
   G.players.forEach((p, k) => { p.x = p.px = snap.cp.x + (k ? 0.45 : -0.45) - PW / 2; p.y = p.py = snap.cp.y - PH; });
+  G.guided = !!snap.gd; G.statT0 = G.time; G.gdFar = G.players.map(p => p.x + p.w / 2);   // a flag reached after the pet's help keeps it
   updateCamera(0, true);
 }
 // local play restarts here; online, the host's phone starts both
@@ -5618,6 +5849,7 @@ function closeStage(fromNet) {
   musicStop();
   if (!UI.stage || UI.stage.hidden) return;
   if (ONLINE() && !fromNet) netBye();
+  statTime(); G.gd = null; G.gdOffer = null;
   UI.stage.hidden = true; G.state = 'off'; document.documentElement.style.overflow = '';
   KEYS.clear(); resetTouch(); UI.veil.hidden = true;
   if (G.fromEditor) { G.fromEditor = false; if (G.modeEd) { G.mode = G.modeEd; G.modeEd = null; } if (ED.root && ED.lv) { ED.root.hidden = false; edLayout(); edButtons(); return; } }
@@ -5625,6 +5857,7 @@ function closeStage(fromNet) {
 }
 function begin() {
   UI.veil.hidden = true; G.state = 'play'; last = 0; musicStart();
+  if (!G.tryOn && G.L && G.L.i >= 0) { G.tryOn = true; statBump(G.L.spec.id, (e) => { e.tr = (e.tr | 0) + 1; }); }   // a try: a start, a restart, the flag
   // silence only counts while playing: after a long pause (a phone call, a locked screen) the partner gets a fresh 25 s
   if (ONLINE()) NET.lastRx = Math.max(NET.lastRx, performance.now());
 }
@@ -5643,7 +5876,7 @@ const lvName = (i) => (i === -2 ? `🛠️ ${G.uspec ? G.uspec.name : ''}` : i <
 function tipArt(kind) {
   const c = (k, st = '') => `<span style="display:inline-block;width:58px;${st}">${fullSvg(k, 'happy')}</span>`;
   if (kind === 'stack') return `<div class="tip-art" style="height:118px;position:relative;width:70px;margin:0 auto">${c('cs', 'position:absolute;left:6px;bottom:0')}${c('yy', 'position:absolute;left:6px;bottom:52px')}</div>`;
-  const icon = { cannon: '💥', fire: '🔥', sand: '⏳', plate: '🟡🚪', lift: '🛗', color: '🟦🟪', box: '📦', seesaw: '⚖️', wings: '🪽', boss: '⛈️', pair: '💞🔒', wind: '🌬️', portal: '🌀', wheel: '🎡', belt: '➡️', dark: '🏮', chase: '⛈️🏃', candy: '🍬', sea: '🫧', endless: '♾️', key: '🔑🔒', balloon: '🎈', tide: '🌊', timer: '⏳🚪', frame: '🖼️', stove: '🔥🧊', mirror: '🪞📸', syrup: '🍯' }[kind] || '💞';
+  const icon = { cannon: '💥', fire: '🔥', sand: '⏳', plate: '🟡🚪', lift: '🛗', color: '🟦🟪', box: '📦', seesaw: '⚖️', night: '🌙⭐', wings: '🪽', boss: '⛈️', pair: '💞🔒', wind: '🌬️', portal: '🌀', wheel: '🎡', belt: '➡️', dark: '🏮', chase: '⛈️🏃', candy: '🍬', sea: '🫧', endless: '♾️', key: '🔑🔒', balloon: '🎈', tide: '🌊', timer: '⏳🚪', frame: '🖼️', stove: '🔥🧊', mirror: '🪞📸', syrup: '🍯' }[kind] || '💞';
   return `<div class="tip-art">${c('cs')}<span style="font-size:34px;align-self:center">${icon}</span>${c('yy')}</div>`;
 }
 function controlsLine() {
@@ -5695,6 +5928,8 @@ function showPause(fromNet) {
 function showFail() {
   if (G.L.i === -1 && !(G.run && G.run.anv)) return endlessOver('fail');
   G.state = 'fail'; sfx('fall');
+  if (G.L.i >= 0) { statTime(); statBump(G.L.spec.id, (e) => { e.fl = (e.fl | 0) + 1; }); }
+  G.gdOffer = null; guideShow();
   showPanel(`<div class="big">💔</div><h2>爱心用完了</h2><p>没关系，再来一次。${G.cpSnap ? '可以从刚才的旗子那里接着走。' : ''}</p>
     <div class="pb">${G.cpSnap ? '<button type="button" data-a="cp">从旗子那里再来</button>' : ''}<button type="button" ${G.cpSnap ? 'class="alt"' : ''} data-a="re">从头再来</button><button type="button" class="alt" data-a="menu">${G.fromEditor ? '回去编辑' : '回到选关'}</button></div>`,
     (a) => { if (a === 'cp') restartFrom(true); else if (a === 're') restartFrom(false); else closeStage(); });
@@ -5705,9 +5940,22 @@ function win() {
   for (const p of G.players) { p.happy = 9; p.vx = 0; }
   if (G.L.i < 0) { confetti(G.L.door.x, G.L.door.y - 2.5, 40); G.paidLine = ''; return G.L.i === -1 ? endlessWin() : customWin(); }
   const i = G.L.i, id = specOf(i).id, rec = G.save.best[id] || {}, sm = (rec.sm || [false, false, false]).map((v, k) => v || G.stars[k]);
+  statTime();
+  if (G.guided && !GUIDED_CLEAR_COUNTS) {
+    // 🐾 cleared with the pet's help: the coins as for any clear and the next level opens, but no ★, no 最快 and no
+    // first-clear +1 — those wait for a clear of your own (GUIDED_CLEAR_COUNTS)
+    G.lastBest = false; G.wasNew = false;
+    if (!isStory(i)) { G.save.unlocked = Math.max(G.save.unlocked || 1, Math.min(LEVELS.length, i + 2)); keepSave(); }
+    statBump(id, (e) => { e.g = 1; });
+    confetti(G.L.door.x, G.L.door.y - 2.5, 40);
+    if (API.coins && !G.test) API.coins(1, `${lvName(i)} 通关`);
+    G.paidLine = `<p>${esc(petLine('带你们过了一段', '这一关有人带路'))}：这次不记星星和用时。自己通关一次，星星和第一次通关的 +1 分就都有了</p>`;
+    return;
+  }
   G.lastBest = !rec.t || G.time < rec.t;
   G.wasNew = !G.save.best[id];
   G.save.best[id] = { t: G.lastBest ? G.time : rec.t, sm, h: Math.max(rec.h || 0, G.hearts) };
+  if (G.wasNew) statBump(id, (e) => { if (e.ft == null) e.ft = e.pt || Math.round(G.time * 10) / 10; });   // how long the first clear took, every try added up
   if (!isStory(i)) G.save.unlocked = Math.max(G.save.unlocked || 1, Math.min(LEVELS.length, i + 2));
   keepSave();
   confetti(G.L.door.x, G.L.door.y - 2.5, 40);
@@ -5727,11 +5975,11 @@ function showResult() {
   if (G.L.i < 0) return showSegment();
   if (isStory(G.L.i)) return showStoryResult();
   G.state = 'result';
-  const i = G.L.i, n = G.stars.filter(Boolean).length, lastLv = i === LEVELS.length - 1;
+  const i = G.L.i, n = G.stars.filter(Boolean).length, lastLv = i === LEVELS.length - 1, helped = G.guided && !GUIDED_CLEAR_COUNTS;
   const stars = [0, 1, 2].map(k => (G.stars[k] ? '★' : '☆')).join('');
   showPanel(`${lastLv ? `<div class="big">🎆</div><h2>全部 ${LEVELS.length} 关通关！</h2><p>${esc(nameOf('cs'))} 和 ${esc(nameOf('yy'))} 一起回到家了 💞</p>` : '<h2>回到家啦！</h2>'}
-    <div class="stars" aria-label="${n} 颗星">${stars}</div>
-    <div class="stats"><div>${fmtT(G.time)}<small>${G.lastBest ? '新纪录！' : '用时'}</small></div><div>💗 ${G.hearts}<small>爱心</small></div><div>${n}/3<small>星星</small></div></div>
+    ${helped ? '<div class="stars" aria-label="有人带路，这次不记星星">🐾</div>' : `<div class="stars" aria-label="${n} 颗星">${stars}</div>`}
+    <div class="stats"><div>${fmtT(G.time)}<small>${G.lastBest ? '新纪录！' : '用时'}</small></div><div>💗 ${G.hearts}<small>爱心</small></div>${helped ? '<div>—<small>星星不记</small></div>' : `<div>${n}/3<small>星星</small></div>`}</div>
     <div data-r="pay">${G.paidLine}</div>
     <div class="pb">${lastLv ? '' : '<button type="button" data-a="next">下一关</button>'}<button type="button" class="alt" data-a="re">再玩一次</button><button type="button" class="alt" data-a="menu">回到选关</button></div>`,
     (a) => {
@@ -5742,10 +5990,11 @@ function showResult() {
 const fmtT = (t) => `${Math.floor(t / 60)}:${String(Math.floor(t % 60)).padStart(2, '0')}`;
 function showStoryResult() {
   G.state = 'result';
-  const i = G.L.i, L = STORY_LV[i - SI], n = G.stars.filter(Boolean).length, nx = storyNext(i), stars = [0, 1, 2].map(k => (G.stars[k] ? '★' : '☆')).join('');
+  const i = G.L.i, L = STORY_LV[i - SI], n = G.stars.filter(Boolean).length, nx = storyNext(i), helped = G.guided && !GUIDED_CLEAR_COUNTS;
+  const stars = helped ? '🐾' : [0, 1, 2].map(k => (G.stars[k] ? '★' : '☆')).join('');
   const ending = nx == null && chDone(L.c) && !seen('c' + L.c);
-  showPanel(`<p style="font-size:13px">📖 第 ${L.c + 1} 章 · ${CHAPTERS[L.c].title}</p><h2>${ending ? '这一章打完了！' : '回到家啦！'}</h2><div class="stars" aria-label="${n} 颗星">${stars}</div>
-    <div class="stats"><div>${fmtT(G.time)}<small>${G.lastBest ? '新纪录！' : '用时'}</small></div><div>💗 ${G.hearts}<small>爱心</small></div><div>${n}/3<small>星星</small></div></div>
+  showPanel(`<p style="font-size:13px">📖 第 ${L.c + 1} 章 · ${CHAPTERS[L.c].title}</p><h2>${ending ? '这一章打完了！' : '回到家啦！'}</h2><div class="stars" aria-label="${helped ? '有人带路，这次不记星星' : n + ' 颗星'}">${stars}</div>
+    <div class="stats"><div>${fmtT(G.time)}<small>${G.lastBest ? '新纪录！' : '用时'}</small></div><div>💗 ${G.hearts}<small>爱心</small></div>${helped ? '<div>—<small>星星不记</small></div>' : `<div>${n}/3<small>星星</small></div>`}</div>
     <div data-r="pay">${G.paidLine}</div>
     ${ending ? '<p>闷闷藏起来的照片，就在前面……</p>' : ''}
     <div class="pb">${ending ? '<button type="button" data-a="end">📷 看结尾，找回照片</button>' : nx != null ? '<button type="button" data-a="next">下一关</button>' : ''}<button type="button" class="alt" data-a="re">再玩一次</button><button type="button" class="alt" data-a="menu">回到故事</button></div>`,
@@ -6006,7 +6255,8 @@ function hud() {
 function place(el, wx, wy) { el.style.left = (sx(wx) / V.dpr) + 'px'; el.style.top = (sy(wy) / V.dpr) + 'px'; }
 const vis = (el, on) => { if (el.hidden === on) el.hidden = !on; };
 function bubbles() {
-  const R = UI.R, b1 = R('b1'), b2 = R('b2'), edge = R('edge');
+  const R = UI.R, b1 = R('b1'), b2 = R('b2'), edge = R('edge'), gd = R('guide');
+  if (!gd.classList.contains('cg-gt')) vis(gd, !!G.gdOffer && G.state === 'play');   // 🐾 the offer waits out a pause
   // (`hidden` is set only when it changes: this runs every frame, and every write is a DOM mutation)
   if (G.state !== 'play' && G.state !== 'won') { vis(b1, false); vis(b2, false); vis(edge, false); return; }
   const mine = G.players.filter(p => !p.dead && (isLocal(p) || G.mode !== 'online'));
@@ -6118,6 +6368,7 @@ function wireControls() {
     for (const ev of ['pointerup', 'pointercancel', 'lostpointercapture']) zone.addEventListener(ev, up);
   }
   R('pause').addEventListener('click', () => { ensureAudio(); if (G.state === 'play' || G.state === 'paused') togglePause(); });
+  R('guide').addEventListener('click', (e) => { const b = e.target.closest('[data-g]'); if (!b) return; b.blur(); if (b.dataset.g === 'yes') guideYes(); else guideNo(); });
   R('sound').addEventListener('click', () => { AU.on = !AU.on; store.set('cg_sound', AU.on); R('sound').textContent = AU.on ? '🔊' : '🔇'; ensureAudio(); });
   R('sound').textContent = AU.on ? '🔊' : '🔇';
 }
@@ -6246,7 +6497,13 @@ function sfx(n) {
 /* ── 一起回家's own screen: how to play, the levels, your partner ── */
 const NEW_IN = { M1: '新：叠罗汉', M2: '新：按钮开门', M3: '新：按钮变桥', M4: '新：同心锁', M6: '新：电梯和弹簧', M7: '新：传送带', M8: '新：道具', M11: '新：蓝粉方块', M12: '新：风扇',
   M16: '新：一起推', M17: '新：传送门', M21: '新：摩天轮', M31: '新：糖果乐园', M36: '新：海底，跳得更高', M39: '新：两种颜色的墙', M41: '新：大炮和流沙', M46: '新：喷火口', M47: '新：箱子压火',
-  M26: '新：跷跷板', M27: '新：黑夜和灯笼', M28: '新：暴风雨', M30: '最后一关' };   // by level id: positions move whenever a world goes in
+  M38: '新：跷跷板', M27: '新：黑夜和灯笼', M28: '新：暴风雨', M30: '最后一关' };   // by level id: positions move whenever a world goes in
+// (2026-12-23: the seesaw is first met at M38 since 糖果/海底 went in before 夜 — M26's 「新：跷跷板」 was left over from then)
+// 难度 (spec-levels §4, 2026-12-23): each of the 50 says how hard it is — dots AND a word, never colour alone. The value is
+// stored per level (`diff` in LEVELS), worked out once from the level's place, its length without a flag, the dark, the
+// storm, the boss and how many two-person things it mixes; nothing is measured while you play
+const DIFF_WORD = ['', '轻松', '普通', '挑战'];
+const diffTag = (L) => { const d = clamp(L.diff | 0, 1, 3); return `<i class="df" data-d="${d}"><b aria-hidden="true">${'●'.repeat(d)}</b> ${DIFF_WORD[d]}</i>`; };
 // levels by world: the picker, the names (2-3) and the star counts all come from here, not from "4 per world"
 const IN_WORLD = WORLDS.map((w, k) => LEVELS.map((L, i) => (L.world === k ? i : -1)).filter(i => i >= 0));
 function openHome() {
@@ -6308,9 +6565,11 @@ function howCard() {
 let screen = 'home', storyCh = null, freeWorld = null;
 const chLv = (c) => CHAPTERS[c].lv;
 const chDone = (c) => chLv(c).length > 0 && chLv(c).every(k => G.save.best[STORY_LV[k].id]);
-const chOpen = (c) => chLv(c).length > 0 && (c === 0 || G.mode === 'online' || chDone(c - 1));
+// (a chapter whose levels were all passed — one with the pet's help counts here — opens the next; its photo still waits
+// for every level cleared without help, chDone)
+const chOpen = (c) => chLv(c).length > 0 && (c === 0 || G.mode === 'online' || chDone(c - 1) || chLv(c - 1).every(k => passed(STORY_LV[k].id)));
 // in a chapter, a level opens when the one before it is cleared (on two phones, all of them: either of you may be ahead)
-const lvOpenS = (k) => { const L = STORY_LV[k], ls = chLv(L.c), j = ls.indexOf(k); return chOpen(L.c) && (G.mode === 'online' || j === 0 || !!G.save.best[STORY_LV[ls[j - 1]].id] || !!G.save.best[L.id]); };
+const lvOpenS = (k) => { const L = STORY_LV[k], ls = chLv(L.c), j = ls.indexOf(k); return chOpen(L.c) && (G.mode === 'online' || j === 0 || passed(STORY_LV[ls[j - 1]].id) || !!G.save.best[L.id]); };
 // the chapter you are on: the first open one not yet finished (on two phones every chapter is open, and the furthest one
 // put a new couple straight into chapter 3), or the last open one when all are done
 const curChapter = () => { let last = 0; for (let k = 0; k < CHAPTERS.length; k++) if (chOpen(k)) { last = k; if (!chDone(k)) return k; } return last; };
@@ -6346,17 +6605,20 @@ function renderHome() {
   </div>`;
 }
 // 📖 the story: the chapters on a path, the photos you have found, and the chapter you are on
+const SMAP_PTS = [[34, 168], [96, 160], [158, 168], [220, 160], [284, 150], [266, 100], [204, 108], [142, 100], [80, 108], [176, 46]];
 function renderStory() {
   if (storyCh == null || !chOpen(storyCh)) storyCh = curChapter();
-  const c = storyCh, ch = CHAPTERS[c], pts = CHAPTERS.map((x, k) => [30 + k * 29, 150 - Math.round(Math.sin(k * 0.9) * 22) - k * 9]);
+  // the path in two rows (1–5 along the bottom, 6–9 back above it, 10 at the top), so the circles never overlap on a phone:
+  // one row put them 30–33 px apart at 360–390, over each other and over the ✓ badges (2026-12-24, the designer's map)
+  const c = storyCh, ch = CHAPTERS[c], pts = CHAPTERS.map((x, k) => SMAP_PTS[k] || [30 + (k % 5) * 62, 40]);
   const path = 'M' + pts.map(q => q.join(' ')).join(' L ');
   UI.home.innerHTML = `<div class="cg-col">
     <div class="cg-top"><button type="button" class="cg-x" data-go="home" aria-label="回到开始">‹</button><h3>📖 找回我们的相册</h3><button type="button" class="cg-x" data-a="x" aria-label="关闭">✕</button></div>
     ${G.mode === 'online' ? peerHtml() : ''}
     <div class="cg-smap" role="group" aria-label="${CHAPTERS.length} 章">
-      <svg viewBox="0 0 320 180" aria-hidden="true"><path d="${path}" fill="none" stroke="rgba(190,180,255,.5)" stroke-width="5" stroke-dasharray="2 9" stroke-linecap="round"/></svg>
+      <svg viewBox="0 0 320 210" aria-hidden="true"><path d="${path}" fill="none" stroke="rgba(190,180,255,.5)" stroke-width="5" stroke-dasharray="2 9" stroke-linecap="round"/></svg>
       ${CHAPTERS.map((x, k) => { const [px, py] = pts[k], open = chOpen(k), done = chDone(k), soon = !chLv(k).length;
-        return `<button type="button" class="cg-node${k === c ? ' on' : ''}${done ? ' done' : ''}" data-ch="${k}" style="left:${(px / 320 * 100).toFixed(1)}%;top:${(py / 180 * 100).toFixed(1)}%" ${open ? '' : 'disabled'} aria-label="第 ${k + 1} 章 ${x.title}${soon ? '（下次更新）' : open ? '' : '（还没解锁）'}">${open ? WORLDS[x.world].icon : soon ? '⏳' : '🔒'}${done ? '<i>✓</i>' : ''}</button>`; }).join('')}
+        return `<button type="button" class="cg-node${k === c ? ' on' : ''}${done ? ' done' : ''}" data-ch="${k}" style="left:${(px / 320 * 100).toFixed(1)}%;top:${(py / 210 * 100).toFixed(1)}%" ${open ? '' : 'disabled'} aria-label="第 ${k + 1} 章 ${x.title}${soon ? '（下次更新）' : open ? '' : '（还没解锁）'}">${open ? WORLDS[x.world].icon : soon ? '⏳' : '🔒'}${done ? '<i>✓</i>' : ''}</button>`; }).join('')}
       <span class="cg-smap-lab">⏳ 第 7–10 章，下次更新见</span>
     </div>
     <div class="cg-card cg-album"><span class="cg-lab">📷 找回的照片 ${photosFound()} / ${CHAPTERS.length}</span>
@@ -6392,7 +6654,7 @@ function renderFree() {
     UI.home.innerHTML = `<div class="cg-col">
       <div class="cg-top"><button type="button" class="cg-x" data-go="home" aria-label="回到开始">‹</button><h3>🗺️ 自由选关</h3><button type="button" class="cg-x" data-a="x" aria-label="关闭">✕</button></div>
       ${G.mode === 'online' ? peerHtml() : ''}
-      <div class="cg-seg"><button type="button" data-a="rand">🎲 随机一关</button>${short ? `<button type="button" data-a="short">⭐ 还差星星的 ${short} 关</button>` : ''}</div>
+      <div class="cg-seg"><button type="button" data-a="rand">🎲 随机一关</button>${short ? `<button type="button" data-a="short">⭐ 还差星星的 ${short} 关</button>` : ''}<button type="button" data-a="stats">📊 闯关记录</button></div>
       <div class="cg-wgrid">${WORLDS.map((w, k) => {
         const ids = IN_WORLD[k], got = ids.reduce((n, i) => n + starsOf(LEVELS[i]), 0), tot = ids.reduce((n, i) => n + LEVELS[i].stars.length, 0), cl = ids.filter(i => G.save.best[LEVELS[i].id]).length, op = open(ids[0]);
         return `<button type="button" class="cg-wcard" data-w="${k}" ${op ? '' : 'disabled'} style="--w1:${w.sky[0]};--w2:${w.sky[1]}"><span class="wi" aria-hidden="true">${w.icon}</span><b>${w.name.split(' · ')[1]}</b><small>${op ? `${cl}/${ids.length} 关 · ⭐ ${got}/${tot}` : '🔒 先过前一个世界'}</small><span class="cg-bar" aria-hidden="true"><i style="width:${Math.round(cl / ids.length * 100)}%"></i></span></button>`;
@@ -6403,10 +6665,11 @@ function renderFree() {
     </div>`;
     return;
   }
+  if (freeWorld === 'stats') return renderStats();
   const k = freeWorld === 'short' ? -1 : freeWorld, list = k < 0 ? null : IN_WORLD[k];
   const lvBtn = (i, label) => { const L = LEVELS[i], rec = G.save.best[L.id], locked = !open(i);
     return `<button type="button" class="cg-lv${rec ? ' done' : ''}" data-i="${i}" ${locked ? 'disabled' : ''}>
-      <span class="n">${locked ? '🔒 ' : ''}${label}</span><span class="nm">${L.name}</span><span class="st">${rec ? (rec.sm || []).map(v => (v ? '★' : '☆')).join('') : '☆☆☆'}</span>
+      <span class="n">${locked ? '🔒 ' : ''}${label}</span><span class="nm">${L.name}</span><span class="st sd"><span>${rec ? (rec.sm || []).map(v => (v ? '★' : '☆')).join('') : '☆☆☆'}</span>${diffTag(L)}</span>
       <span class="bt">${rec ? '最快 ' + fmtT(rec.t) : locked ? '先过前一关' : '还没玩过'}</span>${NEW_IN[L.id] ? `<span class="co">${NEW_IN[L.id]}</span>` : ''}</button>`; };
   const shortStory = STORY_LV.filter(L => G.save.best[L.id] && starsOf(L) < L.stars.length);
   UI.home.innerHTML = `<div class="cg-col">
@@ -6414,6 +6677,19 @@ function renderFree() {
     ${G.mode === 'online' ? peerHtml() : ''}
     <div class="cg-levels">${k < 0 ? LEVELS.map((L, i) => (G.save.best[L.id] && starsOf(L) < L.stars.length ? lvBtn(i, lvNum(i)) : '')).join('') + shortStory.map(L => `<button type="button" class="cg-lv done" data-s="${L.si}"><span class="n">📖 ${L.c + 1}-${chLv(L.c).indexOf(L.si) + 1}</span><span class="nm">${L.name}</span><span class="st">${(G.save.best[L.id].sm || []).map(v => (v ? '★' : '☆')).join('')}</span><span class="bt">最快 ${fmtT(G.save.best[L.id].t)}</span></button>`).join('')
       : list.map((i, j) => lvBtn(i, `${k + 1}-${j + 1}`)).join('')}</div>
+  </div>`;
+}
+// 📊 闯关记录: what the counters say, level by level — on this phone only (the couple may screenshot it for us)
+function renderStats() {
+  const s = statGet(), has = (L) => { const e = s[L.id]; return !!(e && (e.tr || e.fa || e.fl || e.g)); };
+  const rows = LEVELS.map((L, i) => [L, lvNum(i)]).concat(STORY_LV.map(L => [L, `📖 ${L.c + 1}-${chLv(L.c).indexOf(L.si) + 1}`])).filter(([L]) => has(L));
+  const how = (L, e) => (e.ft != null ? `第一次通关一共玩了 ${fmtT(e.ft)}` : G.save.best[L.id] ? '以前就通关了' : e.g ? '有人带路过了，还没自己通关' : '还没通关');
+  UI.home.innerHTML = `<div class="cg-col">
+    <div class="cg-top"><button type="button" class="cg-x" data-w="back" aria-label="回到选世界">‹</button><h3>📊 闯关记录</h3><button type="button" class="cg-x" data-a="x" aria-label="关闭">✕</button></div>
+    <p class="cg-line" style="font-size:12.5px">每一关试了几次、掉了几颗心、心用完几次，第一次通关一共玩了多久。只存在这部手机上，不会上传。</p>
+    ${rows.length ? `<div class="cg-card cg-stats">${rows.map(([L, num]) => { const e = s[L.id];
+      return `<div class="cg-srow" data-id="${L.id}"><b>${num} ${esc(L.name)}</b><span>试了 ${e.tr | 0} 次 · 掉了 ${e.fa | 0} 颗心 · 心用完 ${e.fl | 0} 次 · ${how(L, e)}</span></div>`; }).join('')}</div>`
+      : '<div class="cg-card"><p class="cg-line">还没有记录。玩过的关会记在这里。</p></div>'}
   </div>`;
 }
 /* ══════════════ 📖 the story's comics ══════════════
@@ -6958,6 +7234,7 @@ function onHomeClick(e) {
   if (b.dataset.scene) return playScene(b.dataset.scene, null, true);
   if (b.dataset.a === 'rand') return randomLevel();
   if (b.dataset.a === 'short') { freeWorld = 'short'; renderHome(); UI.home.scrollTop = 0; return; }
+  if (b.dataset.a === 'stats') { freeWorld = 'stats'; renderHome(); UI.home.scrollTop = 0; return; }
   if (b.dataset.s != null && !b.disabled) return playStory(+b.dataset.s, screen !== 'story');
   if (b.dataset.i && !b.disabled) {
     const i = +b.dataset.i;
@@ -6976,7 +7253,7 @@ function onHomeClick(e) {
    a stomp, a flag) travels as an event. Rafts follow a world clock both phones
    keep in step. Nothing is stored anywhere; it all rides the couple's private
    live channel (the one the shared fireworks use). */
-const NET_V = 10, DELAY = 110;   // 10: 💞 两年的路 — a run with \`anv\` (2026-12-01); 9: 故事 · 第 4–6 章 — 12 more story levels, 小火炉, 镜子屋, 糖浆 (`stk`) (2026-11-28); 8: 📖 故事模式 — story levels (lv ≥ SI), keys, balloons, timer buttons, the frame, blessings (2026-11-27); 7: 🛠️ a made level in \`go\` (2026-11-26); 6: ♾️ 一直走下去, a 段 in \`go\` (2026-11-26); 5: 50 levels, 沙漠 and 火山 before 夜, the cannon (2026-11-24); 4: 40 levels, the level numbers moved (2026-11-24); 3: the partner simulated from their buttons (2026-11-22); 2: numbered events; another version is told to reopen the app
+const NET_V = 11, DELAY = 110;   // 11: 🐾 「我来带路」 — the \`gd\` event, a flag's snapshot keeps \`gd\` (2026-12-23); 10: 💞 两年的路 — a run with \`anv\` (2026-12-01); 9: 故事 · 第 4–6 章 — 12 more story levels, 小火炉, 镜子屋, 糖浆 (`stk`) (2026-11-28); 8: 📖 故事模式 — story levels (lv ≥ SI), keys, balloons, timer buttons, the frame, blessings (2026-11-27); 7: 🛠️ a made level in \`go\` (2026-11-26); 6: ♾️ 一直走下去, a 段 in \`go\` (2026-11-26); 5: 50 levels, 沙漠 and 火山 before 夜, the cannon (2026-11-24); 4: 40 levels, the level numbers moved (2026-11-24); 3: the partner simulated from their buttons (2026-11-22); 2: numbered events; another version is told to reopen the app
 let verAt = 0;   // when a message from a different version last arrived
 const verOff = () => verAt && performance.now() - verAt < 5000;
 const VER_HINT = '对方手机上的 app 不是最新的：两个人都把 app 关掉重新打开一次';
@@ -7349,7 +7626,7 @@ function netEvent(m) {
     case 'cp': { const k = L.cps[m.i]; if (k) flagOn(k); break; }
     case 'stomp': { const e = L.enemies[m.i]; if (e && !e.dead && e.type !== 'n' && e.type !== 'j') { e.dead = 0.45; e.squashed = true; sfx('stomp'); } break; }
     case 'bosshit': if (isHost()) bossDamage(); break;
-    case 'hit': if (isHost()) loseHp(true); break;
+    case 'hit': if (isHost()) loseHp(true, fin(m.x) && m.x >= 0 && m.x <= L.w ? m.x : undefined); break;
     case 'launch': {
       const s = L.seesaws[m.s]; if (!s || !fin(m.side) || !fin(m.vy)) break;
       s.flip = 0.14; s.flipTo = Math.sign(m.side) * s.max;
@@ -7372,6 +7649,19 @@ function netEvent(m) {
     case 'fr': { const f = L.frames[m.i]; if (f && ['rest', 'up', 'fall', 'placed'].includes(m.st) && !isHost()) frameSet(f, m.st, null, true); break; }
     case 'pause': if (G.state === 'play') togglePause(true); break;
     case 'resume': if (G.state === 'paused') togglePause(true); break;
+    case 'gd': {   // 🐾 「我来带路」: the host offers and applies; either phone answers
+      if (!guideOk()) break;
+      if (m.g === 'no') { guideNo(true); break; }
+      if (!fin(m.ch) || m.ch < 0 || m.ch >= L.chunks.length) break;
+      const ch = m.ch | 0, boss = !!m.b && L.chunks[ch].ch.id === 'boss';
+      if (m.g === 'offer' && !isHost()) { if (G.state === 'play') { G.gdOffer = { ch, boss }; guideShow(); } }
+      else if (m.g === 'ask' && isHost()) { if (G.gdOffer && G.gdOffer.ch === ch && G.state === 'play') guideApply(ch, G.gdOffer.boss); }
+      else if (m.g === 'go' && !isHost()) {
+        if (boss) guideApply(ch, true, null, true);
+        else if (fin(m.x) && fin(m.y) && m.x > 0 && m.x < L.w && m.y > 1 && m.y <= R) guideApply(ch, false, { x: m.x, y: m.y }, true);
+      }
+      break;
+    }
   }
 }
 
@@ -7670,6 +7960,9 @@ window.CoopGames = {
     set(k, v) { G[k] = v; }, swap, toggleHold, closeStage: () => closeStage(), render: () => render(1, 0),
     solidCell, oneWayCell, surfTop, jetState, home: () => UI.home, stage: () => UI.stage, beatTap, al: () => (V.al == null ? 1 : V.al),
     hurt: () => { const p = G.players[G.meIdx]; p.inv = 0; hurt(p, p.x - 1); },   // exactly what spikes do to this phone's player
+    // 🐾 「我来带路」 and the counters (2026-12-23)
+    guide: { state: () => ({ offer: G.gdOffer, gd: G.gd, guided: G.guided, far: G.gdFar ? G.gdFar.slice() : null, hp: G.hp }), yes: () => guideYes(), no: () => guideNo(), spot: (n) => guideSpot(n), piece: () => guidePiece(), COUNTS: GUIDED_CLEAR_COUNTS, AFTER: GUIDE_AFTER },
+    stats: () => statGet(), statKey: () => statKey(), DIFF_WORD, NOT_ENDLESS,
   },
 };
 })();

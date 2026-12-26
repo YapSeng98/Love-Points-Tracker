@@ -40,8 +40,8 @@ const App = (() => {
     sub: '很快就好，等一下再来看看吧',
   };
 
-  const APP_VERSION = 'v2026.12.23-118';  // bump on each deploy — shown in ⚙️设置 + console
-  const APP_BUILT = '2026-12-23 09:57';   // when this version went live, Singapore time — bump WITH APP_VERSION (设置 shows it)
+  const APP_VERSION = 'v2026.12.26-119';  // bump on each deploy — shown in ⚙️设置 + console
+  const APP_BUILT = '2026-12-26 20:13';   // when this version went live, Singapore time — bump WITH APP_VERSION (设置 shows it)
   // which version this is, as people say it: 'v-100', and when it went live: '11月29日 10:30'
   const appVer = () => { const n = (APP_VERSION.match(/-(\d+)$/) || [])[1], m = /^\d{4}-(\d\d)-(\d\d) (\d\d:\d\d)/.exec(APP_BUILT); return { n: n ? 'v-' + n : APP_VERSION, when: m ? `${+m[1]}月${+m[2]}日 ${m[3]}` : '' }; };
 
@@ -2639,7 +2639,8 @@ html[data-theme="dark"] .mg-pick{background:rgba(255,255,255,.07);border-color:r
 .mg-pick .mg-ic .mg-anv{position:absolute;right:-6px;top:-6px;width:22px;height:22px;border-radius:50%;display:grid;place-items:center;font:900 13px/1 system-ui,sans-serif;color:#6A4208;background:radial-gradient(circle at 35% 30%,#FFF4C2,#F7C24E 55%,#C98A1E);box-shadow:0 2px 6px rgba(160,100,20,.45),inset 0 -1px 0 rgba(0,0,0,.15);pointer-events:none}
 html[data-theme="dark"] .mg-pick .mg-ic{background:linear-gradient(180deg,#4A2A52,#3B2248)}
 .mg-pick b{display:block;font-size:16.5px;margin-bottom:2px}
-.mg-pick span{font-size:13px;opacity:.78;line-height:1.45;display:block}
+.mg-pick span{font-size:13px;line-height:1.45;display:block}
+.mg-pick span span:not([class]){opacity:.78}
 .mg-pick .mg-pay{margin-top:5px;font-weight:700;opacity:1;color:#B23A72}
 html[data-theme="dark"] .mg-pick .mg-pay{color:#FF9CC4}
 .mg-pick .mg-pay.mg-paid{color:#5E7A68}
@@ -2665,7 +2666,7 @@ html[data-theme="dark"] .mg-cover{background:rgba(24,20,40,.74)}
 .mg-line{font-size:14.5px;margin:0;line-height:1.5}
 .mg-line.mg-win{font-weight:800;color:#B23A72}
 html[data-theme="dark"] .mg-line.mg-win{color:#FF9CC4}
-.mg-btn{min-height:50px;padding:0 26px;border:0;border-radius:17px;cursor:pointer;color:#fff;font:800 16px/1 inherit;font-family:inherit;background:linear-gradient(180deg,#F57FB0,#E0508F);box-shadow:inset 0 2px 0 rgba(255,255,255,.4),0 10px 18px -10px rgba(220,70,140,.8)}
+.mg-btn{min-height:50px;padding:0 26px;border:0;border-radius:17px;cursor:pointer;color:#fff;font-weight:800;font-size:16px;line-height:1;font-family:inherit;background:linear-gradient(180deg,#F57FB0,#E0508F);box-shadow:inset 0 2px 0 rgba(255,255,255,.4),0 10px 18px -10px rgba(220,70,140,.8)}
 .mg-btn:active{transform:scale(.97)}
 .mg-btn.mg-ghost{background:transparent;box-shadow:none;color:inherit;border:1.5px solid rgba(150,120,190,.4)}
 .mg-cards{display:grid;grid-template-columns:repeat(var(--mg-cols,3),minmax(0,1fr));gap:8px;perspective:900px;width:100%;max-width:calc(var(--mg-cols,3) * 112px);margin:0 auto}
@@ -2693,7 +2694,7 @@ html[data-theme="dark"] .mg-card .mg-face{background:#352E52}
 .mg-result{display:flex;flex-direction:column;gap:10px;align-items:center;text-align:center;padding:6px 0 4px}
 .mg-open{margin-top:10px}
 .pz-sizes{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
-.pz-size{min-height:48px;border-radius:15px;border:1.5px solid rgba(160,130,200,.3);background:rgba(255,255,255,.82);font:800 15px/1.1 inherit;font-family:inherit;color:inherit;cursor:pointer;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px}
+.pz-size{min-height:48px;border-radius:15px;border:1.5px solid rgba(160,130,200,.3);background:rgba(255,255,255,.82);font-weight:800;font-size:15px;line-height:1.1;font-family:inherit;color:inherit;cursor:pointer;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px}
 .pz-size small{font-size:11px;font-weight:700;opacity:.72}
 .pz-size[aria-pressed="true"]{color:#fff;border-color:transparent;background:linear-gradient(180deg,#F57FB0,#E0508F);box-shadow:0 8px 16px -8px rgba(220,70,140,.8)}
 html[data-theme="dark"] .pz-size{background:rgba(255,255,255,.07);border-color:rgba(200,180,255,.2)}
@@ -2706,7 +2707,7 @@ html[data-theme="dark"] .pz-size[aria-pressed="true"]{background:linear-gradient
 .pz-full{position:absolute;inset:0;z-index:5;background-repeat:no-repeat;pointer-events:none;border-radius:18px}
 .pz-board.pz-won::after{content:"";position:absolute;inset:0;border-radius:18px;box-shadow:inset 0 0 0 4px rgba(255,255,255,.85);pointer-events:none;animation:pz-glow 1.2s ease-out}
 @keyframes pz-glow{from{box-shadow:inset 0 0 0 10px rgba(255,200,230,.95)}}
-.pz-peek{border:0;border-radius:99px;padding:0 14px;min-height:36px;font:700 13.5px/1 inherit;font-family:inherit;color:inherit;background:rgba(120,100,160,.16);cursor:pointer}
+.pz-peek{border:0;border-radius:99px;padding:0 14px;min-height:36px;font-weight:700;font-size:13.5px;line-height:1;font-family:inherit;color:inherit;background:rgba(120,100,160,.16);cursor:pointer}
 .pz-caption{margin:0;font-size:13px;opacity:.78;text-align:center;line-height:1.5}
 .pz-again{display:flex;gap:8px;justify-content:center;flex-wrap:wrap}
 @media (prefers-reduced-motion:reduce){.pz-tile{transition:none}.pz-board.pz-won::after{animation:none}}

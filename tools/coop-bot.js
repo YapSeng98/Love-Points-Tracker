@@ -1017,6 +1017,23 @@ function stepChunk(n) {
       if (!until(() => G.latch[n], idle, 60)) return 'no-latch';
       return both(x1 + 0.5, x1 + 1.5);
     }
+    // ── 2026-12-23: two later mechanics in 夜
+    case 'N_cannon': {   // in the dark: B fires A over the pit; A lands by the far lantern, holds that button; B steps in
+      const cn = G.L.cannons.find(q => q.x > x0 && q.x < x1);
+      if (!fireFrom(B, A, cn, x0 + 8.5)) return 'shot-a';
+      if (cx(P(A)) < x0 + 17) return 'short-a';
+      if (!solo(A, x0 + 19.5, 1500, 0.3)) return 'far-plate';
+      if (!intoCannon(B, cn)) return 'shot-b';
+      if (cx(P(B)) < x0 + 17) return 'short-b';
+      return both(x1 + 0.5, x1 + 1.5);
+    }
+    case 'N_fire':   // the box onto the two vents (it takes both), then each up onto the box and on up to the ledge
+      if (!pushBox(n, x0, x1, x0 + 10)) return 'box';
+      for (const i of [A, B]) {
+        if (!leapTo(i, x0 + 10.9, 9.1)) return 'box-top-' + i;
+        if (!leapTo(i, x0 + 13.5, 6.1)) return 'ledge-' + i;
+      }
+      return both(x1 + 0.5, x1 + 1.5);
     case 'boss': {
       const b = G.L.boss;
       if (!both(x0 + 8, x0 + 9)) return false;
@@ -1024,10 +1041,18 @@ function stepChunk(n) {
       for (let round = 0; round < (G.mode === 'solo' ? 40 : 24) && b.hp > 0; round++) {
         const onHead = (t, u) => P(t).grounded && P(t).ground && P(t).ground.ref === P(u);
         if (onHead(A, B)) { top = A; bot = B; } else if (onHead(B, A)) { top = B; bot = A; }
-        else { top = B; bot = A; if (!climbOn(B, A)) return 'no-stack'; }
+        else {
+          // apart, out from under the rain, until the cloud is about to come down (2026-12-23): a stack carried under it for
+          // seconds was knocked off by a drop round after round whenever the bot got here at the wrong moment of its cycle
+          const ready = () => b.st === 'warn' || (b.st === 'float' && b.t < 1.2) || (b.st === 'dip' && b.t > 1.6);
+          if (!ready()) { const safe = clamp(b.x - 2.4, x0 + 1.2, x1 - 4); both(safe, safe - 1.1, 900, 0.4); until(ready, idle, 1500); }
+          top = B; bot = A; if (!climbOn(B, A)) return 'no-stack';
+        }
         // carry YY under where the cloud is, wait for it to come down
         take(bot);
-        if (!until(() => b.st === 'dip' && b.y > 6.0, () => { go(bot, clamp(b.x - 0.6, x0 + 2, x1 - 3)); IN[top] = {}; }, 2500)) return 'no-dip';
+        // …stepping out from under any drop already falling: a drop on the one on top knocks them off
+        const dodge = (tx) => { const ds = G.proj.filter(d => d.y < P(top).y + 0.6); return ds.some(d => Math.abs(d.x - tx) < 0.62) ? Math.max(x0 + 0.9, Math.min(...ds.map(d => d.x)) - 0.8) : tx; };
+        if (!until(() => b.st === 'dip' && b.y > 6.0, () => { go(bot, dodge(clamp(b.x - 0.6, x0 + 2, x1 - 3))); IN[top] = {}; }, 2500)) return 'no-dip';
         until(() => near(bot, b.x - 0.6, 0.3), () => { go(bot, b.x - 0.6); IN[top] = {}; }, 60);
         const hp = b.hp; let k = 0;
         IN[top] = {}; tick(); take(top);

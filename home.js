@@ -1887,6 +1887,10 @@ function renderProps(L, room, fd) {
   sizeMini();
   controls();
   todo();
+  // the house was drawn again (at midnight, a new day; a season): the dark rooms and lights-out in bed were in what was
+  // just replaced, so they go back at once, with no fade (2026-12-24: lost at midnight, and bedTick saw nothing change)
+  lightsRender(true);
+  if (G.bedLvl && G.night) bedDim(G.bedLvl, bedOfMe(), true);
 }
 function clockTick() {
   if (!UI.house) return;
@@ -2317,15 +2321,16 @@ function lightFlip(id, quiet) {
   lightsRender();
   if (!quiet) { send('lt', { r: id, off: off ? 1 : 0 }); bubble(P[meK()], off ? '💡 关灯' : '💡 开灯'); }
 }
-// a room with its light off at night: dark, the moon at its window (the same darkness as lights-out in bed)
-function lightsRender() {
+// a room with its light off at night: dark, the moon at its window (the same darkness as lights-out in bed). now: the
+// house was just drawn again, so a dark room is put back as it was, with no fade
+function lightsRender(now) {
   if (!UI.props) return;
   const L = LVS[G.lv], F = floorsOf(), offs = G.night ? Object.keys(G.lights || {}) : [];
   for (const el of $$('.hm-rdark', UI.props)) if (!offs.includes(el.dataset.room)) el.remove();
   for (const id of offs) {
     const r = L.rooms.find(q => q.id === id); if (!r) continue;
     let el = $(`.hm-rdark[data-room="${id}"]`, UI.props);
-    if (!el) { el = document.createElement('div'); el.className = 'hm-abs hm-bdim hm-rdark'; el.dataset.room = id; UI.props.appendChild(el); requestAnimationFrame(() => el.classList.add('hm-on2')); }
+    if (!el) { el = document.createElement('div'); el.className = 'hm-abs hm-bdim hm-rdark' + (now ? ' hm-on2' : ''); el.dataset.room = id; UI.props.appendChild(el); if (!now) requestAnimationFrame(() => el.classList.add('hm-on2')); }
     const wx = (r.win ? r.win[0] : .5) * 100, m = `radial-gradient(ellipse 13% 15% at ${wx}% 27%,rgba(0,0,0,.25),#000 100%)`;
     el.style.cssText = `left:${r.x0}%;top:${r.top}%;width:${r.x1 - r.x0}%;height:${F[r.f].front - r.top}%;z-index:8400;` + (r.win ? `-webkit-mask:${m};mask:${m}` : '');
   }
@@ -2466,24 +2471,33 @@ function bedTick() {
   const lvl = want && Date.now() - G.bedSince >= (want === 2 ? 6000 : 8000) ? want : 0;
   if (lvl === G.bedLvl) return;
   const was = G.bedLvl; G.bedLvl = lvl;
-  const b = sm && G.beds[sm.bed], L = LVS[G.lv], F = floorsOf();
-  let el = UI.props && $('.hm-bdim', UI.props);
-  if (lvl && b) {
-    const fi = floorOfY(b.y), r = L.rooms.find(q => q.f === fi && b.x >= q.x0 && b.x <= q.x1);
-    if (r) {
-      if (!el) { el = document.createElement('div'); el.className = 'hm-abs hm-bdim'; UI.props.appendChild(el); }
-      // darkness, but the moon still comes in through the window: a soft hole where it is, and its light on the floor
-      const wx = (r.win ? r.win[0] : .5) * 100;
-      el.style.cssText = `left:${r.x0}%;top:${r.top}%;width:${r.x1 - r.x0}%;height:${F[fi].front - r.top}%;z-index:8500;` +
-        `-webkit-mask:radial-gradient(ellipse 13% 15% at ${wx}% 27%,rgba(0,0,0,.25),#000 100%);mask:radial-gradient(ellipse 13% 15% at ${wx}% 27%,rgba(0,0,0,.25),#000 100%)`;
-      requestAnimationFrame(() => { el.classList.toggle('hm-on1', lvl === 1); el.classList.toggle('hm-on2', lvl === 2); });
-    }
-  } else if (el) { el.classList.toggle('hm-on1', false); el.classList.toggle('hm-on2', false); }
+  const b = sm && G.beds[sm.bed];
+  bedDim(lvl, b);
   if (lvl === 2 && was !== 2 && b) {
     for (const a of [me, pe]) if (a === me || G.partner.on) bubble(a, '晚安 🌙');
     G.petBed = petHome();
     if (!G.petBed) { const fi = floorOfY(b.y), [x, y] = nearFree(fi, b.x + b.w * .32, b.y + 1.4); G.petBed = { x, y, fi }; }   // no 宠物屋: the foot of the bed
   } else if (lvl !== 2) G.petBed = null;
+}
+// the bed you lie in, if you do
+function bedOfMe() { const me = P[meK()], sm = me && isBed(me.sit) && G.seats ? G.seats[me.sit] : null; return sm && G.beds ? G.beds[sm.bed] : null; }
+// the bedroom's dark (lvl 1 dim, 2 lights out) over the room bed b stands in. now: put back at once after the house was
+// drawn again, with no 2.6 s fade. (Not the .hm-rdark of a room whose light was switched off: that is lightsRender's.)
+function bedDim(lvl, b, now) {
+  const L = LVS[G.lv], F = floorsOf();
+  let el = UI.props && $('.hm-bdim:not(.hm-rdark)', UI.props);
+  if (lvl && b) {
+    const fi = floorOfY(b.y), r = L.rooms.find(q => q.f === fi && b.x >= q.x0 && b.x <= q.x1);
+    if (r) {
+      if (!el) { el = document.createElement('div'); el.className = 'hm-abs hm-bdim' + (now ? ' hm-on' + lvl : ''); UI.props.appendChild(el); }
+      // darkness, but the moon still comes in through the window: a soft hole where it is, and its light on the floor
+      const wx = (r.win ? r.win[0] : .5) * 100;
+      el.style.cssText = `left:${r.x0}%;top:${r.top}%;width:${r.x1 - r.x0}%;height:${F[fi].front - r.top}%;z-index:8500;` +
+        `-webkit-mask:radial-gradient(ellipse 13% 15% at ${wx}% 27%,rgba(0,0,0,.25),#000 100%);mask:radial-gradient(ellipse 13% 15% at ${wx}% 27%,rgba(0,0,0,.25),#000 100%)`;
+      const set = () => { el.classList.toggle('hm-on1', lvl === 1); el.classList.toggle('hm-on2', lvl === 2); };
+      if (now) set(); else requestAnimationFrame(set);
+    }
+  } else if (el) { el.classList.toggle('hm-on1', false); el.classList.toggle('hm-on2', false); }
 }
 // both of you asleep: 呆呆 (or the baby) goes home to sleep too — out to its own 宠物屋 in the garden and in at its door,
 // and z z z rise over the roof; when one of you gets up it comes back out (asked 2026-12-06: 「if we both sleep then we pet
@@ -5021,7 +5035,7 @@ html[data-theme="dark"] .hm-root{--hm-ink:#F0EAF8;--hm-sub:#CFC5E6;--hm-line:rgb
 @media (max-width:299px){.hm-ctl-l{flex-wrap:wrap-reverse;width:100px}}
 /* a laptop shows which key does what; a touch screen never does */
 .hm-keys{display:none}
-.hm-help kbd{display:inline-block;min-width:20px;padding:1px 5px;margin:0 1px;border-radius:5px;font:700 11.5px/1.5 inherit;font-family:inherit;text-align:center;background:rgba(120,110,170,.14);box-shadow:inset 0 -1px 0 rgba(0,0,0,.18)}
+.hm-help kbd{display:inline-block;min-width:20px;padding:1px 5px;margin:0 1px;border-radius:5px;font-weight:700;font-size:12px;line-height:1.5;font-family:inherit;text-align:center;background:rgba(120,110,170,.14);box-shadow:inset 0 -1px 0 rgba(0,0,0,.18)}
 @media (hover:hover) and (pointer:fine){
   .hm-keys{display:block}
   .hm-act,.hm-pad,.hm-mbtn,.hm-joy{position:relative}
@@ -5630,7 +5644,7 @@ window.HomeGame = {
     redraw: () => tickDay(true),
     bed: () => ({ lvl: G.bedLvl, want: G.bedWant, petBed: clone(G.petBed), petHome: !!(pet && pet.home), pet: pet ? { x: pet.x, y: pet.y, fi: pet.fi } : null, beds: clone(G.beds || []), notes: clone((G.view && G.view.notes) || []),
       me: { sit: P[meK()].sit, awake: !!P[meK()].awake }, peer: { sit: P[peerK()].sit, awake: !!P[peerK()].awake, away: !!P[peerK()].zAway },
-      label: UI.sit ? UI.sit.textContent : '', duvets: $$('.hm-duvet').length, dim: (() => { const e = $('.hm-bdim'); return e ? (e.classList.contains('hm-on2') ? 2 : e.classList.contains('hm-on1') ? 1 : 0) : 0; })() }),
+      label: UI.sit ? UI.sit.textContent : '', duvets: $$('.hm-duvet').length, dim: (() => { const e = $('.hm-bdim:not(.hm-rdark)'); return e ? (e.classList.contains('hm-on2') ? 2 : e.classList.contains('hm-on1') ? 1 : 0) : 0; })() }),
     bedSince: (ms) => { G.bedSince = Date.now() - ms; bedTick(); }, useAt: (x, y) => useAt(x, y), useDo: (id, k) => useDo(id, k, true), sw: () => ({ ...G.sw }), tvc: () => G.tvc || 0, mate: (i) => mate(i), lampAt: (x, y) => lampAt(x, y), lights: () => Object.keys(G.lights || {}), lightFlip: (r) => lightFlip(r), peerSeat: (s, w) => { const b = P[peerK()]; seatFrom(b, { s, w }); },
     // a partner who is home, on this phone only (the two-phone tests do it for real)
     fakePeer: (x, y, f = 0) => { G.partner.on = true; G.partner.at = Date.now() + 1e9; const b = P[peerK()]; b.el.classList.remove('hm-off'); b.fi = f; [b.x, b.y] = clampPos(x, y != null ? y : G0, f); b.path = []; b.hv = null; status(); },

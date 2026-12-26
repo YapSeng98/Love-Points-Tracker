@@ -16,8 +16,21 @@ const { chromium } = require('/Users/ycs/.npm/_npx/e41f203b7505f1fb/node_modules
   await p.evaluate(() => App.openCoop('home')); await p.waitForSelector('.cg-home .cg-mode');
   let res = await p.evaluate(() => {
     const T = CoopGames.test, G = T.G, out = [];
-    const tryIt = (it, setup, weak, steer) => {   // setup puts the players somewhere; returns true if the item gets taken (steer: what to press, for a ride)
+    // the big cloud floats just over the boss's stars, and a person waits for the moment that suits them: off at the far end
+    // of its run, or down beside the star. Each try starts the cloud in one of those (2026-12-23: before, it was wherever
+    // the level's clock had got it to, so a new piece earlier in M30 changed what the oracle saw)
+    const BOSS_AT = ['away', 'dip'];
+    const bossAt = (it, how) => {
+      const b = G.L.boss; if (!b) return;
+      Object.assign(b, { hp: 3, inv: 0, dead: 0, rain: 99, py: 0, px: 0 }); G.bossDown = false; G.proj = [];
+      if (how === 'away') Object.assign(b, { st: 'float', t: 99, y: 1.6, x: it.x > (b.ax0 + b.ax1) / 2 + 1.5 ? b.ax0 : b.ax1 });
+      else Object.assign(b, { st: 'dip', t: 2.9, y: 6.2, x: Math.max(b.ax0, Math.min(b.ax1, it.x - 1.5)) });
+      b.px = b.x; b.py = b.y;
+    };
+    const tryIt = (it, setup, weak, steer) => G.L.boss ? BOSS_AT.some(how => tryOnce(it, setup, weak, steer, how)) : tryOnce(it, setup, weak, steer, null);
+    const tryOnce = (it, setup, weak, steer, how) => {   // setup puts the players somewhere; returns true if the item gets taken (steer: what to press, for a ride)
       it.got = false; G.stars = [false, false, false];
+      if (how) bossAt(it, how);
       const jumper = setup(); if (jumper == null) return false;
       let k = 0, airborne = false;
       for (; k < (steer ? 720 : 220); k++) {

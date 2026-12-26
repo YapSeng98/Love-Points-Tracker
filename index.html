@@ -748,7 +748,7 @@
     .td-t { font-size: 15px; font-weight: 800; color: var(--dark); line-height: 1.25; }
     .td-s { font-size: 12.5px; font-weight: 600; color: var(--sub-ink); line-height: 1.35; }
     .td-go {
-      flex: none; min-height: 40px; min-width: 76px; padding: 0 15px; border: 0; border-radius: 20px; cursor: pointer;
+      flex: none; min-height: 44px; min-width: 76px; padding: 0 15px; border: 0; border-radius: 22px; cursor: pointer;
       font: inherit; font-size: 13.5px; font-weight: 800; color: #fff; white-space: nowrap;
       background: linear-gradient(135deg, #3F80BE, #2E6DA6); box-shadow: 0 4px 12px -4px rgba(46,109,166,0.6);
       transition: transform 0.15s;
@@ -758,12 +758,14 @@
     .td-go.letter { background: linear-gradient(135deg, #C2417A, #A8336A); box-shadow: 0 4px 12px -4px rgba(194,65,122,0.6); }
     .td-go.games  { background: linear-gradient(135deg, #8463C8, #6E4FB5); box-shadow: 0 4px 12px -4px rgba(126,91,196,0.6); }
     .td-go.settle { color: #4A3000; background: linear-gradient(135deg, #FFD15C, #FFB21E); box-shadow: 0 4px 12px -4px rgba(240,154,0,0.6); }
-    .td-done { display: flex; flex-wrap: wrap; gap: 6px; padding: 11px 0 12px; }
+    .td-done { display: flex; flex-wrap: wrap; gap: 12px 6px; padding: 11px 0 12px; }
     .td-chip {
-      min-height: 32px; padding: 0 12px; border-radius: 16px; border: 0; cursor: pointer;
-      font: inherit; font-size: 12.5px; font-weight: 700; color: #2E7D52; background: rgba(107,203,119,0.16);
+      position: relative; min-height: 32px; padding: 0 12px; border-radius: 16px; border: 0; cursor: pointer;
+      font: inherit; font-size: 12.5px; font-weight: 700; color: #1F6B43; background: rgba(107,203,119,0.16);
     }
     .td-chip::before { content: '✓ '; font-weight: 900; }
+    /* drawn 32 px tall, but a finger can hit 44 (the rows of chips sit 12 px apart, so no two hit areas meet) */
+    .td-chip::after { content: ''; position: absolute; left: 0; right: 0; top: -6px; bottom: -6px; }
     .td-all { font-size: 13.5px; font-weight: 800; color: #2E7D52; padding: 2px 2px 0; flex-basis: 100%; }
 
     /* 本月 — one line of progress; tap for everything on 积分 */
